@@ -98,23 +98,24 @@ bool media_tape(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])
     return path ? say(msg, true, "Cassette : ", path) : say(msg, true, "Cassette retirée", "");
 }
 
-bool media_eject(squale_t *m, int drive, char msg[MSG_CAP])
+bool media_flush(squale_t *m, int drive, char msg[MSG_CAP])
 {
     disk_t *d = m->fdc.disk[drive];
     char alt[PATH_CAP + 8];
     *msg = 0;
-    if (squale_eject(m, drive)) return true;
+    if (!d || !d->dirty || !d->path || disk_save(d, d->path)) return true;
     if (snprintf(alt, sizeof alt, "%s.imd", d->path) >= (int)sizeof alt || !access(alt, F_OK) || !disk_save(d, alt))
         return say(msg, false, "Disquette modifiée, écriture impossible : ", d->path);
-    say(msg, true, "Le format .dsk ne convient plus ; disquette écrite dans ", alt);
-    return squale_eject(m, drive);
+    return say(msg, true, "Le format .dsk ne convient plus ; disquette écrite dans ", alt);
 }
+
+bool media_eject(squale_t *m, int drive, char msg[MSG_CAP]) { return media_flush(m, drive, msg) && squale_eject(m, drive); }
 
 void media_protect(squale_t *m, const config_t *c)
 {
     for (int i = 0; i < FDC_DRIVES; i++) {
         disk_t *d = m->fdc.disk[i];
-        if (d) d->protect = c->protect || (d->path && access(d->path, W_OK));
+        if (d) d->protect = c->protect || (d->path && !access(d->path, F_OK) && access(d->path, W_OK));
     }
 }
 

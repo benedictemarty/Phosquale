@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.5.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.6.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Pas de modem ni d'imprimante pour l'instant.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -35,7 +35,7 @@ Sans le moniteur, une ROM d'amorçage maison lance les cartouches ; sans les car
 
 Les lettres et signes suivent la disposition du clavier hôte, les chiffres leur rangée. **Au démarrage, le Squale est verrouillé : les
 chiffres donnent des symboles. Appuyer une fois sur Shift.** Manette 1 : pavé numérique, 0 pour le tir.
-F1 menu, F5 réinitialise, F6 et F7 cassette, F10 quitte, F11 plein écran, F12 copie d'écran.
+F1 menu, F2 et F4 instantané rapide, F5 réinitialise, F6 et F7 cassette, F10 quitte, F11 plein écran, F12 copie d'écran.
 
 Commandes du moniteur : `Mxxxx` montre la mémoire (P, N, Q), `Gxxxx` lance un programme, `R` réinitialise, `D` démarre sur la
 disquette.
@@ -48,6 +48,15 @@ courant et celui du fichier en place. Changer de moniteur ou de cartouche relanc
 
 « Enregistrer la configuration » écrit `phosquale.cfg`, relu au prochain lancement avec fenêtre (`--config FICHIER` pour un autre, `--no-config` pour aucun).
 La ligne de commande l'emporte : si elle donne une cartouche, une cassette ou une disquette, celles du fichier sont ignorées.
+
+## Instantanés
+
+**F2** sauve la machine dans `etats/rapide.sqs` en remplaçant le précédent, **F4** la reprend. La ligne « Instantanés » du menu F1 en garde autant qu'on
+veut (`etats/etat0001.sqs`...). `--state FICHIER` en reprend un au lancement, `--save-state FICHIER` en écrit un à la sortie.
+
+Un instantané contient tout : moniteur, cartouche, cassette et disquettes ; il n'a pas besoin des fichiers d'origine, et ne doit pas être diffusé avec des
+logiciels protégés. **Il ne fait jamais reculer un fichier de disquette** : si celui-ci a changé depuis, il reste tel quel, et les écritures suivantes vont
+dans `FICHIER.etat1.imd`, à côté ; le menu l'annonce.
 
 ## Débogueur
 

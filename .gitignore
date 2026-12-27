@@ -10,3 +10,5 @@ ROADMAP.md
 /phosquale.cfg
 *.imd
 *.dsk
+/etats/
+*.sqs

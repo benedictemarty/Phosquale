@@ -24,6 +24,7 @@ typedef struct {
 } wd1770_t;
 
 void fdc_reset(wd1770_t *f);
+bool fdc_valid(const wd1770_t *f);         /* état cohérent, pour un instantané relu */
 void fdc_run(wd1770_t *f, int cycles);
 uint8_t fdc_peek(const wd1770_t *f, int r);
 uint8_t fdc_read(wd1770_t *f, int r);

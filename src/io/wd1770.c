@@ -212,6 +212,7 @@ static void next(wd1770_t *f)
         f->at = FDC_REV / byte_time(f);    /* octets restant à écrire avant l'index */
         break;
     case TRACK:
+        if (!disk(f)) { end(f, FDC_LOST); break; }           /* disquette retirée pendant le formatage */
         if (f->status & FDC_DRQ) { f->status |= FDC_LOST; f->data = 0; }
         f->raw[f->pos++] = f->data;
         {
@@ -224,6 +225,14 @@ static void next(wd1770_t *f)
         break;
     default: f->state = IDLE; break;
     }
+}
+
+bool fdc_valid(const wd1770_t *f)
+{
+    for (int i = 0; i < FDC_DRIVES; i++) if (f->head[i] >= DISK_TRACKS) return false;
+    return f->drive >= -1 && f->drive < FDC_DRIVES && (f->dir == 1 || f->dir == -1) && f->state >= IDLE && f->state <= TRACK &&
+           f->left > -FDC_REV && f->left < 1000 * FDC_REV && f->rot >= 0 && f->rot < FDC_REV && f->idle >= 0 && f->idle <= 10 &&
+           f->pos >= 0 && f->pos < (int)sizeof f->raw && (f->state != ADDRESS || f->pos <= 6) && f->at >= -2 && f->at <= FDC_REV;
 }
 
 void fdc_run(wd1770_t *f, int cycles)

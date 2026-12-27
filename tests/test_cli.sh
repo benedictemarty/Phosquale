@@ -27,6 +27,9 @@ ko "disquette illisible" "$P" -n --disk "$T/court"
 printf 'cartouche=%s\n' "$T/court" > "$T/c.cfg"
 ok "réglages ignorés sans fenêtre" "$P" -n --boot-rom -f 5 --config "$T/c.cfg"
 ok "sans réglages" "$P" -n --boot-rom -f 5 --no-config
+ok "instantané enregistré" "$P" -n --boot-rom -f 5 --save-state "$T/i.sqs"
+ok "instantané repris" "$P" -n -f 5 --state "$T/i.sqs"
+ko "instantané illisible" "$P" -n --state "$T/court"
 ko "nombre d'images invalide" "$P" -n -f 0
 ko "texte impossible" "$P" -n --type-keys '~'
 [ $F = 0 ] && echo "ligne de commande : OK"

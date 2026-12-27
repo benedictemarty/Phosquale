@@ -46,5 +46,13 @@ essai squash sbasic_237_squash 1262798659 <<E
 !1
 !c
 E
+# partie de Squash coupée en deux par un instantané : même image que d'une traite
+printf 'f 400\nk 15/01/85\\n\nf 1500\nk j\nf 700\nk 1\nf 300\nk 1\nf 300\nk c\nf 250\nq\n' > "$T/c"
+"$P" -n -d -c roms/sbasic_237_squash.bin --save-state "$T/s.sqs" < "$T/c" >/dev/null
+sed 's/^q$/f 300\nq/' "$T/c" > "$T/c2"
+"$P" -n -d -c roms/sbasic_237_squash.bin --screenshot "$T/x.ppm" < "$T/c2" >/dev/null
+"$P" -n -f 300 --state "$T/s.sqs" --screenshot "$T/y.ppm"
+"$P" -n -f 1 --state "$T/s.sqs" --screenshot "$T/z.ppm"
+cmp -s "$T/x.ppm" "$T/y.ppm" && ! cmp -s "$T/y.ppm" "$T/z.ppm" || { echo "ÉCHEC : SBASIC, partie reprise d'un instantané"; F=1; }
 [ $F = 0 ] && echo "SBASIC : OK"
 exit $F

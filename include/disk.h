@@ -20,6 +20,7 @@ disk_t *disk_open(const char *path);       /* .imd reconnu à son en-tête, sino
 disk_t *disk_blank(void);                  /* non formatée */
 bool disk_save(disk_t *d, const char *path);             /* .dsk si le nom finit ainsi et si la géométrie le permet, sinon .imd */
 bool disk_dsk_ok(const disk_t *d);
+bool disk_same(const disk_t *a, const disk_t *b);         /* même contenu */
 void disk_free(disk_t *d);
 track_t *disk_track(disk_t *d, int c, int h, bool dd);   /* piste remise à neuf */
 #endif

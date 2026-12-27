@@ -2,6 +2,7 @@
 /* Fenêtre, clavier, manettes et son par SDL2. */
 #include "debug.h"
 #include "menu.h"
+#include "state.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -127,9 +128,16 @@ int sdl_run(squale_t *m, config_t *c, const char *cfg_path)
                 if (!menu.open) release_all(m);
                 continue;
             }
-            if (k == SDLK_F1 || k == SDLK_F5 || k == SDLK_F6 || k == SDLK_F7 || k == SDLK_F9 || k == SDLK_F10 || k == SDLK_F11 || k == SDLK_F12) {
+            if (k == SDLK_F1 || k == SDLK_F2 || k == SDLK_F4 || k == SDLK_F5 || k == SDLK_F6 || k == SDLK_F7 || k == SDLK_F9 || k == SDLK_F10 || k == SDLK_F11 || k == SDLK_F12) {
                 if (!down || e.key.repeat) continue;
                 if (k == SDLK_F1) { release_all(m); menu_open(&menu, m, c, cfg_path); }
+                if (k == SDLK_F2) { release_all(m); state_save(m, c, STATE_QUICK, msg); puts(msg); }
+                if (k == SDLK_F4) {
+                    state_result_t r = state_load(m, c, STATE_QUICK, msg);
+                    puts(msg);
+                    if (r != STATE_FAILED) release_all(m);
+                    if (r != STATE_OK) { menu_open(&menu, m, c, cfg_path); strcpy(menu.msg, msg); menu.error = r == STATE_FAILED; }
+                }
                 if (k == SDLK_F5) media_restart(m);
                 if (k == SDLK_F6) m->playing = !m->playing && m->tape_pos < m->tape.len;
                 if (k == SDLK_F7) squale_rewind(m);

@@ -15,6 +15,21 @@ void disk_free(disk_t *d)
     free(d);
 }
 
+bool disk_same(const disk_t *a, const disk_t *b)
+{
+    for (int i = 0; i < DISK_TRACKS * 2; i++) {
+        const track_t *t = a->t[i / 2][i % 2], *u = b->t[i / 2][i % 2];
+        int n = t ? t->count : 0;
+        if (n != (u ? u->count : 0) || (n && t->dd != u->dd)) return false;
+        for (int k = 0; k < n; k++) {
+            const sector_t *s = &t->s[k], *v = &u->s[k];
+            if (s->c != v->c || s->h != v->h || s->r != v->r || s->n != v->n || s->deleted != v->deleted || s->bad != v->bad ||
+                memcmp(s->data, v->data, 128u << s->n)) return false;
+        }
+    }
+    return true;
+}
+
 track_t *disk_track(disk_t *d, int c, int h, bool dd)
 {
     if (c < 0 || c >= DISK_TRACKS) return NULL;

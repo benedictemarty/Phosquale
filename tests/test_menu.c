@@ -67,7 +67,7 @@ static void test_keys(void)
     at(I_CART);
     CHECK(n.open);
     menu_key(&n, K_UP); CHECK_EQ(n.cursor, I_ROM); menu_key(&n, K_UP); CHECK_EQ(n.cursor, I_RESUME);
-    menu_key(&n, K_RIGHT); CHECK_EQ(n.cursor, I_RESET); menu_key(&n, K_UP); CHECK_EQ(n.cursor, I_FULL);
+    menu_key(&n, K_RIGHT); CHECK_EQ(n.cursor, I_RESET); menu_key(&n, K_UP); CHECK_EQ(n.cursor, I_STATE); menu_key(&n, K_UP);
     menu_key(&n, K_ENTER); CHECK(c.full && n.window); menu_key(&n, K_LEFT); CHECK(!c.full);
     at(I_VOLUME); menu_key(&n, K_RIGHT); CHECK_EQ(c.volume, 0); menu_key(&n, K_LEFT); CHECK_EQ(c.volume, 100);
     c.volume = 45; menu_key(&n, K_RIGHT); CHECK_EQ(c.volume, 50); c.volume = 100;
@@ -127,6 +127,17 @@ static void test_disks(void)
     n.cursor = I_RESET; menu_key(&n, K_ENTER); CHECK(!n.open && !m->fdc_on);     /* carte vide débranchée */
 }
 
+static void test_states(void)
+{
+    m->ram[0x5000] = 0x42;
+    take(I_STATE, 0); CHECK(n.open && !n.browsing && !n.error && !access("etats/etat0001.sqs", R_OK));
+    m->ram[0x5000] = 0;
+    take(I_STATE, 1); CHECK(!n.open && m->ram[0x5000] == 0x42);
+    file("etats/etat0000.sqs", 40, 1);
+    take(I_STATE, 1); CHECK(n.open && n.browsing && n.error && m->ram[0x5000] == 0x42);
+    menu_draw(&n, rgb);
+}
+
 static void test_draw(void)
 {
     at(I_ROM); menu_draw(&n, before);
@@ -146,7 +157,7 @@ int main(void)
     tape("cassettes/k.wav"); disk("disquettes/a.imd"); disk("disquettes/b.imd");
     if (!(m = calloc(1, sizeof *m))) return 1;
     squale_init(m);
-    test_config(); test_keys(); test_media(); test_disks(); test_draw();
+    test_config(); test_keys(); test_media(); test_disks(); test_states(); test_draw();
     squale_free(m);
     free(m);
     return done("menu");

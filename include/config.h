@@ -24,6 +24,8 @@ bool media_tape(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);
 bool media_disk(squale_t *m, config_t *c, int drive, const char *path, char msg[MSG_CAP]);
 bool media_drop(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);    /* d'après l'extension */
 void media_protect(squale_t *m, const config_t *c);
+/* Écrit une disquette modifiée sans la sortir ; mêmes règles que media_eject */
+bool media_flush(squale_t *m, int drive, char msg[MSG_CAP]);
 /* Sort une disquette, écrite si elle a changé ; dans FICHIER.imd si son format ne convient plus. msg peut rester vide. */
 bool media_eject(squale_t *m, int drive, char msg[MSG_CAP]);
 void media_restart(squale_t *m);           /* réinitialise ; la carte contrôleur est débranchée si elle n'a aucune disquette */

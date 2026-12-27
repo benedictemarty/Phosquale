@@ -2,6 +2,7 @@
 /* Présentation reprise de Phosphector, du même auteur. */
 #include "menu.h"
 #include "font.h"
+#include "state.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <stdio.h>
@@ -10,7 +11,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
-enum { COLS = 80, ROWS = 30, LIST = 18, BUTTONS = 23 };
+enum { COLS = 80, ROWS = 30, LIST = 18, BUTTONS = 24 };
 enum { BLACK, RED, GREEN, YELLOW, BLUE, MAGENTA, CYAN, WHITE, NAVY };
 #define A(fg, bg) ((uint8_t)((fg) << 4 | (bg)))
 
@@ -39,6 +40,14 @@ static bool insert(menu_t *n, const char *p)
     return ok;
 }
 
+static bool snapshot(menu_t *n, const char *p)               /* p NULL : en enregistrer un nouveau */
+{
+    state_result_t r = p ? state_load(n->m, n->c, p, n->msg) : state_save_new(n->m, n->c, n->msg) ? STATE_NOTICE : STATE_FAILED;
+    n->error = r == STATE_FAILED;
+    if (r == STATE_OK) n->open = false;                      /* sinon, le message reste à lire */
+    return r != STATE_FAILED;
+}
+
 /* ---------- choix d'un fichier ---------- */
 
 static bool wanted(int item, const char *path)
@@ -47,6 +56,7 @@ static bool wanted(int item, const char *path)
     const char *b = base(path), *dot = strrchr(b, '.');
     if (!dot || stat(path, &s) || !S_ISREG(s.st_mode)) return false;
     if (item == I_TAPE) return !strcasecmp(dot, ".wav");
+    if (item == I_STATE) return !strcasecmp(dot, ".sqs");
     if (item == I_DISK1 || item == I_DISK2) return !strcasecmp(dot, ".dsk") || !strcasecmp(dot, ".imd");
     if (strcasecmp(dot, ".rom") && strcasecmp(dot, ".bin")) return false;
     if (!strncasecmp(b, "sqmon", 5)) return item == I_ROM && (s.st_size == 0x1000 || s.st_size == 0x2000);
@@ -80,9 +90,9 @@ static void scan(menu_t *n, const char *name)
 
 static void browse(menu_t *n)
 {
-    static const char *const dirs[] = {"cartouches", "cassettes", "disquettes", "roms", "."};
+    static const char *const dirs[] = {"cartouches", "cassettes", "disquettes", "roms", STATE_DIR, "."};
     char own[PATH_CAP];
-    const char *now = path_of(n->c, n->cursor);
+    const char *now = n->cursor == I_STATE ? "" : path_of(n->c, n->cursor);
     bool seen = false;
     n->nfiles = n->file = n->top = 0;
     snprintf(own, sizeof own, "%s", now);
@@ -128,7 +138,11 @@ static void browse_key(menu_t *n, int key)
     case K_HOME: n->file = 0; break;
     case K_END: n->file = n->nfiles; break;
     case K_LEFT: case K_ESC: n->browsing = false; return;
-    case K_ENTER: if (insert(n, n->file ? n->files[n->file - 1] : NULL)) n->browsing = false; return;
+    case K_ENTER: {
+        const char *p = n->file ? n->files[n->file - 1] : NULL;
+        if (n->cursor == I_STATE ? snapshot(n, p) : insert(n, p)) n->browsing = false;
+        return;
+    }
     default:
         for (int i = 0; key < 256 && i < n->nfiles; i++) {
             int k = (n->file + i) % n->nfiles;
@@ -154,7 +168,7 @@ void menu_key(menu_t *n, int key)
     n->error = false;
     if (n->browsing) { browse_key(n, key); return; }
     switch (key) {
-    case K_UP: n->cursor = n->cursor > I_RESET ? I_FULL : (n->cursor + I_COUNT - 1) % I_COUNT; break;
+    case K_UP: n->cursor = n->cursor > I_RESET ? I_STATE : (n->cursor + I_COUNT - 1) % I_COUNT; break;
     case K_DOWN: n->cursor = n->cursor >= I_RESET ? 0 : n->cursor + 1; break;
     case K_HOME: n->cursor = 0; break;
     case K_END: n->cursor = I_RESUME; break;
@@ -165,7 +179,7 @@ void menu_key(menu_t *n, int key)
         else change(n, key == K_LEFT ? -1 : 1);
         break;
     case K_ENTER:
-        if (file_item(n->cursor)) browse(n);
+        if (file_item(n->cursor) || n->cursor == I_STATE) browse(n);
         else if (n->cursor == I_RESET) { media_restart(n->m); n->open = false; }
         else if (n->cursor == I_RESUME) n->open = false;
         else if (n->cursor != I_SAVE) change(n, 1);
@@ -240,7 +254,7 @@ static void file_line(const menu_t *n, grid_t *g, int y, int item, const char *l
 static void draw_browser(const menu_t *n, grid_t *g)
 {
     const char *title = n->cursor == I_ROM ? "Choisir un moniteur" : n->cursor == I_CART ? "Choisir une cartouche" : n->cursor == I_TAPE ? "Choisir une cassette"
-                      : n->cursor == I_DISK1 ? "Choisir la disquette 1" : "Choisir la disquette 2";
+                      : n->cursor == I_STATE ? "Instantanés" : n->cursor == I_DISK1 ? "Choisir la disquette 1" : "Choisir la disquette 2";
     char t[80];
     snprintf(t, sizeof t, "%s (%d)", title, n->nfiles);
     box(g, 4, LIST + 2, t);
@@ -248,13 +262,14 @@ static void draw_browser(const menu_t *n, grid_t *g)
         int y = 5 + i - n->top;
         bool sel = i == n->file;
         uint8_t at = A(sel ? BLACK : i ? WHITE : YELLOW, sel ? CYAN : NAVY);
-        const char *p = i ? n->files[i - 1] : n->cursor == I_ROM ? "Moniteur par défaut" : "Retirer", *b = base(p);
+        const char *p = i ? n->files[i - 1] : n->cursor == I_ROM ? "Moniteur par défaut" : n->cursor == I_STATE ? "Enregistrer un nouvel instantané" : "Retirer", *b = base(p);
         fill(g, y, 3, COLS - 6, at);
         if (sel) g->ch[y][4] = FONT_TRI_R;
         put(g, y, 6, 50, at, b);
         if (i && b > p) { snprintf(t, sizeof t, "%.*s", (int)(b - p - 1 > 16 ? 16 : b - p - 1), p); put(g, y, 58, 16, at, t); }
     }
-    if (!n->nfiles) {
+    if (!n->nfiles && n->cursor == I_STATE) put(g, 7, 6, 70, A(CYAN, NAVY), "Aucun instantané dans " STATE_DIR "/ ni dans le dossier courant.");
+    else if (!n->nfiles) {
         put(g, 7, 6, 70, A(CYAN, NAVY), "Aucun fichier dans cartouches/, cassettes/, disquettes/, roms/");
         put(g, 8, 6, 70, A(CYAN, NAVY), "ni dans le dossier courant. On peut aussi en déposer un sur la fenêtre.");
     }
@@ -278,12 +293,13 @@ static void draw_main(const menu_t *n, grid_t *g)
         file_line(n, g, 12 + d, I_DISK1 + d, d ? "Disquette 2" : "Disquette 1", c->disk[d], !k ? "" : k->dirty ? "modifiée, sera réécrite" : k->protect ? "protégée" : "");
     }
     yes_no(n, g, 14, I_PROTECT, "Protéger les disquettes", c->protect, c->protect ? "aucune écriture possible" : "les fichiers sont réécrits");
-    box(g, 17, 5, "Son et affichage");
+    box(g, 17, 6, "Son, affichage, instantanés");
     snprintf(t, sizeof t, "%d %%", c->volume);
     line(n, g, 18, I_VOLUME, "Volume", c->volume ? GREEN : RED, t, "");
     snprintf(t, sizeof t, "x %d", c->scale);
     line(n, g, 19, I_SCALE, "Taille de la fenêtre", GREEN, t, "");
     yes_no(n, g, 20, I_FULL, "Plein écran", c->full, "aussi par F11");
+    line(n, g, 21, I_STATE, "Instantanés", CYAN, "enregistrer ou reprendre", "aussi par F2 et F4");
     button(n, g, 2, 22, I_RESET, "Réinitialiser (F5)");
     button(n, g, 26, 32, I_SAVE, "Enregistrer la configuration");
     button(n, g, 60, 18, I_RESUME, "Reprendre");
