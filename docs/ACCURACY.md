@@ -56,10 +56,16 @@
 - Bits 2 et 3 de CTRL1 : rôles confirmés par la notice. L'écriture rapide (bit 2) est sans effet ici.
 - `charset_ef9365.rom` : le fichier de 2015 (CRC `22be2908`) est faux, 18 caractères y ont trois points parasites en bas à gauche.
   Le dessin de la notice Thomson (page 23), relevé point par point, donne le CRC `8d3053be`, celui que MAME attend.
-- PIA : CB1 de U72 (acquittement de l'imprimante) lève son indicateur ; les autres entrées C1 sont sans effet. Crayon lumineux, modem : absents.
+- PIA : CB1 de U72 (acquittement de l'imprimante) lève son indicateur ; les autres entrées C1 sont sans effet. Modem : absent.
 - Imprimante : brochage du schéma KiCad, protocole de la source du moniteur 1.2B (octet pris au front descendant de CB2). Essayée avec SBASIC (`PLIST`),
   FLEX (`P,CAT`) et le Forth. Acquittement en 100 µs environ, choisi et non mesuré : jamais occupée, la vitesse réelle n'est pas rendue. Une imprimante
   branchée pendant qu'un programme attend le libère (supposé).
 - Pages Epson : modèle repris de Phosphector, jamais comparé à une vraie feuille de MT-80 ; dessin des caractères différent. Non rendus : chasse
   proportionnelle, caractères redéfinis. RC avance d'une ligne, un LF qui le suit est absorbé. Aucun programme graphique du Squale n'a été essayé.
+- Crayon lumineux : séquence de la notice (p. 18 et 19) : image suivante, front du crayon ou fin d'affichage, cycle de retard dans XLP, bit 0 de XLP
+  et de l'état, interruption. Le moniteur 2R1 retranche ce retard, ce qui le confirme. Supposés : le seuil de luminosité (blanc, jaune, cyan, vert, rouge et
+  magenta vus, bleu et noir non), la tache de deux points, l'interrupteur actif à la masse. L'écran blanc de la commande `$08` agit sur la mesure,
+  mais n'est pas dessiné : répété, il ferait clignoter tout l'écran.
+- XPEN doublé : le moniteur 2R1 calcule `(XLP - 2) x 2`, juste pour 512 points par ligne. FMAT est à la masse sur le schéma, soit 256 points. Écart
+  attribué au moniteur d'après la notice ; à vérifier sur un vrai Squale.
 - Son : jamais comparé à une vraie machine.

@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.7.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.8.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Pas de modem pour l'instant.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -70,6 +70,19 @@ Avec la fenêtre, une imprimante est branchée d'office. La ligne « Imprimante 
 
 Rien n'est créé avant la première impression. Pour imprimer : `PLIST` en SBASIC, `P,` devant une commande FLEX (`P,CAT`), `PRINTER` en Forth.
 En ligne de commande : `--printer FICHIER`, en `.png` pour l'Epson, sinon en texte ; sans fenêtre, il n'y a pas d'imprimante sans cette option.
+
+## Crayon optique
+
+La souris le remplace : **bouton gauche enfoncé, le crayon touche l'écran** à cet endroit. En SBASIC :
+
+| Instruction | Effet |
+|---|---|
+| `PEN 0` | attend que le crayon désigne un point lumineux |
+| `PEN 1` | lit tout de suite ; XPEN et YPEN valent -1 si le point est trop sombre |
+| `PEN 2` | de même, mais l'écran s'illumine : tout point est vu, même noir |
+
+Écrire `PEN 0` et non `PEN` : sans paramètre, SBASIC 2.36 et 2.37 perdent les coordonnées. YPEN est exact ; XPEN sort doublé et avance de 8 en 8,
+c'est le calcul du moniteur 2R1 : `(XPEN-4)/2` donne la colonne, à quatre points près. Avec `-n`, `--pen X,Y` pose le crayon.
 
 ## Débogueur
 

@@ -20,6 +20,10 @@ typedef struct {
     uint32_t tick;                         /* position dans l'image */
     uint32_t start, busy, frames;          /* commande en cours : mise en route, cycles de tracé restants, débuts d'affichage attendus */
     uint8_t charset[EF_CHARSET];
+    uint8_t lp;                            /* séquence du crayon : 0 finie, 1 attend l'affichage, 2 en cours */
+    bool lp_white;                         /* commande $08 : écran tout blanc jusqu'au passage du faisceau */
+    uint32_t lp_at;                        /* instant où le crayon voit le faisceau, 0 : jamais */
+    uint32_t pen;                          /* 0 : écarté de l'écran ; sinon 1 + (ligne depuis le haut << 8 | colonne) */
 } ef9365_t;
 
 bool ef_ready(const ef9365_t *e);

@@ -57,7 +57,7 @@ static void release_all(squale_t *m)
 {
     memset(m->key, 0, sizeof m->key);
     m->mods = m->joy[0] = 0;
-    squale_inputs(m);
+    squale_pen(m, -1, -1);
 }
 
 static void window(SDL_Window *win, SDL_Renderer *ren, config_t *c)      /* taille et plein écran selon c ; image 4:3 */
@@ -117,6 +117,13 @@ int sdl_run(squale_t *m, config_t *c, const char *cfg_path)
                 if (menu.open) { menu.error = !ok; strcpy(menu.msg, msg); }
                 SDL_free(e.drop.file);
             }
+            /* souris, bouton gauche enfoncé : crayon posé sur l'écran */
+            if (!menu.open && ((e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) || (e.type == SDL_MOUSEMOTION && (e.motion.state & SDL_BUTTON_LMASK)))) {
+                int w, h, px = e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x, py = e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y;
+                SDL_RenderGetLogicalSize(ren, &w, &h);
+                squale_pen(m, px < 0 ? -1 : px * 256 / w, py < 0 ? -1 : py * 256 / h);
+            }
+            if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) squale_pen(m, -1, -1);
             if (e.type != SDL_KEYDOWN && e.type != SDL_KEYUP) continue;
             bool down = e.type == SDL_KEYDOWN;
             SDL_Keycode k = e.key.keysym.sym;

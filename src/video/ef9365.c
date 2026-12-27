@@ -95,7 +95,8 @@ static void command(ef9365_t *e, uint8_t v)
         case 0x4: fill(e, BLACK); break;
         case 0x5: setx(e, 0); sety(e, 0); break;
         case 0x6: setx(e, 0); sety(e, 0); fill(e, BLACK); break;
-        case 0x7: memset(e->reg, 0, sizeof e->reg); e->reg[R_CSIZE] = 0x11; fill(e, BLACK); break;
+        case 0x7: memset(e->reg, 0, R_XLP); e->reg[R_CSIZE] = 0x11; fill(e, BLACK); break;
+        case 0x8: case 0x9: e->lp = 1; e->lp_white = v == 8; break;
         case 0xA: t = character(e, -1, 5, 8); break;
         case 0xB: t = character(e, -1, 4, 4); break;
         case 0xC: fill(e, e->reg[R_CTRL1] & 2 ? e->color : BLACK); break;
@@ -105,7 +106,7 @@ static void command(ef9365_t *e, uint8_t v)
             for (int i = 0; i < 4; i++) e->latch[i] = e->vram[(255 - (gety(e) & 255)) << 8 | (getx(e) & 0xFC) | i];
             t = 1;                                               /* le premier cycle libre */
             break;
-        default: break;                                          /* $08 et $09 : crayon lumineux, non émulé */
+        default: break;
         }
     if (t && v != 0x0F) e->start = 3;
     e->busy = t;
@@ -118,6 +119,8 @@ void ef_reset(ef9365_t *e)
     memset(e->vram, BLACK, sizeof e->vram);
     e->irq = 0;
     e->busy = e->start = e->frames = e->tick = 0;
+    e->lp = 0;
+    e->lp_at = 0;
 }
 
 static bool visible(uint32_t line) { return line - EF_FIRST < EF_VISIBLE; }
@@ -133,6 +136,37 @@ static bool available(const ef9365_t *e)
     return line < 9 || line > 300 || ((line - 9) & 12);
 }
 
+/* ---------- crayon lumineux ---------- */
+
+/* Assez lumineux pour le crayon ? Seuil supposé, un quart du blanc : écarte le noir, les bleus, le rouge et le magenta sombres. */
+static bool lit(uint8_t c) { return !(c & 2) || !(c & 12); }
+
+/* Le crayon voit une petite tache : à défaut du point visé, le plus proche à deux points près. */
+static uint32_t beam(const ef9365_t *e)
+{
+    if (!e->pen || (e->reg[R_CTRL1] & 4)) return 0;              /* écarté, ou affichage supprimé */
+    int x = (e->pen - 1) & 255, y = (e->pen - 1) >> 8 & 255, best = 9, bx = x, by = y;
+    for (int j = -2; j <= 2 && !e->lp_white; j++)
+        for (int i = -2; i <= 2; i++) {
+            int d = i * i + j * j, u = x + i, v = y + j;
+            if (d < best && u >= 0 && u < 256 && v >= 0 && v < 256 && lit(e->vram[v << 8 | u])) { best = d; bx = u; by = v; }
+        }
+    if (best == 9 && !e->lp_white) return 0;
+    return (EF_FIRST + (uint32_t)by) * EF_LINE + 32 + (uint32_t)bx / 4 + 1;      /* vu un cycle après la lecture en mémoire (notice, p. 19) */
+}
+
+static void pen_tick(ef9365_t *e)
+{
+    if (e->lp == 1 && e->tick == EF_LINE * EF_FIRST) { e->lp = 2; e->lp_at = beam(e); return; }
+    if (e->lp != 2) return;
+    if (e->tick == e->lp_at) {
+        e->reg[R_XLP] = (uint8_t)(((e->tick % EF_LINE - 32) & 63) << 2 | 1);     /* bit 0 : point trouvé */
+        e->reg[R_YLP] = (uint8_t)(255 - (e->tick / EF_LINE - EF_FIRST));
+    } else if (e->tick != EF_LINE * (EF_FIRST + EF_VISIBLE)) return;
+    e->lp = 0;
+    if (e->reg[R_CTRL1] & 0x10) e->irq |= 0x10;
+}
+
 void ef_run(ef9365_t *e, uint32_t ticks)
 {
     for (; ticks; ticks--) {
@@ -140,6 +174,7 @@ void ef_run(ef9365_t *e, uint32_t ticks)
         if (e->start) e->start--;
         else if (e->busy && available(e)) e->busy--;
         e->tick++;
+        if (e->lp) pen_tick(e);
         if (e->tick == EF_LINE * EF_FIRST && e->frames && !e->start) e->frames--;
         if (e->tick == EF_LINE * (EF_FIRST + EF_VISIBLE) && (e->reg[R_CTRL1] & 0x20)) e->irq |= 0x20;
         if (e->tick == EF_LINE * EF_LINES) e->tick = 0;
@@ -151,7 +186,7 @@ uint8_t ef_peek(const ef9365_t *e, int r)
 {
     switch (r) {
     case R_CMD:
-        return (uint8_t)(1 | (visible(e->tick / EF_LINE) ? 0 : 2) | (ef_ready(e) ? 4 : 0) |
+        return (uint8_t)((e->lp ? 0 : 1) | (visible(e->tick / EF_LINE) ? 0 : 2) | (ef_ready(e) ? 4 : 0) |
                          (getx(e) > 255 || gety(e) > 255 ? 8 : 0) | e->irq | (e->irq ? 0x80 : 0));
     case R_CTRL1: return e->reg[r] & 0x7F;
     case R_CTRL2: case R_XH: case R_YH: return e->reg[r] & 15;
@@ -164,6 +199,7 @@ uint8_t ef_read(ef9365_t *e, int r)
 {
     uint8_t v = ef_peek(e, r);
     if (r == R_CMD) e->irq = 0;
+    if (r == R_XLP || r == R_YLP) e->reg[R_XLP] &= 0xFE;
     return v;
 }
 

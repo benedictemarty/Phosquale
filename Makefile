@@ -18,7 +18,7 @@ SDLL := $(shell pkg-config --libs sdl2)
 endif
 COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
-TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer
+TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen
 
 .PHONY: all run demo tests test-cli test-rom clean FORCE $(TESTS)
 all: phosquale

@@ -49,6 +49,11 @@ E
 printf 'f 400\nk 15/01/85\\n\nf 1500\nk 10 print "bonjour"\\n\nf 560\nk plist\\n\nf 560\nq\n' > "$T/c"
 "$P" -n -d -c roms/sbasic_237.bin --printer "$T/l.txt" < "$T/c" >/dev/null
 [ "$(cat "$T/l.txt" 2>/dev/null)" = "$(printf '\n    10 PRINT "bonjour"')" ] || { echo "ÉCHEC : SBASIC, PLIST"; F=1; }
+# crayon : XPEN vaut le double de X plus 4, par paliers de 8 (calcul du moniteur 2R1)
+essai crayon sbasic_237 2007838269 --pen 100,128 <<E
+pen 2
+print xpen;ypen
+E
 # partie de Squash coupée en deux par un instantané : même image que d'une traite
 printf 'f 400\nk 15/01/85\\n\nf 1500\nk j\nf 700\nk 1\nf 300\nk 1\nf 300\nk c\nf 250\nq\n' > "$T/c"
 "$P" -n -d -c roms/sbasic_237_squash.bin --save-state "$T/s.sqs" < "$T/c" >/dev/null

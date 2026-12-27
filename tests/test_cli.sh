@@ -32,6 +32,8 @@ ok "instantané repris" "$P" -n -f 5 --state "$T/i.sqs"
 ko "instantané illisible" "$P" -n --state "$T/court"
 ok "imprimante" "$P" -n --boot-rom -f 5 --printer "$T/p.txt"
 [ ! -e "$T/p.txt" ] || { echo "ÉCHEC : fichier d'imprimante créé sans impression"; exit 1; }
+ok "crayon" "$P" -n --boot-rom -f 5 --pen 255,0
+ko "crayon hors de l'écran" "$P" -n --boot-rom -f 5 --pen 256,0
 ko "nombre d'images invalide" "$P" -n -f 0
 ko "texte impossible" "$P" -n --type-keys '~'
 [ $F = 0 ] && echo "ligne de commande : OK"

@@ -12,7 +12,7 @@
 #include "wd1770.h"
 #include <stddef.h>
 
-#define PHOSQUALE_VERSION "0.7.0"
+#define PHOSQUALE_VERSION "0.8.0"
 #define CPU_HZ 875000u                     /* quartz de 14 MHz / 4 sur EXTAL, divisé par 4 dans le 6809 */
 #define FRAME_CYCLES (EF_LINE * EF_LINES / 2)
 #define AUDIO_RATE 44100
@@ -78,6 +78,7 @@ bool squale_screenshot(const squale_t *m, const char *path);
 
 bool key_lookup(char c, int *row, int *bit, bool *shift);
 void key_set(squale_t *m, int row, int bit, bool down);
+void squale_pen(squale_t *m, int x, int y);                /* crayon posé sur l'écran, (0, 0) en haut à gauche ; dehors : écarté */
 void squale_inputs(squale_t *m);           /* recalcule les broches après un changement de touche ou de manette */
 bool squale_type(squale_t *m, const char *text);
 void type_tick(squale_t *m);

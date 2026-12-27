@@ -48,6 +48,8 @@ PIA y répondent ensemble (p=277075, p=277618).
 ## Modem, cassette, imprimante
 
 - EFB7510 (V23), remplaçable par un EFB7512 avec un petit adaptateur (p=274633). Filtres conformes à la note d'application NA038A (p=274382).
+- Crayon lumineux : prise DIN 5 broches ; broche 5 vers LPCK de l'EF9365, broche 3 (interrupteur) vers IOA5 de l'AY. La sortie WHITE efface les registres
+  à décalage : écran blanc. SBASIC et le moniteur 2R1 ne lisent pas l'interrupteur ✔.
 - Liaison imprimante ✔ : données sur PB0-PB7 (D1-D8), validation CB2, acquittement CB1 au front montant. Commande `$3E` au repos, `$36` puis `$3E` pour envoyer ;
   l'octet suivant attend le bit 7 de `$F04B`, effacé en lisant `$F04A`. SBASIC ajoute un octet nul après chaque fin de ligne.
 - Imprimante d'origine : Mannesmann Tally MT-80, compatible Epson FX-80 (p=276063, p=276384).

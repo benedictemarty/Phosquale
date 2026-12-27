@@ -6,7 +6,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define FORMAT 2u                          /* à augmenter à chaque changement de contenu ; 2 : imprimante. Les anciens restent lisibles */
+#define FORMAT 3u                          /* à augmenter à chaque changement de contenu ; 2 : imprimante, 3 : crayon. Les anciens restent lisibles */
 enum { HEAD = 16, MAX_FILE = 64 << 20, MAX_TAPE = 1 << 28 };
 static const char magic[4] = {'S', 'Q', 'S', 'T'};
 
@@ -65,7 +65,8 @@ static void chips(io_t *io, squale_t *m)
     ef9365_t *e = &m->gdp;
     ARRAY(e->reg); bytes(io, e->vram, sizeof e->vram); N(e->color); ARRAY(e->latch); N(e->irq);
     N(e->tick); N(e->start); N(e->busy); N(e->frames); bytes(io, e->charset, sizeof e->charset);
-    REQUIRE(e->tick < EF_LINE * EF_LINES);
+    if (io->format >= 3) { N(e->lp); N(e->lp_white); N(e->lp_at); }
+    REQUIRE(e->tick < EF_LINE * EF_LINES && e->lp <= 2);
 
     pia6821_t *pia[3] = {&m->kbd, &m->cart_pia, &m->fdc_pia};
     for (int i = 0; i < 6; i++) {
@@ -285,6 +286,7 @@ state_result_t state_load(squale_t *m, config_t *c, const char *path, char msg[M
     t->kbd.c2 = m->kbd.c2; t->kbd.ud = m->kbd.ud;
     t->cart_pia.c2 = m->cart_pia.c2; t->cart_pia.ud = m->cart_pia.ud;
     t->rec = m->rec; m->rec = (tape_rec_t){0};
+    t->gdp.pen = m->gdp.pen;
     t->printer = m->printer; m->printer = NULL;
     t->recording = m->recording;
     t->audio_dc = m->audio_dc;
@@ -293,6 +295,7 @@ state_result_t state_load(squale_t *m, config_t *c, const char *path, char msg[M
     free(t);
     strcpy(c->rom, names.rom); strcpy(c->cart, names.cart); strcpy(c->tape, names.tape);
     for (int i = 0; i < 2; i++) snprintf(c->disk[i], PATH_CAP, "%s", m->fdc.disk[i] ? m->fdc.disk[i]->path : "");
+    squale_inputs(m);
     media_protect(m, c);
     return notice ? STATE_NOTICE : STATE_OK;
 }

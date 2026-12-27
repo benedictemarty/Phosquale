@@ -40,6 +40,7 @@ Vecteurs en RAM : EFF4 SWI3, EFF6 SWI2, EFF8 FIRQ, EFFA IRQ, EFFC SWI, EFFE NMI.
 | 14 à 18 | disque, piste A et secteur B : lire vers X, écrire depuis X, vérifier, formater la piste avec les données en X, se placer |
 | 20 à 25 | modes graphique et texte, effacement, couleur A, type de trait A |
 | 29 à 2F | fenêtre, point, segment, segment depuis le point courant, déplacement, position, couleur d'un point |
+| 30 | crayon (2R1 ; vide en 1.2B) ✔ : A = 0 attend un point, 1 lit, 2 lit avec éclair ; rend X et Y en mots dans le bloc pointé par X, -1 si rien |
 | 31 à 36 | remplissages, arcs, texte, motif |
 | 38 | manettes et convertisseur analogique : voie A |
 | 39, 3A, 3B | musique, date, cassette |

@@ -28,8 +28,14 @@ void squale_inputs(squale_t *m)
     for (int i = 0; i < 8; i++)
         if (m->key[i] & ~lines) in &= (uint8_t)~(1 << i);
     m->kbd.p[1].in = in;
-    m->ay.in[0] = (uint8_t)~(m->joy[0] & 0x8F);             /* contacts à la masse : actifs à 0 */
+    m->ay.in[0] = (uint8_t)~((m->joy[0] & 0x8F) | (m->gdp.pen ? 0x20 : 0));           /* contacts à la masse : actifs à 0 */
     m->ay.in[1] = (uint8_t)~((m->joy[1] & 0x8F) | (m->mods & 0x70));
+}
+
+void squale_pen(squale_t *m, int x, int y)
+{
+    m->gdp.pen = x >= 0 && x < 256 && y >= 0 && y < 256 ? 1u + (uint32_t)(y << 8 | x) : 0;
+    squale_inputs(m);
 }
 
 void key_set(squale_t *m, int row, int bit, bool down)
