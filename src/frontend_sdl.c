@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 /* Fenêtre, clavier, manettes et son par SDL2. */
 #include "debug.h"
+#include "menu.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -41,18 +42,32 @@ static uint8_t mod_bit(SDL_Keycode k)
     }
 }
 
-/* fichier déposé : cassette .wav, disquette .dsk ou .imd (premier lecteur), sinon cartouche */
-static void dropped(squale_t *m, const char *path)
+static int menu_code(SDL_Keycode k)
 {
-    size_t n = strlen(path);
-    if (n > 4 && !SDL_strcasecmp(path + n - 4, ".wav")) {
-        if (squale_load_tape(m, path)) printf("Cassette : %s\n", path);
-        else fprintf(stderr, "Cassette illisible : %s\n", path);
-    } else if (n > 4 && (!SDL_strcasecmp(path + n - 4, ".dsk") || !SDL_strcasecmp(path + n - 4, ".imd"))) {
-        if (squale_load_disk(m, 0, path)) printf("Disquette : %s\n", path);
-        else fprintf(stderr, "Disquette refusée, ou l'ancienne n'a pas pu être écrite : %s\n", path);
-    } else if (squale_load_cart(m, path)) { squale_reset(m); printf("Cartouche : %s\n", path); }
-    else fprintf(stderr, "Cartouche illisible : %s\n", path);
+    static const struct { SDL_Keycode sym; int key; } t[] = {
+        {SDLK_UP, K_UP}, {SDLK_DOWN, K_DOWN}, {SDLK_LEFT, K_LEFT}, {SDLK_RIGHT, K_RIGHT}, {SDLK_RETURN, K_ENTER}, {SDLK_KP_ENTER, K_ENTER},
+        {SDLK_DELETE, K_DEL}, {SDLK_BACKSPACE, K_DEL}, {SDLK_ESCAPE, K_ESC}, {SDLK_F1, K_ESC}, {SDLK_HOME, K_HOME}, {SDLK_END, K_END},
+        {SDLK_PAGEUP, K_PGUP}, {SDLK_PAGEDOWN, K_PGDN}};
+    for (size_t i = 0; i < sizeof t / sizeof *t; i++) if (t[i].sym == k) return t[i].key;
+    return k > 32 && k < 127 ? k : 0;
+}
+
+static void release_all(squale_t *m)
+{
+    memset(m->key, 0, sizeof m->key);
+    m->mods = m->joy[0] = 0;
+    squale_inputs(m);
+}
+
+static void window(SDL_Window *win, SDL_Renderer *ren, config_t *c)      /* taille et plein écran selon c ; image 4:3 */
+{
+    int w = 341 * c->scale, h = 256 * c->scale;
+    if (SDL_SetWindowFullscreen(win, c->full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0)) {
+        fprintf(stderr, "Plein écran : %s\n", SDL_GetError());
+        c->full = false;
+    }
+    if (!c->full) SDL_SetWindowSize(win, w, h);
+    SDL_RenderSetLogicalSize(ren, w, h);
 }
 
 static void title(SDL_Window *win, const squale_t *m)
@@ -64,48 +79,63 @@ static void title(SDL_Window *win, const squale_t *m)
     SDL_SetWindowTitle(win, s);
 }
 
-int sdl_run(squale_t *m, int scale, bool turbo)
+int sdl_run(squale_t *m, config_t *c, const char *cfg_path)
 {
+    static menu_t menu;
+    static uint8_t mrgb[MENU_W * MENU_H * 3];
+    char msg[MSG_CAP];
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) { fprintf(stderr, "SDL : %s\n", SDL_GetError()); return 1; }
-    int rc = 1, w = 341 * scale, h = 256 * scale;                /* image 4:3 */
+    int rc = 1;
     SDL_Renderer *ren = NULL;
-    SDL_Texture *tex = NULL;
+    SDL_Texture *tex = NULL, *mtex = NULL;
     SDL_AudioDeviceID dev = 0;
-    SDL_Window *win = SDL_CreateWindow("Phosquale " PHOSQUALE_VERSION, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, SDL_WINDOW_RESIZABLE);
+    SDL_Window *win = SDL_CreateWindow("Phosquale " PHOSQUALE_VERSION, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 341 * c->scale, 256 * c->scale, SDL_WINDOW_RESIZABLE);
     if (win) ren = SDL_CreateRenderer(win, -1, 0);
     if (ren) tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, 256, 256);
-    if (!tex) { fprintf(stderr, "SDL : %s\n", SDL_GetError()); goto out; }
-    SDL_RenderSetLogicalSize(ren, w, h);
+    if (tex) mtex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, MENU_W, MENU_H);
+    if (!mtex) { fprintf(stderr, "SDL : %s\n", SDL_GetError()); goto out; }
+    window(win, ren, c);
     SDL_AudioSpec want = {.freq = AUDIO_RATE, .format = AUDIO_S16SYS, .channels = 1, .samples = 1024};
     dev = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0);
     if (dev) SDL_PauseAudioDevice(dev, 0);
     else fprintf(stderr, "Son indisponible : %s\n", SDL_GetError());
 
     double next = (double)SDL_GetTicks64();
-    bool run = true, full = false;
+    bool run = true;
     uint32_t shown = 0;
     while (run) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) run = false;
             if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
-                memset(m->key, 0, sizeof m->key);
-                m->mods = m->joy[0] = 0;
-                squale_inputs(m);
+                release_all(m);
             }
-            if (e.type == SDL_DROPFILE) { dropped(m, e.drop.file); SDL_free(e.drop.file); }
+            if (e.type == SDL_DROPFILE) {
+                bool ok = media_drop(m, c, e.drop.file, msg);
+                fprintf(ok ? stdout : stderr, "%s\n", msg);
+                if (menu.open) { menu.error = !ok; strcpy(menu.msg, msg); }
+                SDL_free(e.drop.file);
+            }
             if (e.type != SDL_KEYDOWN && e.type != SDL_KEYUP) continue;
             bool down = e.type == SDL_KEYDOWN;
             SDL_Keycode k = e.key.keysym.sym;
             int row, bit;
-            if (k == SDLK_F5 || k == SDLK_F6 || k == SDLK_F7 || k == SDLK_F9 || k == SDLK_F10 || k == SDLK_F11 || k == SDLK_F12) {
+            if (menu.open && k != SDLK_F10 && k != SDLK_F11) {
+                int code = menu_code(k);
+                if (down && code && !(k == SDLK_F1 && e.key.repeat)) menu_key(&menu, code);
+                if (menu.window) { menu.window = false; window(win, ren, c); }
+                if (!menu.open) release_all(m);
+                continue;
+            }
+            if (k == SDLK_F1 || k == SDLK_F5 || k == SDLK_F6 || k == SDLK_F7 || k == SDLK_F9 || k == SDLK_F10 || k == SDLK_F11 || k == SDLK_F12) {
                 if (!down || e.key.repeat) continue;
-                if (k == SDLK_F5) squale_reset(m);
+                if (k == SDLK_F1) { release_all(m); menu_open(&menu, m, c, cfg_path); }
+                if (k == SDLK_F5) media_restart(m);
                 if (k == SDLK_F6) m->playing = !m->playing && m->tape_pos < m->tape.len;
                 if (k == SDLK_F7) squale_rewind(m);
                 if (k == SDLK_F9 && debug_active()) debug_break();
                 if (k == SDLK_F10) run = false;
-                if (k == SDLK_F11) { full = !full; SDL_SetWindowFullscreen(win, full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); }
+                if (k == SDLK_F11) { c->full = !c->full; window(win, ren, c); }
                 if (k == SDLK_F12) puts(squale_screenshot(m, "phosquale.ppm") ? "Copie : phosquale.ppm" : "Échec de la copie d'écran");
             } else if (joy_bit(k) || mod_bit(k)) {
                 uint8_t *v = joy_bit(k) ? &m->joy[0] : &m->mods, b = joy_bit(k) ? joy_bit(k) : mod_bit(k);
@@ -113,7 +143,17 @@ int sdl_run(squale_t *m, int scale, bool turbo)
                 squale_inputs(m);
             } else if (host_key(e.key.keysym, &row, &bit)) key_set(m, row, bit, down);
         }
-        bool fast = turbo && squale_tape_busy(m);
+        if (menu.open) {                   /* machine arrêtée */
+            menu_draw(&menu, mrgb);
+            SDL_UpdateTexture(mtex, NULL, mrgb, MENU_W * 3);
+            SDL_RenderClear(ren);
+            SDL_RenderCopy(ren, mtex, NULL, NULL);
+            SDL_RenderPresent(ren);
+            SDL_Delay(20);
+            next = (double)SDL_GetTicks64();
+            continue;
+        }
+        bool fast = c->turbo && squale_tape_busy(m);
         for (int i = 0; i < (fast ? 40 : 1); i++) {
             m->audio_len = 0;
             if (debug_active()) debug_frame(m); else squale_frame(m);
@@ -121,6 +161,7 @@ int sdl_run(squale_t *m, int scale, bool turbo)
             if (!squale_tape_busy(m)) break;
         }
         if (m->frames / 25 != shown) { shown = m->frames / 25; title(win, m); }
+        for (uint32_t i = 0; i < m->audio_len; i++) m->audio[i] = (int16_t)(m->audio[i] * c->volume / 100);
         if (dev && !fast && SDL_GetQueuedAudioSize(dev) < AUDIO_RATE / 4) SDL_QueueAudio(dev, m->audio, m->audio_len * (Uint32)sizeof *m->audio);
         uint8_t *px;
         int pitch;
@@ -140,6 +181,7 @@ int sdl_run(squale_t *m, int scale, bool turbo)
     rc = 0;
 out:
     if (dev) SDL_CloseAudioDevice(dev);
+    if (mtex) SDL_DestroyTexture(mtex);
     if (tex) SDL_DestroyTexture(tex);
     if (ren) SDL_DestroyRenderer(ren);
     if (win) SDL_DestroyWindow(win);

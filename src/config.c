@@ -1,0 +1,150 @@
+/* SPDX-License-Identifier: EUPL-1.2 */
+#include "config.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+void config_init(config_t *c)
+{
+    memset(c, 0, sizeof *c);
+    c->scale = 3;
+    c->volume = 100;
+}
+
+bool config_load(config_t *c, const char *path)
+{
+    FILE *f = fopen(path, "r");
+    if (!f) return false;
+    char l[PATH_CAP + 64];
+    while (fgets(l, sizeof l, f)) {
+        l[strcspn(l, "\r\n")] = 0;
+        char *v = strchr(l, '=');
+        if (*l == '#' || !v) continue;
+        *v++ = 0;
+        bool yes = !strcmp(v, "oui");
+        char *dst = !strcmp(l, "moniteur") ? c->rom : !strcmp(l, "cartouche") ? c->cart : !strcmp(l, "cassette") ? c->tape
+                  : !strcmp(l, "disquette_1") ? c->disk[0] : !strcmp(l, "disquette_2") ? c->disk[1] : NULL;
+        if (dst) {
+            if (!*v || strlen(v) >= PATH_CAP) continue;
+            if (access(v, R_OK)) fprintf(stderr, "%s : %s introuvable, ignoré\n", path, v);
+            else strcpy(dst, v);
+        } else if (!strcmp(l, "cassette_rapide")) c->turbo = yes;
+        else if (!strcmp(l, "disquettes_protegees")) c->protect = yes;
+        else if (!strcmp(l, "plein_ecran")) c->full = yes;
+        else if (!strcmp(l, "taille")) { int n = atoi(v); if (n >= 1 && n <= 6) c->scale = n; }
+        else if (!strcmp(l, "volume")) { int n = atoi(v); if (n >= 0 && n <= 100) c->volume = n; }
+    }
+    fclose(f);
+    return true;
+}
+
+bool config_save(const config_t *c, const char *path)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) return false;
+    fprintf(f, "# Phosquale : lu au lancement avec fenêtre ; la ligne de commande l'emporte\n");
+    fprintf(f, "moniteur=%s\ncartouche=%s\ncassette=%s\ncassette_rapide=%s\n", c->rom, c->cart, c->tape, c->turbo ? "oui" : "non");
+    fprintf(f, "disquette_1=%s\ndisquette_2=%s\ndisquettes_protegees=%s\n", c->disk[0], c->disk[1], c->protect ? "oui" : "non");
+    fprintf(f, "volume=%d\ntaille=%d\nplein_ecran=%s\n", c->volume, c->scale, c->full ? "oui" : "non");
+    bool ok = !ferror(f);
+    return !fclose(f) && ok;
+}
+
+/* ---------- supports ---------- */
+
+static bool say(char *msg, bool ok, const char *t, const char *what)
+{
+    const char *s = strrchr(what, '/');
+    snprintf(msg, MSG_CAP, "%s%.200s", t, s ? s + 1 : what);
+    return ok;
+}
+
+static void keep(char *dst, const char *path) { snprintf(dst, PATH_CAP, "%s", path ? path : ""); }
+
+void media_restart(squale_t *m)
+{
+    bool any = false;
+    for (int i = 0; i < FDC_DRIVES; i++) any |= m->fdc.disk[i] != NULL;
+    m->fdc_on &= any;                      /* branchée et vide, elle bloquerait le moniteur, comme sur la vraie machine */
+    squale_reset(m);
+}
+
+bool media_rom(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])
+{
+    const char *p = path ? path : DEFAULT_ROM;
+    if (!squale_load_rom(m, p)) return say(msg, false, "Moniteur refusé (4 ou 8 Kio attendus) : ", p);
+    keep(c->rom, path);
+    media_restart(m);
+    return say(msg, true, "Moniteur : ", p);
+}
+
+bool media_cart(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])
+{
+    if (!path) squale_remove_cart(m);
+    else if (!squale_load_cart(m, path)) return say(msg, false, "Cartouche refusée (64 Kio au plus) : ", path);
+    keep(c->cart, path);
+    media_restart(m);
+    return path ? say(msg, true, "Cartouche : ", path) : say(msg, true, "Cartouche retirée", "");
+}
+
+bool media_tape(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])
+{
+    if (!path) squale_remove_tape(m);
+    else if (!squale_load_tape(m, path)) return say(msg, false, "Cassette refusée (WAV, 8 ou 16 bits attendu) : ", path);
+    keep(c->tape, path);
+    return path ? say(msg, true, "Cassette : ", path) : say(msg, true, "Cassette retirée", "");
+}
+
+bool media_eject(squale_t *m, int drive, char msg[MSG_CAP])
+{
+    disk_t *d = m->fdc.disk[drive];
+    char alt[PATH_CAP + 8];
+    *msg = 0;
+    if (squale_eject(m, drive)) return true;
+    if (snprintf(alt, sizeof alt, "%s.imd", d->path) >= (int)sizeof alt || !access(alt, F_OK) || !disk_save(d, alt))
+        return say(msg, false, "Disquette modifiée, écriture impossible : ", d->path);
+    say(msg, true, "Le format .dsk ne convient plus ; disquette écrite dans ", alt);
+    return squale_eject(m, drive);
+}
+
+void media_protect(squale_t *m, const config_t *c)
+{
+    for (int i = 0; i < FDC_DRIVES; i++) {
+        disk_t *d = m->fdc.disk[i];
+        if (d) d->protect = c->protect || (d->path && access(d->path, W_OK));
+    }
+}
+
+bool media_disk(squale_t *m, config_t *c, int drive, const char *path, char msg[MSG_CAP])
+{
+    const disk_t *other = m->fdc.disk[!drive];
+    struct stat a, b;
+    char note[MSG_CAP];
+    if (path && other && other->path && !stat(path, &a) && !stat(other->path, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino)
+        return say(msg, false, "Cette disquette est déjà dans l'autre lecteur", "");
+    disk_t *test = path ? disk_open(path) : NULL;
+    if (path && !test) return say(msg, false, "Disquette refusée (.dsk ou .imd attendu) : ", path);
+    disk_free(test);
+    if (!media_eject(m, drive, msg)) return false;
+    strcpy(note, msg);
+    keep(c->disk[drive], NULL);
+    if (path) {
+        if (!squale_load_disk(m, drive, path)) return say(msg, false, "Disquette illisible : ", path);
+        keep(c->disk[drive], path);
+        media_protect(m, c);
+        say(msg, true, drive ? "Disquette 2 : " : "Disquette 1 : ", path);
+    } else say(msg, true, drive ? "Disquette 2 retirée" : "Disquette 1 retirée", "");
+    if (*note) strcpy(msg, note);
+    return true;
+}
+
+bool media_drop(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])
+{
+    const char *e = strrchr(path, '.');
+    if (e && !strcasecmp(e, ".wav")) return media_tape(m, c, path, msg);
+    if (e && (!strcasecmp(e, ".dsk") || !strcasecmp(e, ".imd"))) return media_disk(m, c, 0, path, msg);
+    return media_cart(m, c, path, msg);
+}

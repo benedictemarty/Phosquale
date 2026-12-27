@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.4.3** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.5.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Pas de modem ni d'imprimante pour l'instant.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -16,6 +16,7 @@ make                       # make SDL2=0 pour une version sans fenêtre
 make tests                 # make SANITIZE=1 tests avec les contrôles de mémoire
 make run                   # moniteur
 make run CART=demo.rom     # cartouche
+make run demo              # flocon de __sam__ sous FLEX ; DEMO=intro ou DEMO=technique pour celles de J.-F. Del Nero
 make run TAPE=demo.wav ARGS="--turbo-tape --type-keys e"     # cassette, chargée et lancée
 ./phosquale -n -f 400 --type-keys mf100 --screenshot page.ppm
 ```
@@ -34,10 +35,19 @@ Sans le moniteur, une ROM d'amorçage maison lance les cartouches ; sans les car
 
 Les lettres et signes suivent la disposition du clavier hôte, les chiffres leur rangée. **Au démarrage, le Squale est verrouillé : les
 chiffres donnent des symboles. Appuyer une fois sur Shift.** Manette 1 : pavé numérique, 0 pour le tir.
-F5 réinitialise, F6 et F7 cassette, F10 quitte, F11 plein écran, F12 copie d'écran.
+F1 menu, F5 réinitialise, F6 et F7 cassette, F10 quitte, F11 plein écran, F12 copie d'écran.
 
 Commandes du moniteur : `Mxxxx` montre la mémoire (P, N, Q), `Gxxxx` lance un programme, `R` réinitialise, `D` démarre sur la
 disquette.
+
+## Menu (F1)
+
+La machine s'arrête pendant que le menu est ouvert. On y choisit le moniteur, la cartouche, la cassette et les deux disquettes, la protection
+des disquettes, le volume et la taille de la fenêtre. Les fichiers sont cherchés dans `cartouches/`, `cassettes/`, `disquettes/`, `roms/`, le dossier
+courant et celui du fichier en place. Changer de moniteur ou de cartouche relance la machine.
+
+« Enregistrer la configuration » écrit `phosquale.cfg`, relu au prochain lancement avec fenêtre (`--config FICHIER` pour un autre, `--no-config` pour aucun).
+La ligne de commande l'emporte : si elle donne une cartouche, une cassette ou une disquette, celles du fichier sont ignorées.
 
 ## Débogueur
 
@@ -69,4 +79,5 @@ comme dans les images de FLEX) et `.imd` (ImageDisk). Un `.dsk` ou un `.imd` dé
 
 EUPL-1.2. Le schéma et les relevés du matériel sont de Jean-François Del Nero (https://github.com/jfdelnero/Apollo_7_Squale). La matrice du
 clavier et les commandes de l'EF9365 viennent de la lecture des pilotes de MAME (Miodrag Milanovic, Jean-François Del Nero, BSD-3-Clause),
-dont aucun code n'est repris. `include/font5x7.h` vient de Phosphoric.
+dont aucun code n'est repris. `include/font5x7.h` vient de Phosphoric, ainsi que `include/font.h`, la police du menu : unscii-8 de Viznut (domaine public),
+icônes sous licence zlib.

@@ -7,3 +7,6 @@ build/
 *.ppm
 CHANGELOG.md
 ROADMAP.md
+/phosquale.cfg
+*.imd
+*.dsk

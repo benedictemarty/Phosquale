@@ -24,6 +24,9 @@ S1=$(cksum < "$T/v.imd")
 ok "disquette insérée" "$P" -n --boot-rom -f 20 --disk "$T/v.imd" --protect
 ok "disquette intacte" [ "$(cksum < "$T/v.imd")" = "$S1" ]
 ko "disquette illisible" "$P" -n --disk "$T/court"
+printf 'cartouche=%s\n' "$T/court" > "$T/c.cfg"
+ok "réglages ignorés sans fenêtre" "$P" -n --boot-rom -f 5 --config "$T/c.cfg"
+ok "sans réglages" "$P" -n --boot-rom -f 5 --no-config
 ko "nombre d'images invalide" "$P" -n -f 0
 ko "texte impossible" "$P" -n --type-keys '~'
 [ $F = 0 ] && echo "ligne de commande : OK"

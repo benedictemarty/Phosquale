@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: EUPL-1.2 */
+/* Réglages communs à la ligne de commande, au menu F1 et au fichier phosquale.cfg ; mise en place des supports. */
+#ifndef PHOSQUALE_CONFIG_H
+#define PHOSQUALE_CONFIG_H
+#include "squale.h"
+
+#define DEFAULT_ROM "roms/sqmon_2r1.bin"
+enum { PATH_CAP = 512, MSG_CAP = 320 };
+
+typedef struct {
+    char rom[PATH_CAP], cart[PATH_CAP], tape[PATH_CAP], disk[2][PATH_CAP];     /* "" : moniteur par défaut, ou rien */
+    bool turbo, protect, full;
+    int scale, volume;                     /* 1 à 6 ; 0 à 100 */
+} config_t;
+
+void config_init(config_t *c);
+bool config_load(config_t *c, const char *path);             /* écarte ce qui est invalide ou absent du disque */
+bool config_save(const config_t *c, const char *path);
+
+/* Mise en place, ou retrait si path vaut NULL. msg reçoit le résultat, à montrer. En cas d'échec, rien ne change. */
+bool media_rom(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);
+bool media_cart(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);    /* réinitialise la machine */
+bool media_tape(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);
+bool media_disk(squale_t *m, config_t *c, int drive, const char *path, char msg[MSG_CAP]);
+bool media_drop(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);    /* d'après l'extension */
+void media_protect(squale_t *m, const config_t *c);
+/* Sort une disquette, écrite si elle a changé ; dans FICHIER.imd si son format ne convient plus. msg peut rester vide. */
+bool media_eject(squale_t *m, int drive, char msg[MSG_CAP]);
+void media_restart(squale_t *m);           /* réinitialise ; la carte contrôleur est débranchée si elle n'a aucune disquette */
+
+int sdl_run(squale_t *m, config_t *c, const char *cfg_path);
+#endif

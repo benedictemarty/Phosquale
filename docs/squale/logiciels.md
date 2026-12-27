@@ -38,7 +38,7 @@ Aucune cassette d'époque n'est connue (p=105565). Neuf disquettes FLEX apparten
 ## Démos
 
 - Squale Intro, présentée en 2019 par MO5.COM comme la première démo sur la machine, et Technical Demo, toutes deux de J.-F. Del Nero.
-- [Flocon de __sam__](https://files.scene.org/view/parties/2025/vccc25/christmas_challenge/sam_squaleapollo7_assemblera09_133b_vc3-2025.zip) pour FLEX, concours VCCC 2025 ; non essayé.
+- [Flocon de __sam__](https://files.scene.org/view/parties/2025/vccc25/christmas_challenge/sam_squaleapollo7_assemblera09_133b_vc3-2025.zip) pour FLEX, concours VCCC 2025. ✔ Fonctionne : `make run demo`. L'archive contient une cartouche de 64 Ko et la source.
 
 ## FLEX
 

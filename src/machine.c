@@ -56,6 +56,8 @@ bool squale_load_disk(squale_t *m, int drive, const char *path)
     disk_t *d = disk_open(path);
     if (!d) return false;
     if (!squale_eject(m, drive)) { disk_free(d); return false; }
+    disk_free(d);                          /* relue : l'éjection a pu réécrire ce même fichier */
+    if (!(d = disk_open(path))) return false;
     m->fdc.disk[drive] = d;
     m->fdc_on = true;
     return true;
@@ -238,6 +240,21 @@ bool squale_load_tape(squale_t *m, const char *path)
     if (!tape_load(&m->tape, path)) return false;
     squale_rewind(m);
     return true;
+}
+
+void squale_remove_cart(squale_t *m)
+{
+    free(m->cart);
+    m->cart = NULL;
+    m->cart_size = 0;
+    cart_data(m);
+}
+
+void squale_remove_tape(squale_t *m)
+{
+    tape_free(&m->tape);
+    m->tape = (tape_t){0};
+    squale_rewind(m);
 }
 
 void squale_rewind(squale_t *m) { m->tape_pos = m->tape_acc = 0; m->playing = false; }

@@ -9,6 +9,6 @@
 | E5 | Débogueur : désassembleur 6809, points d'arrêt, trace, pilotage par texte | fait (0.3.0) |
 | E6 | Disquettes : WD1770, FLEX | fait (0.4.2) : FLEX et Forth-83 démarrent, FLEX écrit un fichier ; aucune comparaison avec MAME ni une vraie machine |
 | E7 | Modem EFB7510, imprimante, crayon lumineux | à faire |
-| E8 | Menu F1, configuration, instantanés | à faire |
+| E8 | Menu F1, configuration, instantanés | menu et configuration faits (0.5.0) ; restent les instantanés |
 
 Une histoire est terminée quand ses tests passent (`make tests`, puis avec `SANITIZE=1`), et que la documentation et le journal sont à jour.

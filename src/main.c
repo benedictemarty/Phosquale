@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
+#include "config.h"
 #include "debug.h"
 #include <getopt.h>
 #include <signal.h>
@@ -31,8 +32,10 @@ static void usage(void)
          "      --screenshot F.ppm  copie d'écran à la sortie\n"
          "      --audio-wav F.wav   enregistre le son (sans fenêtre)\n"
          "      --scale N           agrandissement de la fenêtre, 1 à 6 (défaut 3)\n"
+         "      --config FICHIER    réglages de la fenêtre (défaut : phosquale.cfg, écrit par le menu F1)\n"
+         "      --no-config         sans fichier de réglages\n"
          "  -h, --help / -V, --version\n"
-         "Fenêtre : F5 réinitialise, F6 lecture ou pause, F7 rembobine, F10 quitte, F11 plein écran, F12 copie d'écran ; manette 1 : pavé numérique, 0 pour le tir");
+         "Fenêtre : F1 menu, F5 réinitialise, F6 lecture ou pause, F7 rembobine, F10 quitte, F11 plein écran, F12 copie d'écran ; manette 1 : pavé numérique, 0 pour le tir");
 }
 
 static void interrupted(int sig) { (void)sig; debug_break(); }
@@ -55,15 +58,17 @@ static void wav_header(FILE *f, uint32_t samples)
 
 int main(int argc, char **argv)
 {
-    enum { O_CHARSET = 256, O_BOOT, O_TYPE, O_TYPEAT, O_SHOT, O_WAV, O_SCALE, O_TURBO, O_REC, O_DISK, O_DISK2, O_PROTECT, O_NEW };
+    enum { O_CHARSET = 256, O_BOOT, O_TYPE, O_TYPEAT, O_SHOT, O_WAV, O_SCALE, O_TURBO, O_REC, O_DISK, O_DISK2, O_PROTECT, O_NEW, O_CFG, O_NOCFG };
     static const struct option opts[] = {
         {"rom", 1, 0, 'r'}, {"cart", 1, 0, 'c'}, {"tape", 1, 0, 't'}, {"turbo-tape", 0, 0, O_TURBO}, {"record", 1, 0, O_REC}, {"disk", 1, 0, O_DISK}, {"disk2", 1, 0, O_DISK2}, {"protect", 0, 0, O_PROTECT}, {"new-disk", 1, 0, O_NEW}, {"headless", 0, 0, 'n'}, {"debug", 0, 0, 'd'}, {"frames", 1, 0, 'f'}, {"help", 0, 0, 'h'},
         {"version", 0, 0, 'V'}, {"charset", 1, 0, O_CHARSET}, {"boot-rom", 0, 0, O_BOOT}, {"type-keys", 1, 0, O_TYPE},
-        {"type-at", 1, 0, O_TYPEAT}, {"screenshot", 1, 0, O_SHOT}, {"audio-wav", 1, 0, O_WAV}, {"scale", 1, 0, O_SCALE}, {0, 0, 0, 0}};
-    const char *rom = NULL, *charset = NULL, *cart = NULL, *shot = NULL, *wav = NULL, *tape = NULL, *rec = NULL, *disk[2] = {NULL, NULL}, *blank = NULL;
+        {"type-at", 1, 0, O_TYPEAT}, {"screenshot", 1, 0, O_SHOT}, {"audio-wav", 1, 0, O_WAV}, {"scale", 1, 0, O_SCALE}, {"config", 1, 0, O_CFG}, {"no-config", 0, 0, O_NOCFG}, {0, 0, 0, 0}};
+    const char *rom = NULL, *charset = NULL, *cart = NULL, *shot = NULL, *wav = NULL, *tape = NULL, *rec = NULL, *disk[2] = {NULL, NULL}, *blank = NULL, *cfg = "phosquale.cfg";
+    char msg[MSG_CAP];
+    config_t c;
     char *text = NULL;
     bool headless = false, boot = false, turbo = false, debug = false, protect = false;
-    long frames = 500, type_at = 100, scale = 3;
+    long frames = 500, type_at = 100, scale = 0;
     int o, rc = 1;
     while ((o = getopt_long(argc, argv, "r:c:t:dnf:hV", opts, NULL)) != -1) {
         bool ok = true;
@@ -77,6 +82,8 @@ int main(int argc, char **argv)
         case O_DISK2: disk[1] = optarg; break;
         case O_PROTECT: protect = true; break;
         case O_NEW: blank = optarg; break;
+        case O_CFG: cfg = optarg; break;
+        case O_NOCFG: cfg = NULL; break;
         case 'd': debug = true; break;
         case 'n': headless = true; break;
         case 'f': ok = number(optarg, 1, 10000000, &frames); break;
@@ -106,6 +113,11 @@ int main(int argc, char **argv)
     squale_t *m = calloc(1, sizeof *m);
     if (!m) return 1;
     squale_init(m);
+    config_init(&c);
+    if (!headless && cfg) config_load(&c, cfg);
+    if (scale) c.scale = (int)scale;
+    c.turbo |= turbo;
+    c.protect |= protect;
     if (rom && !squale_load_rom(m, rom)) { fprintf(stderr, "ROM refusée (4 ou 8 Kio attendus) : %s\n", rom); goto out; }
     if (!rom && !boot) squale_load_rom(m, "roms/sqmon_2r1.bin");
     if (m->internal) fputs("Moniteur d'origine absent : ROM d'amorçage maison, cartouches seulement\n", stderr);
@@ -116,8 +128,22 @@ int main(int argc, char **argv)
     for (int i = 0; i < 2; i++) {
         if (!disk[i]) continue;
         if (!squale_load_disk(m, i, disk[i])) { fprintf(stderr, "Disquette refusée (.dsk ou .imd attendu) : %s\n", disk[i]); goto out; }
-        m->fdc.disk[i]->protect |= protect;
     }
+    /* réglages : le moniteur sauf --rom ou --boot-rom, les supports si la ligne de commande n'en donne aucun */
+    config_t want = c;
+    c.rom[0] = c.cart[0] = c.tape[0] = c.disk[0][0] = c.disk[1][0] = 0;
+    if (rom) snprintf(c.rom, sizeof c.rom, "%s", rom);
+    else if (!boot && *want.rom && !media_rom(m, &c, want.rom, msg)) fprintf(stderr, "%s\n", msg);
+    if (cart || tape || disk[0] || disk[1]) {
+        snprintf(c.cart, sizeof c.cart, "%s", cart ? cart : "");
+        snprintf(c.tape, sizeof c.tape, "%s", tape ? tape : "");
+        for (int i = 0; i < 2; i++) snprintf(c.disk[i], sizeof c.disk[i], "%s", disk[i] ? disk[i] : "");
+    } else {
+        if (*want.cart && !media_cart(m, &c, want.cart, msg)) fprintf(stderr, "%s\n", msg);
+        if (*want.tape && !media_tape(m, &c, want.tape, msg)) fprintf(stderr, "%s\n", msg);
+        for (int i = 0; i < 2; i++) if (*want.disk[i] && !media_disk(m, &c, i, want.disk[i], msg)) fprintf(stderr, "%s\n", msg);
+    }
+    media_protect(m, &c);
     m->recording = rec != NULL;
     squale_reset(m);
     if (text) {
@@ -145,24 +171,15 @@ int main(int argc, char **argv)
         if (m->cpu.illegal) fprintf(stderr, "Attention : %u code(s) inconnu(s) du 6809\n", m->cpu.illegal);
     } else {
 #ifdef HAVE_SDL2
-        rc = sdl_run(m, (int)scale, turbo);
+        rc = sdl_run(m, &c, cfg);
 #else
-        (void)turbo;
         fputs("Construit sans SDL2 : utilisez --headless\n", stderr);
         rc = 2;
 #endif
     }
     for (int i = 0; i < FDC_DRIVES; i++) {
-        disk_t *d = m->fdc.disk[i];
-        char *alt;
-        if (squale_eject(m, i)) continue;
-        rc = 1;                            /* géométrie hors du format .dsk, ou écriture impossible : à côté, en .imd */
-        if ((alt = malloc(strlen(d->path) + 5))) {
-            sprintf(alt, "%s.imd", d->path);
-            if (!access(alt, F_OK) || !disk_save(d, alt)) fprintf(stderr, "Disquette modifiée, écriture impossible : %s\n", d->path);
-            else fprintf(stderr, "Disquette modifiée, %s laissé tel quel, contenu écrit dans %s\n", d->path, alt);
-            free(alt);
-        }
+        if (!media_eject(m, i, msg)) rc = 1;
+        if (*msg) { fprintf(stderr, "%s\n", msg); rc = 1; }
     }
     if (rec && !rec_save(&m->rec, rec)) { fprintf(stderr, "Rien d'enregistré, ou écriture impossible : %s\n", rec); rc = 1; }
     if (shot && !squale_screenshot(m, shot)) { fprintf(stderr, "Écriture impossible : %s\n", shot); rc = 1; }
