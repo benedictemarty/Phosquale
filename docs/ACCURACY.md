@@ -34,8 +34,8 @@
 ## Non vérifié ou absent
 
 - Image de 312 lignes, dont 256 visibles : confirmé par la notice. MAME place le retour de trame à la ligne 250.
-- Durée des commandes de l'EF9365 : un point par période, sans arrêt. D'après la notice, le tracé s'arrête pendant l'affichage et le rafraîchissement
-  (64 périodes sur 112), et un effacement attend l'image suivante : le tracé est donc trop rapide ici, environ du simple au double.
+- Durées de l'EF9365 : celles de la notice, arrêts pendant l'affichage et le rafraîchissement compris ; jamais mesurées sur une vraie puce.
+  L'image, elle, change d'un coup au début de la commande. MAME trace environ deux fois plus vite : les animations y avancent autrement.
 - Bits 2 et 3 de CTRL1 : rôles confirmés par la notice. L'écriture rapide (bit 2) est sans effet ici.
 - `charset_ef9365.rom` : le fichier de 2015 (CRC `22be2908`) est faux, 18 caractères y ont trois points parasites en bas à gauche.
   Le dessin de la notice Thomson (page 23), relevé point par point, donne le CRC `8d3053be`, celui que MAME attend.

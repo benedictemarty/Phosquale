@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.2.1** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches et cassettes fonctionnent.
+**Version 0.3.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches et cassettes fonctionnent.
 Ni disquette, ni modem pour l'instant.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -38,6 +38,12 @@ F5 réinitialise, F6 et F7 cassette, F10 quitte, F11 plein écran, F12 copie d'�
 
 Commandes du moniteur : `Mxxxx` montre la mémoire (P, N, Q), `Gxxxx` lance un programme, `R` réinitialise. `D` (disquette) attend
 une version suivante.
+
+## Débogueur
+
+`./phosquale -d` ouvre un débogueur dans le terminal, arrêté sur la première instruction ; `?` donne l'aide. Pas à pas, points d'arrêt, arrêt sur
+écriture, désassembleur, mémoire, registres du 6809 et de l'EF9365. Avec la fenêtre, **F9** y revient ; dans un terminal, Ctrl+C aussi.
+Sans clavier, il lit ses commandes sur l'entrée : `printf 'b F32D\ng\nd\nq\n' | ./phosquale -n -d`.
 
 ## Cassettes
 

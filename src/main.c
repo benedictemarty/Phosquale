@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-#include "squale.h"
+#include "debug.h"
 #include <getopt.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static void usage(void)
 {
@@ -16,6 +18,7 @@ static void usage(void)
          "  -t, --tape FICHIER      cassette .wav ; taper E, sa lecture part seule\n"
          "      --turbo-tape        accélère pendant la lecture de la cassette\n"
          "      --record FICHIER    écrit en .wav, à la sortie, ce que la machine a enregistré (commande S)\n"
+         "  -d, --debug             débogueur dans le terminal, avec ou sans fenêtre ; ? pour l'aide, Ctrl+C ou F9 pour y revenir\n"
          "  -n, --headless          sans fenêtre\n"
          "  -f, --frames N          s'arrête après N images (sans fenêtre ; défaut 500)\n"
          "      --type-keys TEXTE   tape TEXTE (\\n = Ret)\n"
@@ -26,6 +29,8 @@ static void usage(void)
          "  -h, --help / -V, --version\n"
          "Fenêtre : F5 réinitialise, F6 lecture ou pause, F7 rembobine, F10 quitte, F11 plein écran, F12 copie d'écran ; manette 1 : pavé numérique, 0 pour le tir");
 }
+
+static void interrupted(int sig) { (void)sig; debug_break(); }
 
 static bool number(const char *s, long lo, long hi, long *v)
 {
@@ -47,15 +52,15 @@ int main(int argc, char **argv)
 {
     enum { O_CHARSET = 256, O_BOOT, O_TYPE, O_TYPEAT, O_SHOT, O_WAV, O_SCALE, O_TURBO, O_REC };
     static const struct option opts[] = {
-        {"rom", 1, 0, 'r'}, {"cart", 1, 0, 'c'}, {"tape", 1, 0, 't'}, {"turbo-tape", 0, 0, O_TURBO}, {"record", 1, 0, O_REC}, {"headless", 0, 0, 'n'}, {"frames", 1, 0, 'f'}, {"help", 0, 0, 'h'},
+        {"rom", 1, 0, 'r'}, {"cart", 1, 0, 'c'}, {"tape", 1, 0, 't'}, {"turbo-tape", 0, 0, O_TURBO}, {"record", 1, 0, O_REC}, {"headless", 0, 0, 'n'}, {"debug", 0, 0, 'd'}, {"frames", 1, 0, 'f'}, {"help", 0, 0, 'h'},
         {"version", 0, 0, 'V'}, {"charset", 1, 0, O_CHARSET}, {"boot-rom", 0, 0, O_BOOT}, {"type-keys", 1, 0, O_TYPE},
         {"type-at", 1, 0, O_TYPEAT}, {"screenshot", 1, 0, O_SHOT}, {"audio-wav", 1, 0, O_WAV}, {"scale", 1, 0, O_SCALE}, {0, 0, 0, 0}};
     const char *rom = NULL, *charset = NULL, *cart = NULL, *shot = NULL, *wav = NULL, *tape = NULL, *rec = NULL;
     char *text = NULL;
-    bool headless = false, boot = false, turbo = false;
+    bool headless = false, boot = false, turbo = false, debug = false;
     long frames = 500, type_at = 100, scale = 3;
     int o, rc = 1;
-    while ((o = getopt_long(argc, argv, "r:c:t:nf:hV", opts, NULL)) != -1) {
+    while ((o = getopt_long(argc, argv, "r:c:t:dnf:hV", opts, NULL)) != -1) {
         bool ok = true;
         switch (o) {
         case 'r': rom = optarg; break;
@@ -63,6 +68,7 @@ int main(int argc, char **argv)
         case 't': tape = optarg; break;
         case O_TURBO: turbo = true; break;
         case O_REC: rec = optarg; break;
+        case 'd': debug = true; break;
         case 'n': headless = true; break;
         case 'f': ok = number(optarg, 1, 10000000, &frames); break;
         case 'h': usage(); return 0;
@@ -97,15 +103,19 @@ int main(int argc, char **argv)
         if (!squale_type(m, text)) { fprintf(stderr, "Texte impossible à taper\n"); goto out; }
         m->type_wait = (uint32_t)type_at;
     }
+    if (debug) {
+        debug_open(stdin, stdout, isatty(0));
+        if (isatty(0)) signal(SIGINT, interrupted);
+    }
     rc = 0;
     if (headless) {
         FILE *w = wav ? fopen(wav, "wb") : NULL;
         uint32_t samples = 0;
         if (wav && !w) { fprintf(stderr, "Écriture impossible : %s\n", wav); rc = 1; goto out; }
         if (w) wav_header(w, 0);
-        for (long i = 0; i < frames; i++) {
+        for (long i = 0; debug ? !debug_quit() : i < frames; i++) {
             m->audio_len = 0;
-            squale_frame(m);
+            if (debug) debug_frame(m); else squale_frame(m);
             for (uint32_t k = 0; w && k < m->audio_len; k++) { fputc(m->audio[k] & 255, w); fputc((m->audio[k] >> 8) & 255, w); }
             samples += m->audio_len;
         }

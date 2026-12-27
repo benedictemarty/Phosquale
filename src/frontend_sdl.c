@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 /* Fenêtre, clavier, manettes et son par SDL2. */
-#include "squale.h"
+#include "debug.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -95,11 +95,12 @@ int sdl_run(squale_t *m, int scale, bool turbo)
             bool down = e.type == SDL_KEYDOWN;
             SDL_Keycode k = e.key.keysym.sym;
             int row, bit;
-            if (k == SDLK_F5 || k == SDLK_F6 || k == SDLK_F7 || k == SDLK_F10 || k == SDLK_F11 || k == SDLK_F12) {
+            if (k == SDLK_F5 || k == SDLK_F6 || k == SDLK_F7 || k == SDLK_F9 || k == SDLK_F10 || k == SDLK_F11 || k == SDLK_F12) {
                 if (!down || e.key.repeat) continue;
                 if (k == SDLK_F5) squale_reset(m);
                 if (k == SDLK_F6) m->playing = !m->playing && m->tape_pos < m->tape.len;
                 if (k == SDLK_F7) squale_rewind(m);
+                if (k == SDLK_F9 && debug_active()) debug_break();
                 if (k == SDLK_F10) run = false;
                 if (k == SDLK_F11) { full = !full; SDL_SetWindowFullscreen(win, full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); }
                 if (k == SDLK_F12) puts(squale_screenshot(m, "phosquale.ppm") ? "Copie : phosquale.ppm" : "Échec de la copie d'écran");
@@ -112,7 +113,8 @@ int sdl_run(squale_t *m, int scale, bool turbo)
         bool fast = turbo && squale_tape_busy(m);
         for (int i = 0; i < (fast ? 40 : 1); i++) {
             m->audio_len = 0;
-            squale_frame(m);
+            if (debug_active()) debug_frame(m); else squale_frame(m);
+            if (debug_quit()) run = false;
             if (!squale_tape_busy(m)) break;
         }
         if (m->frames / 25 != shown) { shown = m->frames / 25; title(win, m); }
@@ -129,7 +131,7 @@ int sdl_run(squale_t *m, int scale, bool turbo)
         SDL_RenderPresent(ren);
         next += 1000.0 * FRAME_CYCLES / CPU_HZ;
         double now = (double)SDL_GetTicks64();
-        if (fast || now > next + 200) next = now;
+        if (fast || now > next + 200 || now + 200 < next) next = now;
         else if (now < next) SDL_Delay((uint32_t)(next - now));
     }
     rc = 0;

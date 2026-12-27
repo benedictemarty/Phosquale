@@ -7,6 +7,7 @@
 
 #define EF_LINE 112u                       /* périodes de 1,75 MHz par ligne : 64 us */
 #define EF_LINES 312u
+#define EF_FIRST 37u                       /* lignes affichées : 38 à 293 sur la notice, qui compte depuis 1 */
 #define EF_VISIBLE 256u
 #define EF_CHARSET 480                     /* 96 caractères de 5 x 8 points, 5 octets chacun */
 
@@ -16,10 +17,12 @@ typedef struct {
     uint8_t color;                         /* bits 0 à 3 de REG1 */
     uint8_t latch[4];                      /* quatre points lus par la commande $0F */
     uint8_t irq;                           /* bits 4 à 6 du registre d'état */
-    uint32_t busy, tick;                   /* périodes restantes ; position dans l'image */
+    uint32_t tick;                         /* position dans l'image */
+    uint32_t start, busy, frames;          /* commande en cours : mise en route, cycles de tracé restants, débuts d'affichage attendus */
     uint8_t charset[EF_CHARSET];
 } ef9365_t;
 
+bool ef_ready(const ef9365_t *e);
 void ef_reset(ef9365_t *e);
 void ef_run(ef9365_t *e, uint32_t ticks);  /* avance de ticks périodes de 1,75 MHz */
 uint8_t ef_peek(const ef9365_t *e, int r);

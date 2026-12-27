@@ -37,11 +37,14 @@ int main(void)
     e->color = 5; ef_write(e, 0, 0x0C); CHECK_EQ(count(5), 65536);
     e->vram[255 << 8 | 6] = 9; at(5, 0); ef_write(e, 0, 0x0F); CHECK_EQ(e->latch[2], 9); CHECK_EQ(e->latch[0], 5);
     /* état, occupation, interruptions */
-    clear(); ef_write(e, 0, 0x04); CHECK_EQ(ef_peek(e, 0) & 4, 0); ef_run(e, 30000); ef_run(e, 30000); CHECK_EQ(ef_peek(e, 0) & 4, 0);
-    ef_run(e, 6000); CHECK_EQ(ef_peek(e, 0) & 4, 4); CHECK_EQ(e->irq, 0);
+    /* durées de la notice : l'effacement attend l'affichage (ligne 38) puis dure une image */
+    clear(); ef_write(e, 0, 0x04); ef_run(e, EF_LINE * (EF_FIRST + EF_LINES) - 1); CHECK_EQ(ef_peek(e, 0) & 4, 0); ef_run(e, 1); CHECK_EQ(ef_peek(e, 0) & 4, 4); CHECK_EQ(e->irq, 0);
+    /* 256 points : 3 périodes de préparation, et le tracé s'arrête 64 périodes par ligne affichée */
+    clear(); ef_write(e, 5, 255); ef_write(e, 0, 0x10); ef_run(e, 258); CHECK_EQ(ef_ready(e), 0); ef_run(e, 1); CHECK_EQ(ef_ready(e), 1);
+    clear(); ef_run(e, EF_LINE * 99); ef_write(e, 5, 255); ef_write(e, 0, 0x10); ef_run(e, 258 + 5 * 64); CHECK_EQ(ef_ready(e), 0); ef_run(e, 1); CHECK_EQ(ef_ready(e), 1);
     ef_write(e, 1, 0x43); ef_write(e, 0, 0x05); ef_run(e, 10); CHECK_EQ(ef_read(e, 0) & 0xC0, 0xC0); CHECK_EQ(ef_read(e, 0) & 0xC0, 0);
-    ef_reset(e); ef_write(e, 1, 0x20); ef_run(e, EF_LINE * 255); CHECK_EQ(ef_peek(e, 0) & 2, 0); ef_run(e, EF_LINE);
-    CHECK_EQ(ef_peek(e, 0), 0x80 | 0x20 | 4 | 2 | 1); ef_run(e, EF_LINE * 56); CHECK_EQ(ef_peek(e, 0) & 2, 0);
+    ef_reset(e); ef_write(e, 1, 0x20); CHECK_EQ(ef_peek(e, 0) & 2, 2); ef_run(e, EF_LINE * 292); CHECK_EQ(ef_peek(e, 0) & 2, 0); ef_run(e, EF_LINE);
+    CHECK_EQ(ef_peek(e, 0), 0x80 | 0x20 | 4 | 2 | 1); ef_run(e, EF_LINE * 19); CHECK_EQ(e->tick, 0); ef_run(e, EF_LINE * 37); CHECK_EQ(ef_peek(e, 0) & 2, 0);
     free(e);
     return done("EF9365");
 }

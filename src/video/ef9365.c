@@ -73,15 +73,14 @@ static uint32_t character(ef9365_t *e, int c, int w, int h)
     return (uint32_t)(w * p * h * q);
 }
 
-static uint32_t fill(ef9365_t *e, uint8_t v)
-{
-    memset(e->vram, v, sizeof e->vram);
-    return 65536;
-}
+/* attend le début de l'affichage, puis dure une image */
+static void fill(ef9365_t *e, uint8_t v) { memset(e->vram, v, sizeof e->vram); e->frames = 2; }
 
 static void command(ef9365_t *e, uint8_t v)
 {
-    uint32_t t = 4;
+    uint32_t t = 0;
+    e->frames = 0;
+    e->start = 1;                                                /* synchronisation, puis deux périodes de préparation des tracés */
     if (v >= 0x80) t = direction(e, v & 7, v >> 5 & 3, v >> 3 & 3);
     else if (v >= 0x20) t = character(e, v - 0x20, 5, 8);
     else if (v >= 0x10) {
@@ -93,21 +92,22 @@ static void command(ef9365_t *e, uint8_t v)
         case 0x1: e->reg[R_CTRL1] &= (uint8_t)~2; break;
         case 0x2: e->reg[R_CTRL1] |= 1; break;
         case 0x3: e->reg[R_CTRL1] &= (uint8_t)~1; break;
-        case 0x4: t = fill(e, BLACK); break;
+        case 0x4: fill(e, BLACK); break;
         case 0x5: setx(e, 0); sety(e, 0); break;
-        case 0x6: setx(e, 0); sety(e, 0); t = fill(e, BLACK); break;
-        case 0x7: memset(e->reg, 0, sizeof e->reg); e->reg[R_CSIZE] = 0x11; t = fill(e, BLACK); break;
+        case 0x6: setx(e, 0); sety(e, 0); fill(e, BLACK); break;
+        case 0x7: memset(e->reg, 0, sizeof e->reg); e->reg[R_CSIZE] = 0x11; fill(e, BLACK); break;
         case 0xA: t = character(e, -1, 5, 8); break;
         case 0xB: t = character(e, -1, 4, 4); break;
-        case 0xC: t = fill(e, e->reg[R_CTRL1] & 2 ? e->color : BLACK); break;
+        case 0xC: fill(e, e->reg[R_CTRL1] & 2 ? e->color : BLACK); break;
         case 0xD: setx(e, 0); break;
         case 0xE: sety(e, 0); break;
         case 0xF:
             for (int i = 0; i < 4; i++) e->latch[i] = e->vram[(255 - (gety(e) & 255)) << 8 | (getx(e) & 0xFC) | i];
-            t = 64;
+            t = 1;                                               /* le premier cycle libre */
             break;
         default: break;                                          /* $08 et $09 : crayon lumineux, non émulé */
         }
+    if (t && v != 0x0F) e->start = 3;
     e->busy = t;
 }
 
@@ -117,18 +117,33 @@ void ef_reset(ef9365_t *e)
     memset(e->latch, 0, sizeof e->latch);
     memset(e->vram, BLACK, sizeof e->vram);
     e->irq = 0;
-    e->busy = e->tick = 0;
+    e->busy = e->start = e->frames = e->tick = 0;
+}
+
+static bool visible(uint32_t line) { return line - EF_FIRST < EF_VISIBLE; }
+bool ef_ready(const ef9365_t *e) { return !(e->start | e->busy | e->frames); }
+
+/* Cycle laissé au tracé ? 64 périodes de chaque ligne vont à l'affichage, ou au rafraîchissement : 4 lignes sur 16,
+ * hors de l'affichage seulement, sauf en écriture rapide (bit 2 de CTRL1), qui supprime l'affichage. */
+static bool available(const ef9365_t *e)
+{
+    uint32_t line = e->tick / EF_LINE, t = e->tick % EF_LINE;
+    if (t < 32 || t >= 96) return true;
+    if (visible(line) && !(e->reg[R_CTRL1] & 4)) return false;
+    return line < 9 || line > 300 || ((line - 9) & 12);
 }
 
 void ef_run(ef9365_t *e, uint32_t ticks)
 {
-    uint32_t before = e->tick / EF_LINE;
-    e->tick += ticks;
-    if (before < EF_VISIBLE && e->tick / EF_LINE >= EF_VISIBLE && (e->reg[R_CTRL1] & 0x20)) e->irq |= 0x20;
-    if (e->tick >= EF_LINE * EF_LINES) e->tick -= EF_LINE * EF_LINES;
-    if (e->busy) {
-        e->busy = e->busy > ticks ? e->busy - ticks : 0;
-        if (!e->busy && (e->reg[R_CTRL1] & 0x40)) e->irq |= 0x40;
+    for (; ticks; ticks--) {
+        bool working = !ef_ready(e);
+        if (e->start) e->start--;
+        else if (e->busy && available(e)) e->busy--;
+        e->tick++;
+        if (e->tick == EF_LINE * EF_FIRST && e->frames && !e->start) e->frames--;
+        if (e->tick == EF_LINE * (EF_FIRST + EF_VISIBLE) && (e->reg[R_CTRL1] & 0x20)) e->irq |= 0x20;
+        if (e->tick == EF_LINE * EF_LINES) e->tick = 0;
+        if (working && ef_ready(e) && (e->reg[R_CTRL1] & 0x40)) e->irq |= 0x40;
     }
 }
 
@@ -136,7 +151,7 @@ uint8_t ef_peek(const ef9365_t *e, int r)
 {
     switch (r) {
     case R_CMD:
-        return (uint8_t)(1 | (e->tick / EF_LINE >= EF_VISIBLE ? 2 : 0) | (e->busy ? 0 : 4) |
+        return (uint8_t)(1 | (visible(e->tick / EF_LINE) ? 0 : 2) | (ef_ready(e) ? 4 : 0) |
                          (getx(e) > 255 || gety(e) > 255 ? 8 : 0) | e->irq | (e->irq ? 0x80 : 0));
     case R_CTRL1: return e->reg[r] & 0x7F;
     case R_CTRL2: case R_XH: case R_YH: return e->reg[r] & 15;
