@@ -3,8 +3,8 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.1.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; les cartouches fonctionnent.
-Ni cassette, ni disquette, ni modem pour l'instant.
+**Version 0.2.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches et cassettes fonctionnent.
+Ni disquette, ni modem pour l'instant.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
@@ -16,6 +16,7 @@ make                       # make SDL2=0 pour une version sans fenêtre
 make tests                 # make SANITIZE=1 tests avec les contrôles de mémoire
 make run                   # moniteur
 make run CART=demo.rom     # cartouche
+make run TAPE=demo.wav ARGS="--turbo-tape --type-keys e"     # cassette, chargée et lancée
 ./phosquale -n -f 400 --type-keys mf100 --screenshot page.ppm
 ```
 
@@ -33,10 +34,17 @@ Sans le moniteur, une ROM d'amorçage maison lance les cartouches ; sans les car
 
 Les lettres et signes suivent la disposition du clavier hôte, les chiffres leur rangée. **Au démarrage, le Squale est verrouillé : les
 chiffres donnent des symboles. Appuyer une fois sur Shift.** Manette 1 : pavé numérique, 0 pour le tir.
-F5 réinitialise, F10 quitte, F11 plein écran, F12 copie d'écran.
+F5 réinitialise, F6 et F7 cassette, F10 quitte, F11 plein écran, F12 copie d'écran.
 
-Commandes du moniteur : `Mxxxx` montre la mémoire (P, N, Q), `Gxxxx` lance un programme, `R` réinitialise. `C`, `E`, `S` (cassette) et
-`D` (disquette) attendent les versions suivantes.
+Commandes du moniteur : `Mxxxx` montre la mémoire (P, N, Q), `Gxxxx` lance un programme, `R` réinitialise. `D` (disquette) attend
+une version suivante.
+
+## Cassettes
+
+Fichiers WAV PCM, 8 ou 16 bits. `E` charge et lance, `C` charge seulement, `Sxxxxyyyyzzzz` enregistre de xxxx à yyyy non compris, avec zzzz pour
+adresse de lancement. Le Squale ne commande pas le magnétophone : ici, la lecture part seule quand un programme écoute.
+**F6** lecture ou pause, **F7** rembobine ; `--turbo-tape` accélère le chargement (près de quatre minutes pour certaines bandes, sinon).
+Un `.wav` déposé sur la fenêtre remplace la cassette, un autre fichier la cartouche. `--record sortie.wav` écrit à la sortie ce que `S` a enregistré.
 
 ## Documentation
 

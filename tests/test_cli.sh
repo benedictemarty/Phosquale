@@ -15,6 +15,8 @@ ko "ROM trop courte" "$P" -n -r "$T/court"
 ko "caractères trop courts" "$P" -n --charset "$T/court"
 head -c 65537 /dev/zero > "$T/long"
 ko "cartouche trop longue" "$P" -n -c "$T/long"
+ko "cassette illisible" "$P" -n -t "$T/court"
+ko "rien à enregistrer" "$P" -n --boot-rom -f 5 --record "$T/r.wav"
 ko "nombre d'images invalide" "$P" -n -f 0
 ko "texte impossible" "$P" -n --type-keys '~'
 [ $F = 0 ] && echo "ligne de commande : OK"

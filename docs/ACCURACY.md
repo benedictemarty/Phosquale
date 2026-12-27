@@ -7,6 +7,17 @@
 - AY-3-8910A à 1,75 MHz, ses trois voies reliées ensemble. Port A : manette 1, crayon, sonnerie du modem. Port B : manette 2, Shift, Ctrl, Lock.
 - Cartouche : lue par le port A de U72 ; CA2 fait avancer l'adresse, CB2 de U75 la remet à zéro.
 
+## Cassette
+
+- Horloges de l'ACIA d'après le schéma : 19 200 Hz en réception ; en émission, 19 200 Hz si le bit 4 de REG1 est à 1, 1 200 Hz sinon.
+- D'après le moniteur V2R1 : 1 200 bauds, 8 bits, 2 bits d'arrêt. Un bloc contient début, fin et lancement (6 octets, poids fort d'abord), les données
+  jusqu'à la fin non comprise, puis un octet : 0 termine, toute autre valeur annonce un autre bloc. Il n'y a pas de somme de contrôle.
+- 1 300 Hz pour 1 et 2 100 Hz pour 0, d'après le générateur de bandes du dépôt Apollo_7_Squale.
+- Essayé : les trois WAV de J.-F. Del Nero (Hello World, Intro, Technical Demo) par la commande E ; bande faite par S, relue par C et E.
+- Démodulateur propre à l'émulateur, qui ne copie pas les filtres de l'EFB7510 : seuils et délai de porteuse (10 ms) sont supposés.
+- L'EFB7510 est supposé recevoir la voie à 1 200 bauds quel que soit le bit 4 de REG1. Le bit 5 (ligne téléphonique) est sans effet.
+- Le départ automatique de la bande est une commodité, absente de la vraie machine.
+
 ## Écrans comparés à MAME 0.277, avec les mêmes fichiers
 
 - Accueil du moniteur (image 150) et commande `M F100` (image 400) : aucun pixel de différence. Vérifié par `tests/test_rom.sh`.
@@ -26,5 +37,5 @@
 - Durée des commandes de l'EF9365 : un point par période, comme MAME ; jamais mesurée sur une vraie puce.
 - Bits 2 et 3 de CTRL1, à contrôler dans la notice de l'EF9365. L'écriture rapide (bit 2) est sans effet.
 - `charset_ef9365.rom` de 2015 (CRC `22be2908`) n'est pas celui que MAME attend (`8d3053be`). Le « 1 » y ressemble à un « j ».
-- PIA : entrées CA1 et CB1 sans effet. ACIA : lue comme prête, sans porteuse. Crayon lumineux, modem, imprimante, disquette : absents.
+- PIA : entrées CA1 et CB1 sans effet. Crayon lumineux, modem, imprimante, disquette : absents.
 - Son : jamais comparé à une vraie machine.

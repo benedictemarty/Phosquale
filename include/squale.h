@@ -1,14 +1,16 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Machine Squale : bus, clavier, manettes, cartouche, son. */
+/* Machine Squale : bus, clavier, manettes, cartouche, cassette, son. */
 #ifndef PHOSQUALE_SQUALE_H
 #define PHOSQUALE_SQUALE_H
+#include "acia6850.h"
 #include "ay8910.h"
 #include "ef9365.h"
 #include "m6809.h"
 #include "pia6821.h"
+#include "tape.h"
 #include <stddef.h>
 
-#define PHOSQUALE_VERSION "0.1.0"
+#define PHOSQUALE_VERSION "0.2.0"
 #define CPU_HZ 875000u                     /* quartz de 14 MHz / 4 sur EXTAL, divisé par 4 dans le 6809 */
 #define FRAME_CYCLES (EF_LINE * EF_LINES / 2)
 #define AUDIO_RATE 44100
@@ -23,6 +25,11 @@ typedef struct {
     ef9365_t gdp;
     pia6821_t kbd, cart_pia;               /* U75, U72 */
     ay8910_t ay;
+    acia6850_t acia;
+    tape_t tape;
+    tape_rec_t rec;
+    bool playing, recording, rec_on;       /* recording : garder ce que la machine émet ; rec_on : émission ouverte */
+    uint32_t tape_pos, tape_acc, rec_acc, rec_gap, polled;   /* rec_gap : silence encore à écrire ; polled : image du dernier accès à l'ACIA */
     uint8_t ram[0xF000], rom[0x2000], reg1;
     bool rom_banked, internal;             /* ROM de 8 Kio ; ROM d'amorçage maison */
     uint8_t *cart;
@@ -48,6 +55,9 @@ void squale_reset(squale_t *m);
 bool squale_load_rom(squale_t *m, const char *path);       /* 4 ou 8 Kio */
 bool squale_load_charset(squale_t *m, const char *path);   /* 480 octets */
 bool squale_load_cart(squale_t *m, const char *path);      /* 1 octet à 64 Kio */
+bool squale_load_tape(squale_t *m, const char *path);      /* WAV ; la lecture part quand un programme écoute */
+void squale_rewind(squale_t *m);
+bool squale_tape_busy(const squale_t *m);                  /* un programme est en train de lire la bande */
 int squale_step(squale_t *m);
 void squale_frame(squale_t *m);
 uint8_t squale_peek(const squale_t *m, uint16_t a);        /* sans effet de bord */
@@ -61,5 +71,5 @@ bool squale_type(squale_t *m, const char *text);
 void type_tick(squale_t *m);
 
 void bootrom_build(uint8_t rom[0x1000]);
-int sdl_run(squale_t *m, int scale);
+int sdl_run(squale_t *m, int scale, bool turbo);
 #endif

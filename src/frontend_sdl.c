@@ -41,7 +41,27 @@ static uint8_t mod_bit(SDL_Keycode k)
     }
 }
 
-int sdl_run(squale_t *m, int scale)
+/* fichier déposé : cassette .wav, sinon cartouche */
+static void dropped(squale_t *m, const char *path)
+{
+    size_t n = strlen(path);
+    if (n > 4 && !SDL_strcasecmp(path + n - 4, ".wav")) {
+        if (squale_load_tape(m, path)) printf("Cassette : %s\n", path);
+        else fprintf(stderr, "Cassette illisible : %s\n", path);
+    } else if (squale_load_cart(m, path)) { squale_reset(m); printf("Cartouche : %s\n", path); }
+    else fprintf(stderr, "Cartouche illisible : %s\n", path);
+}
+
+static void title(SDL_Window *win, const squale_t *m)
+{
+    char s[128] = "Phosquale " PHOSQUALE_VERSION;
+    if (m->tape.len)
+        snprintf(s, sizeof s, "Phosquale " PHOSQUALE_VERSION " - K7 %s %u / %u s", m->playing ? "lecture" : "arrêt",
+                 m->tape_pos / m->tape.rate, m->tape.len / m->tape.rate);
+    SDL_SetWindowTitle(win, s);
+}
+
+int sdl_run(squale_t *m, int scale, bool turbo)
 {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) { fprintf(stderr, "SDL : %s\n", SDL_GetError()); return 1; }
     int rc = 1, w = 341 * scale, h = 256 * scale;                /* image 4:3 */
@@ -60,6 +80,7 @@ int sdl_run(squale_t *m, int scale)
 
     double next = (double)SDL_GetTicks64();
     bool run = true, full = false;
+    uint32_t shown = 0;
     while (run) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -69,13 +90,16 @@ int sdl_run(squale_t *m, int scale)
                 m->mods = m->joy[0] = 0;
                 squale_inputs(m);
             }
+            if (e.type == SDL_DROPFILE) { dropped(m, e.drop.file); SDL_free(e.drop.file); }
             if (e.type != SDL_KEYDOWN && e.type != SDL_KEYUP) continue;
             bool down = e.type == SDL_KEYDOWN;
             SDL_Keycode k = e.key.keysym.sym;
             int row, bit;
-            if (k == SDLK_F5 || k == SDLK_F10 || k == SDLK_F11 || k == SDLK_F12) {
+            if (k == SDLK_F5 || k == SDLK_F6 || k == SDLK_F7 || k == SDLK_F10 || k == SDLK_F11 || k == SDLK_F12) {
                 if (!down || e.key.repeat) continue;
                 if (k == SDLK_F5) squale_reset(m);
+                if (k == SDLK_F6) m->playing = !m->playing && m->tape_pos < m->tape.len;
+                if (k == SDLK_F7) squale_rewind(m);
                 if (k == SDLK_F10) run = false;
                 if (k == SDLK_F11) { full = !full; SDL_SetWindowFullscreen(win, full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); }
                 if (k == SDLK_F12) puts(squale_screenshot(m, "phosquale.ppm") ? "Copie : phosquale.ppm" : "Échec de la copie d'écran");
@@ -85,9 +109,14 @@ int sdl_run(squale_t *m, int scale)
                 squale_inputs(m);
             } else if (host_key(e.key.keysym, &row, &bit)) key_set(m, row, bit, down);
         }
-        m->audio_len = 0;
-        squale_frame(m);
-        if (dev && SDL_GetQueuedAudioSize(dev) < AUDIO_RATE / 4) SDL_QueueAudio(dev, m->audio, m->audio_len * (Uint32)sizeof *m->audio);
+        bool fast = turbo && squale_tape_busy(m);
+        for (int i = 0; i < (fast ? 40 : 1); i++) {
+            m->audio_len = 0;
+            squale_frame(m);
+            if (!squale_tape_busy(m)) break;
+        }
+        if (m->frames / 25 != shown) { shown = m->frames / 25; title(win, m); }
+        if (dev && !fast && SDL_GetQueuedAudioSize(dev) < AUDIO_RATE / 4) SDL_QueueAudio(dev, m->audio, m->audio_len * (Uint32)sizeof *m->audio);
         uint8_t *px;
         int pitch;
         if (!SDL_LockTexture(tex, NULL, (void **)&px, &pitch)) {
@@ -100,7 +129,7 @@ int sdl_run(squale_t *m, int scale)
         SDL_RenderPresent(ren);
         next += 1000.0 * FRAME_CYCLES / CPU_HZ;
         double now = (double)SDL_GetTicks64();
-        if (now > next + 200) next = now;
+        if (fast || now > next + 200) next = now;
         else if (now < next) SDL_Delay((uint32_t)(next - now));
     }
     rc = 0;

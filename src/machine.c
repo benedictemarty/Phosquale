@@ -58,7 +58,7 @@ uint8_t squale_peek(const squale_t *m, uint16_t a)
     case 4:
         if (a & 4) return pia_peek(&m->kbd, a & 3);
         return a & 8 ? pia_peek(&m->cart_pia, a & 3) : 0xFF;
-    case 5: return a & 1 ? 0 : 0x06;                         /* ACIA pas encore émulée : prête à émettre, pas de porteuse */
+    case 5: return acia_peek(&m->acia, a & 1);
     case 6: return ay_read(&m->ay);
     default: return 0xFF;
     }
@@ -70,6 +70,7 @@ static uint8_t bus_read(void *ud, uint16_t a)
     if (a < 0xF010 && a >= 0xF000) return ef_read(&m->gdp, a & 15);
     if ((a & 0xFFFC) == 0xF044) return pia_read(&m->kbd, a & 3);
     if ((a & 0xFFFC) == 0xF048) return pia_read(&m->cart_pia, a & 3);
+    if ((a & 0xFFF0) == 0xF050) { m->polled = m->frames; return acia_read(&m->acia, a & 1); }
     return squale_peek(m, a);
 }
 
@@ -84,6 +85,15 @@ static void bus_write(void *ud, uint16_t a, uint8_t v)
     case 4:
         if (a & 4) { pia_write(&m->kbd, a & 3, v); squale_inputs(m); }
         if (a & 8) pia_write(&m->cart_pia, a & 3, v);
+        break;
+    case 5:
+        /* Le Squale ne commande pas le moteur. À la place de l'utilisateur, la lecture ou l'enregistrement part quand un
+         * programme sort l'ACIA de sa réinitialisation, bit K7 de REG1 à 1 : lecture si RTS est au repos. */
+        if (!(a & 1) && acia_held(&m->acia) && (v & 3) != 3 && (m->reg1 & 0x10)) {
+            if ((v & 0x60) != 0x40) { m->rec_on = true; m->rec_gap = 0; }
+            else if (m->tape_pos < m->tape.len) m->playing = true;
+        }
+        acia_write(&m->acia, a & 1, v);
         break;
     case 6:
         if (a & 1) ay_write(&m->ay, v);
@@ -108,7 +118,14 @@ void squale_init(squale_t *m)
     squale_reset(m);
 }
 
-void squale_free(squale_t *m) { free(m->cart); m->cart = NULL; }
+void squale_free(squale_t *m)
+{
+    free(m->cart);
+    m->cart = NULL;
+    tape_free(&m->tape);
+    free(m->rec.data);
+    m->rec = (tape_rec_t){0};
+}
 
 void squale_reset(squale_t *m)
 {
@@ -120,6 +137,8 @@ void squale_reset(squale_t *m)
     ef_reset(&m->gdp);
     m->gdp.color = 0;
     ay_reset(&m->ay);
+    m->acia.dcd = true;
+    acia_reset(&m->acia);
     squale_inputs(m);
     m->frame_pos = 0;
     m6809_reset(&m->cpu);
@@ -172,6 +191,34 @@ bool squale_load_cart(squale_t *m, const char *path)
     return true;
 }
 
+bool squale_load_tape(squale_t *m, const char *path)
+{
+    if (!tape_load(&m->tape, path)) return false;
+    squale_rewind(m);
+    return true;
+}
+
+void squale_rewind(squale_t *m) { m->tape_pos = m->tape_acc = 0; m->playing = false; }
+bool squale_tape_busy(const squale_t *m) { return m->playing && m->frames - m->polled < 2; }
+
+static void tape(squale_t *m, uint32_t cycles)
+{
+    uint8_t s = TAPE_ONE;
+    if (m->playing) {
+        for (m->tape_acc += cycles * m->tape.rate; m->tape_acc >= CPU_HZ; m->tape_acc -= CPU_HZ) m->tape_pos++;
+        if (m->tape_pos < m->tape.len) s = m->tape.state[m->tape_pos];
+        else { m->tape_pos = m->tape.len; m->playing = false; }
+    }
+    acia_run(&m->acia, cycles, s & TAPE_ONE, !(s & TAPE_CARRIER), m->reg1 & 0x10);
+    if (!m->recording) return;
+    if (m->rec_on && !acia_rts(&m->acia)) { m->rec_on = false; m->rec_gap = REC_RATE; }           /* puis une seconde de silence */
+    if (!m->rec_on && !m->rec_gap) return;
+    for (m->rec_acc += cycles * REC_RATE; m->rec_acc >= CPU_HZ; m->rec_acc -= CPU_HZ) {
+        rec_add(&m->rec, m->rec_on ? (m->acia.txd ? 1300 : 2100) : 0);
+        if (m->rec_gap) m->rec_gap--;
+    }
+}
+
 static void sound(squale_t *m, uint32_t cycles)
 {
     for (m->ay_acc += cycles; m->ay_acc >= 4; m->ay_acc -= 4) {              /* 8 périodes de 1,75 MHz */
@@ -194,6 +241,7 @@ int squale_step(squale_t *m)
     int n = m6809_step(&m->cpu);
     m->cycles += (uint64_t)n;
     ef_run(&m->gdp, (uint32_t)n * 2);
+    tape(m, (uint32_t)n);
     sound(m, (uint32_t)n);
     m->frame_pos += (uint32_t)n;
     return n;

@@ -13,6 +13,9 @@ static void usage(void)
          "      --boot-rom          ROM d'amorçage maison, même si le moniteur est présent\n"
          "      --charset FICHIER   caractères de l'EF9365, 480 octets (défaut : roms/charset_ef9365.rom)\n"
          "  -c, --cart FICHIER      cartouche, 64 Kio au plus\n"
+         "  -t, --tape FICHIER      cassette .wav ; taper E, sa lecture part seule\n"
+         "      --turbo-tape        accélère pendant la lecture de la cassette\n"
+         "      --record FICHIER    écrit en .wav, à la sortie, ce que la machine a enregistré (commande S)\n"
          "  -n, --headless          sans fenêtre\n"
          "  -f, --frames N          s'arrête après N images (sans fenêtre ; défaut 500)\n"
          "      --type-keys TEXTE   tape TEXTE (\\n = Ret)\n"
@@ -21,7 +24,7 @@ static void usage(void)
          "      --audio-wav F.wav   enregistre le son (sans fenêtre)\n"
          "      --scale N           agrandissement de la fenêtre, 1 à 6 (défaut 3)\n"
          "  -h, --help / -V, --version\n"
-         "Fenêtre : F5 réinitialise, F10 quitte, F11 plein écran, F12 copie d'écran ; manette 1 : pavé numérique, 0 pour le tir");
+         "Fenêtre : F5 réinitialise, F6 lecture ou pause, F7 rembobine, F10 quitte, F11 plein écran, F12 copie d'écran ; manette 1 : pavé numérique, 0 pour le tir");
 }
 
 static bool number(const char *s, long lo, long hi, long *v)
@@ -42,21 +45,24 @@ static void wav_header(FILE *f, uint32_t samples)
 
 int main(int argc, char **argv)
 {
-    enum { O_CHARSET = 256, O_BOOT, O_TYPE, O_TYPEAT, O_SHOT, O_WAV, O_SCALE };
+    enum { O_CHARSET = 256, O_BOOT, O_TYPE, O_TYPEAT, O_SHOT, O_WAV, O_SCALE, O_TURBO, O_REC };
     static const struct option opts[] = {
-        {"rom", 1, 0, 'r'}, {"cart", 1, 0, 'c'}, {"headless", 0, 0, 'n'}, {"frames", 1, 0, 'f'}, {"help", 0, 0, 'h'},
+        {"rom", 1, 0, 'r'}, {"cart", 1, 0, 'c'}, {"tape", 1, 0, 't'}, {"turbo-tape", 0, 0, O_TURBO}, {"record", 1, 0, O_REC}, {"headless", 0, 0, 'n'}, {"frames", 1, 0, 'f'}, {"help", 0, 0, 'h'},
         {"version", 0, 0, 'V'}, {"charset", 1, 0, O_CHARSET}, {"boot-rom", 0, 0, O_BOOT}, {"type-keys", 1, 0, O_TYPE},
         {"type-at", 1, 0, O_TYPEAT}, {"screenshot", 1, 0, O_SHOT}, {"audio-wav", 1, 0, O_WAV}, {"scale", 1, 0, O_SCALE}, {0, 0, 0, 0}};
-    const char *rom = NULL, *charset = NULL, *cart = NULL, *shot = NULL, *wav = NULL;
+    const char *rom = NULL, *charset = NULL, *cart = NULL, *shot = NULL, *wav = NULL, *tape = NULL, *rec = NULL;
     char *text = NULL;
-    bool headless = false, boot = false;
+    bool headless = false, boot = false, turbo = false;
     long frames = 500, type_at = 100, scale = 3;
     int o, rc = 1;
-    while ((o = getopt_long(argc, argv, "r:c:nf:hV", opts, NULL)) != -1) {
+    while ((o = getopt_long(argc, argv, "r:c:t:nf:hV", opts, NULL)) != -1) {
         bool ok = true;
         switch (o) {
         case 'r': rom = optarg; break;
         case 'c': cart = optarg; break;
+        case 't': tape = optarg; break;
+        case O_TURBO: turbo = true; break;
+        case O_REC: rec = optarg; break;
         case 'n': headless = true; break;
         case 'f': ok = number(optarg, 1, 10000000, &frames); break;
         case 'h': usage(); return 0;
@@ -83,6 +89,8 @@ int main(int argc, char **argv)
     if (charset && !squale_load_charset(m, charset)) { fprintf(stderr, "Jeu de caractères refusé (480 octets attendus) : %s\n", charset); goto out; }
     if (!charset && !squale_load_charset(m, "roms/charset_ef9365.rom")) fputs("Caractères de l'EF9365 absents : dessin de remplacement\n", stderr);
     if (cart && !squale_load_cart(m, cart)) { fprintf(stderr, "Cartouche refusée (64 Kio au plus) : %s\n", cart); goto out; }
+    if (tape && !squale_load_tape(m, tape)) { fprintf(stderr, "Cassette refusée (WAV, 8 ou 16 bits attendu) : %s\n", tape); goto out; }
+    m->recording = rec != NULL;
     squale_reset(m);
     if (text) {
         for (char *p = text; (p = strstr(p, "\\n"));) { *p = '\n'; memmove(p + 1, p + 2, strlen(p + 2) + 1); }
@@ -105,12 +113,14 @@ int main(int argc, char **argv)
         if (m->cpu.illegal) fprintf(stderr, "Attention : %u code(s) inconnu(s) du 6809\n", m->cpu.illegal);
     } else {
 #ifdef HAVE_SDL2
-        rc = sdl_run(m, (int)scale);
+        rc = sdl_run(m, (int)scale, turbo);
 #else
+        (void)turbo;
         fputs("Construit sans SDL2 : utilisez --headless\n", stderr);
         rc = 2;
 #endif
     }
+    if (rec && !rec_save(&m->rec, rec)) { fprintf(stderr, "Rien d'enregistré, ou écriture impossible : %s\n", rec); rc = 1; }
     if (shot && !squale_screenshot(m, shot)) { fprintf(stderr, "Écriture impossible : %s\n", shot); rc = 1; }
 out:
     squale_free(m);
