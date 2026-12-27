@@ -50,6 +50,11 @@ static void images(void)
         CHECK(disk_dsk_ok(d));
         for (int k = 0; k < 2; k++) {
             CHECK(disk_save(d, name[k]));
+            if (k) {                       /* pistes vides à la manière de HxC */
+                FILE *f = fopen(name[k], "ab");
+                for (int b = 0; b < 10; b++) fputc("\x82\x50\x00\x00\x00\x82\x50\x01\x00\x00"[b], f);
+                fclose(f);
+            }
             disk_t *e = disk_open(name[k]);
             CHECK(e && same(d, e) && !e->protect);
             disk_free(e);

@@ -39,7 +39,7 @@
 
 ## Fichiers joints aux fils (hors images)
 
-Relevé du 2026-12-27, rien n'a été téléchargé. Certains fichiers demandent peut-être un compte sur le forum.
+Relevé du 2026-12-27. Les documents pris depuis sont dans [documents.md](documents.md). Certains fichiers demandent peut-être un compte sur le forum.
 
 | Fichier | Taille | Message |
 |---|---|---|

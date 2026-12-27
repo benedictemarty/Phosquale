@@ -32,6 +32,7 @@ Aucune cassette d'époque n'est connue (p=105565). Neuf disquettes FLEX apparten
 - L'invite de FLEX est `+++`. FLEX occupe CC00-DFFF, avec ses entrées en CD00 (à froid) et CD03 (à chaud) (p=275330).
 - Depuis SBASIC : `flex` passe à FLEX, `mon` au moniteur, `G CD00` relance FLEX, `G 0100` relance SBASIC (p=270309).
 - **Image connue pour démarrer directement sur un Squale : `OS_FORTH.imd`**, jointe à p=274874 et retrouvée par J.-F. Del Nero (p=274964).
+  ✔ Démarre dans Phosquale : le Forth s'ouvre seul, `FLEX` le quitte pour l'invite `+++`. Attendre la fin de l'affichage avant de taper.
 - La première image publiée (`system.zip`, p=274663) n'affichait que des « + » : son chargeur en écrit un par secteur lu et cherchait un fichier décalé par des
   secteurs ajoutés en fin de piste 0 (p=274964).
 - Géométries rencontrées : piste 0 en simple densité, 10 secteurs par face, puis 16 secteurs par face en double densité, 40 pistes, soit 324 608 octets (p=274704) ;

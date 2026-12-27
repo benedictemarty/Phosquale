@@ -25,7 +25,8 @@
 - D'après le moniteur V2R1 : la présence de la carte est vérifiée en relisant F08A. À l'allumage comme par `D`, il lit piste 0, secteur 1 en $C100 et l'exécute.
   Par défaut, 10 secteurs par face en simple densité et 16 en double ; un numéro plus grand désigne la face 1.
 - Essayé avec les fonctions du moniteur : formatage, écriture, vérification et lecture, en simple et en double densité, puis démarrage.
-  Aucune vraie disquette ni FLEX n'ont été essayés.
+- FLEX et Forth-83 (`OS_FORTH.imd`) : démarrage, calcul, `CAT`, et `O,ESSAI,CAT` dont les sept secteurs, leur chaînage et l'entrée du catalogue ont été
+  relus dans l'image. Une seule disquette essayée ; `FORMAT`, `COPY` et le second lecteur ne l'ont pas été sous FLEX.
 - Débit réel : un octet toutes les 28 ou 56 cycles, octets perdus compris. Secteurs répartis également sur le tour, dans l'ordre du fichier.
 - Sans disquette dans le lecteur, une lecture ne se termine jamais, faute d'impulsion d'index ; l'auteur du schéma de la carte
   arrive à la même conclusion pour la vraie machine.

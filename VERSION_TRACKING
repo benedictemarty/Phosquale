@@ -4,3 +4,4 @@
 0.3.0  2026-12-27  Débogueur et désassembleur ; durées de l'EF9365 d'après la notice
 0.4.0  2026-12-27  Disquettes : WD1770, images .dsk et .imd, démarrage par le moniteur
 0.4.1  2026-12-28  Documentation du Squale (docs/squale) ; demi-intensité mesurée sur une vraie machine
+0.4.2  2026-12-28  FLEX et Forth-83 démarrent ; images .imd du logiciel HxC acceptées ; catalogue des documents

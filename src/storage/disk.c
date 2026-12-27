@@ -105,6 +105,7 @@ static bool load_imd(disk_t *d, const uint8_t *p, size_t n)
         if (n - i < 5) return false;
         int mode = p[i], c = p[i + 1], h = p[i + 2], count = p[i + 3], size = p[i + 4];
         i += 5;
+        if (!count) continue;              /* piste non formatée ; HxC y met un mode hors norme (130) */
         if (mode > 5 || c >= DISK_TRACKS || (h & 0x3E) || count > TRACK_SECTORS || (size > 3 && size != 0xFF)) return false;
         size_t ids = (size_t)count * (1u + !!(h & 0x80) + !!(h & 0x40)), maps = ids + (size == 0xFF ? 2u * (size_t)count : 0);
         if (n - i < maps) return false;
