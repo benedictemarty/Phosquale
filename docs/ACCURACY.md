@@ -27,7 +27,8 @@
 - Essayé avec les fonctions du moniteur : formatage, écriture, vérification et lecture, en simple et en double densité, puis démarrage.
   Aucune vraie disquette ni FLEX n'ont été essayés.
 - Débit réel : un octet toutes les 28 ou 56 cycles, octets perdus compris. Secteurs répartis également sur le tour, dans l'ordre du fichier.
-- Sans disquette dans le lecteur, une lecture ne se termine jamais, faute d'impulsion d'index, comme l'indique le fonctionnement du WD1770.
+- Sans disquette dans le lecteur, une lecture ne se termine jamais, faute d'impulsion d'index ; l'auteur du schéma de la carte
+  arrive à la même conclusion pour la vraie machine.
 - Absent : lecture de piste ($E0), somme de contrôle rendue par la lecture d'adresse. Déduit et non mesuré : délais avant le premier octet.
 
 ## Écrans comparés à MAME 0.277, avec les mêmes fichiers
@@ -39,6 +40,8 @@
 
 ## Écarts choisis avec MAME
 
+- Demi-intensité : 150 sur 255, d'après une mesure à l'oscilloscope sur un vrai Squale (rapport 0,59). MAME utilise 127. Les comparaisons
+  d'écrans ci-dessus restent exactes, à cette valeur près.
 - Droites : tracées du point de départ vers l'arrivée. MAME trace toujours dans le sens croissant, ce qui peut déplacer des points.
 - Vecteurs hors de l'écran : coupés, sauf si le bit 3 de CTRL1 (écran cyclique) est à 1. MAME les replie toujours.
 - Manettes : contacts à la masse, donc actifs à 0 d'après le schéma. MAME les lit actifs à 1. À vérifier avec un jeu.

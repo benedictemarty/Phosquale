@@ -1,0 +1,52 @@
+# Moniteur SQMON
+
+Quatre versions sont citées : SQUALEMON 1.2 (1.2a et 1.2b, 4 Ko), SQMON V2R0, V2R1 (8 Ko, celle de Phosquale) et une 2R7 à reconstituer (p=107500).
+Auteur des V2 : Didier Cugy. Référence complète : sa [documentation technique](https://www.vieuxordis.com/musee/squale/Documentation_technique_du_Squale.html), dont ce
+qui suit est un abrégé.
+
+## Commandes
+
+`Cxxxx` charge une cassette, `E` charge et lance, `Sxxxxyyyyzzzz` enregistre, `Gxxxx` lance, `Mxxxx` montre et modifie la mémoire, `D` démarre sur la
+disquette, `R` réinitialise. `C` s'emploie sans adresse ✔.
+
+## Démarrage ✔
+
+1. Initialisation des PIA, de l'ACIA, de l'EF9365.
+2. Essai de démarrage : unité « cartouche », puis disquettes. Le secteur 1 de la piste 0 est chargé en C100 et exécuté, sans contrôle de son contenu.
+3. Sans succès, invite `*`.
+
+Présence de la carte contrôleur : F08A est écrit puis relu.
+
+## Points d'entrée
+
+| Adresse | Rôle |
+|---|---|
+| F100 | entrée à chaud |
+| F103 | initialise les entrées et sorties |
+| F106, F109 | lit un caractère, sans puis avec écho |
+| F10C | teste le clavier |
+| F10F | affiche un caractère |
+| F113 | lit un secteur de disquette |
+
+Vecteurs en RAM : EFF4 SWI3, EFF6 SWI2, EFF8 FIRQ, EFFA IRQ, EFFC SWI, EFFE NMI.
+
+## Fonctions SWI (`SWI` suivi du numéro)
+
+| N° | Rôle |
+|---|---|
+| 00, 01, 02, 03, 04 | lire A, afficher A, imprimer A, tester le clavier, tester l'imprimante |
+| 09 | retour au moniteur |
+| 10 à 13 | disque : configurer une unité, interroger ou changer la densité, choisir l'unité A, revenir en piste 0 |
+| 14 à 18 | disque, piste A et secteur B : lire vers X, écrire depuis X, vérifier, formater la piste avec les données en X, se placer |
+| 20 à 25 | modes graphique et texte, effacement, couleur A, type de trait A |
+| 29 à 2F | fenêtre, point, segment, segment depuis le point courant, déplacement, position, couleur d'un point |
+| 31 à 36 | remplissages, arcs, texte, motif |
+| 38 | manettes et convertisseur analogique : voie A |
+| 39, 3A, 3B | musique, date, cassette |
+| 40 à 43 | message en X terminé par 04, saut de ligne, A en hexadécimal, caractère ajouté à l'entrée |
+| 44 à 48 | port série : recevoir, émettre, tester, régler, prêt à émettre |
+
+Coordonnées et paramètres graphiques : mots de 16 bits dans un bloc pointé par X.
+
+Disque ✔ : Z = 1 si l'opération réussit. Quatre unités logiques, décrites par cinq octets chacune ; 10 secteurs par face en simple densité, 16 en double ; au-delà,
+la face 1. Après un démarrage manqué, les unités 0 et 1 sont les deux premiers lecteurs. La sélection renvoie C = 1 si la carte est absente.

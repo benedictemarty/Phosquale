@@ -4,10 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* bits 0 à 2 : bleu, vert, rouge, actifs à 0 ; bit 3 : demi-intensité */
+/* bits 0 à 2 : bleu, vert, rouge, actifs à 0 ; bit 3 : demi-intensité, 0,59 de la pleine
+ * d'après une mesure sur un vrai Squale (docs/squale/materiel.md) */
 const uint8_t palette[16][3] = {
     {255, 255, 255}, {255, 255, 0}, {255, 0, 255}, {255, 0, 0}, {0, 255, 255}, {0, 255, 0}, {0, 0, 255}, {0, 0, 0},
-    {127, 127, 127}, {127, 127, 0}, {127, 0, 127}, {127, 0, 0}, {0, 127, 127}, {0, 127, 0}, {0, 0, 127}, {0, 0, 0}};
+    {150, 150, 150}, {150, 150, 0}, {150, 0, 150}, {150, 0, 0}, {0, 150, 150}, {0, 150, 0}, {0, 0, 150}, {0, 0, 0}};
 
 uint32_t crc32_of(const void *d, size_t n)
 {

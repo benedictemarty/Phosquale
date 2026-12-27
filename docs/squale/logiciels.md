@@ -1,0 +1,54 @@
+# Logiciels
+
+Aucun fichier n'est fourni. « Joint à p=N » : pièce jointe du message N, voir [liens.md](liens.md). Droits : seule la diffusion de SQMON V2R1 est
+explicitement autorisée par son auteur (p=107500) ; pour le reste, rien de clair n'a été trouvé.
+
+## D'époque
+
+| Nom | Support | Notes |
+|---|---|---|
+| SBASIC 2.36 (15.09.84) | cartouche | la plus ancienne connue, exemplaire de l'Aconit, sur archive.org (p=278205) |
+| SBASIC 2.37 (01.01.85) | cartouche 32 Ko | avec ou sans le jeu Squash ; erreur 64 en tapant des lignes numérotées avec la version Squash (p=270994) |
+| SBASIC 2.37 (15.01.85) | cartouche | (p=271038) |
+| Squash | dans la cartouche SBASIC | jeu proche de Pong (p=270222) |
+| SQFLEX | dans la cartouche SBASIC | FLEX 9 du Squale, 5 544 octets ; la cartouche est organisée comme une disquette de 26 pistes de 10 secteurs (p=271967, p=271979) |
+| SQTEL V1R2 et V1R3 | cartouche, ou image disque selon les messages | émulateur Minitel de Didier Cugy (p=270994, p=277056, p=277116) |
+| Forth-83 1.10 de Wilson M. Federici | disquette FLEX | adapté au Squale : couleurs, tracés, motifs (p=274667, p=274993) |
+| Le compte est bon, Poker | cités par Tilt n° 21 | introuvables (p=111751) |
+| LOGO | cartouche | signalée, introuvable (p=152872) |
+
+Aucune cassette d'époque n'est connue (p=105565). Neuf disquettes FLEX appartenant à Olivier Aichelbaum ont été lues ; elles ne sont pas publiques (p=102105).
+
+## Récents
+
+| Nom | Auteur | Notes |
+|---|---|---|
+| Squale Intro, Technical Demo, Hello World, mosaic | J.-F. Del Nero | cartouches et cassettes ; dépôt Apollo_7_Squale |
+| Temps Pourri, Texte étirable, Olipix | l12n (dépôt ecdhe42/Squale) | cartouches de 32 Ko avec sources. Réglés sur MAME : sur la vraie machine, des défauts de durée ont demandé des corrections (p=279869) |
+| JEU, FRISES, essais d'impression | Dominique | programmes en Forth, joints au fil 16709 |
+
+## FLEX
+
+- L'invite de FLEX est `+++`. FLEX occupe CC00-DFFF, avec ses entrées en CD00 (à froid) et CD03 (à chaud) (p=275330).
+- Depuis SBASIC : `flex` passe à FLEX, `mon` au moniteur, `G CD00` relance FLEX, `G 0100` relance SBASIC (p=270309).
+- **Image connue pour démarrer directement sur un Squale : `OS_FORTH.imd`**, jointe à p=274874 et retrouvée par J.-F. Del Nero (p=274964).
+- La première image publiée (`system.zip`, p=274663) n'affichait que des « + » : son chargeur en écrit un par secteur lu et cherchait un fichier décalé par des
+  secteurs ajoutés en fin de piste 0 (p=274964).
+- Géométries rencontrées : piste 0 en simple densité, 10 secteurs par face, puis 16 secteurs par face en double densité, 40 pistes, soit 324 608 octets (p=274704) ;
+  ou 35 pistes de 10 secteurs, une face, simple densité (p=276011). Phosquale lit les deux.
+- La logithèque du Goupil 3, elle aussi sous FLEX, est à l'étude pour un portage (p=278072).
+
+## Outils
+
+| Outil | Rôle |
+|---|---|
+| [flextools](https://github.com/Samuel-DEVULDER/flextools) | manipuler les images FLEX |
+| [disktools](https://github.com/ogdenpm/disktools) | convertir les images .imd |
+| [HxCFloppyEmulator](https://hxc2001.com/) | convertir les images de disquette |
+| [f9dasm](https://github.com/Arakula/f9dasm) | désassembler le 6809 et les fichiers FLEX |
+| [ESCParser](https://github.com/Samuel-DEVULDER/ESCParser_FX80/) | convertir une impression FX-80 en PDF |
+
+## Autres émulateurs
+
+- **MAME**, pilote `squale` : le plus complet. Durées de l'EF9365 non émulées (p=279823). Écrit dans les images .mfm et .mfi, pas dans les .imd (p=276852).
+- **dcsquale** (Daniel Coulom, Windows) : repris en 2025, versions jointes à p=274798 et p=276581. Ni disquette ni cassette (p=275179).
