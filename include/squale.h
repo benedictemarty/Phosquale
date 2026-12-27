@@ -8,9 +8,10 @@
 #include "m6809.h"
 #include "pia6821.h"
 #include "tape.h"
+#include "wd1770.h"
 #include <stddef.h>
 
-#define PHOSQUALE_VERSION "0.3.0"
+#define PHOSQUALE_VERSION "0.4.0"
 #define CPU_HZ 875000u                     /* quartz de 14 MHz / 4 sur EXTAL, divisé par 4 dans le 6809 */
 #define FRAME_CYCLES (EF_LINE * EF_LINES / 2)
 #define AUDIO_RATE 44100
@@ -25,6 +26,9 @@ typedef struct {
     ef9365_t gdp;
     pia6821_t kbd, cart_pia;               /* U75, U72 */
     ay8910_t ay;
+    wd1770_t fdc;                          /* carte SS30 en option : WD1770 et son PIA */
+    pia6821_t fdc_pia;
+    bool fdc_on;
     acia6850_t acia;
     tape_t tape;
     tape_rec_t rec;
@@ -56,6 +60,8 @@ bool squale_load_rom(squale_t *m, const char *path);       /* 4 ou 8 Kio */
 bool squale_load_charset(squale_t *m, const char *path);   /* 480 octets */
 bool squale_load_cart(squale_t *m, const char *path);      /* 1 octet à 64 Kio */
 bool squale_load_tape(squale_t *m, const char *path);      /* WAV ; la lecture part quand un programme écoute */
+bool squale_load_disk(squale_t *m, int drive, const char *path);    /* branche aussi la carte contrôleur */
+bool squale_eject(squale_t *m, int drive);                 /* écrit la disquette si elle a changé ; faux si l'écriture échoue */
 void squale_rewind(squale_t *m);
 bool squale_tape_busy(const squale_t *m);                  /* un programme est en train de lire la bande */
 int squale_step(squale_t *m);

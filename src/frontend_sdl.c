@@ -41,13 +41,16 @@ static uint8_t mod_bit(SDL_Keycode k)
     }
 }
 
-/* fichier déposé : cassette .wav, sinon cartouche */
+/* fichier déposé : cassette .wav, disquette .dsk ou .imd (premier lecteur), sinon cartouche */
 static void dropped(squale_t *m, const char *path)
 {
     size_t n = strlen(path);
     if (n > 4 && !SDL_strcasecmp(path + n - 4, ".wav")) {
         if (squale_load_tape(m, path)) printf("Cassette : %s\n", path);
         else fprintf(stderr, "Cassette illisible : %s\n", path);
+    } else if (n > 4 && (!SDL_strcasecmp(path + n - 4, ".dsk") || !SDL_strcasecmp(path + n - 4, ".imd"))) {
+        if (squale_load_disk(m, 0, path)) printf("Disquette : %s\n", path);
+        else fprintf(stderr, "Disquette refusée, ou l'ancienne n'a pas pu être écrite : %s\n", path);
     } else if (squale_load_cart(m, path)) { squale_reset(m); printf("Cartouche : %s\n", path); }
     else fprintf(stderr, "Cartouche illisible : %s\n", path);
 }

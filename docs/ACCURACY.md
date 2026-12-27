@@ -18,6 +18,18 @@
 - L'EFB7510 est supposé recevoir la voie à 1 200 bauds quel que soit le bit 4 de REG1. Le bit 5 (ligne téléphonique) est sans effet.
 - Le départ automatique de la bande est une commodité, absente de la vraie machine.
 
+## Disquettes
+
+- Carte d'après son schéma (dépôt Apollo_7_Squale, encore en brouillon) : WD1770 à 8 MHz sur F080-F087, PIA 6821 sur F088-F08F. Port B : bits 3 à 0
+  lecteurs 1 à 4, bit 4 face, bit 5 simple densité. DRQ et INTRQ ne sont pas reliés : tout programme doit scruter l'état.
+- D'après le moniteur V2R1 : la présence de la carte est vérifiée en relisant F08A. À l'allumage comme par `D`, il lit piste 0, secteur 1 en $C100 et l'exécute.
+  Par défaut, 10 secteurs par face en simple densité et 16 en double ; un numéro plus grand désigne la face 1.
+- Essayé avec les fonctions du moniteur : formatage, écriture, vérification et lecture, en simple et en double densité, puis démarrage.
+  Aucune vraie disquette ni FLEX n'ont été essayés.
+- Débit réel : un octet toutes les 28 ou 56 cycles, octets perdus compris. Secteurs répartis également sur le tour, dans l'ordre du fichier.
+- Sans disquette dans le lecteur, une lecture ne se termine jamais, faute d'impulsion d'index, comme l'indique le fonctionnement du WD1770.
+- Absent : lecture de piste ($E0), somme de contrôle rendue par la lecture d'adresse. Déduit et non mesuré : délais avant le premier octet.
+
 ## Écrans comparés à MAME 0.277, avec les mêmes fichiers
 
 - Accueil du moniteur (image 150) et commande `M F100` (image 400) : aucun pixel de différence. Vérifié par `tests/test_rom.sh`.
@@ -39,5 +51,5 @@
 - Bits 2 et 3 de CTRL1 : rôles confirmés par la notice. L'écriture rapide (bit 2) est sans effet ici.
 - `charset_ef9365.rom` : le fichier de 2015 (CRC `22be2908`) est faux, 18 caractères y ont trois points parasites en bas à gauche.
   Le dessin de la notice Thomson (page 23), relevé point par point, donne le CRC `8d3053be`, celui que MAME attend.
-- PIA : entrées CA1 et CB1 sans effet. Crayon lumineux, modem, imprimante, disquette : absents.
+- PIA : entrées CA1 et CB1 sans effet. Crayon lumineux, modem, imprimante : absents.
 - Son : jamais comparé à une vraie machine.

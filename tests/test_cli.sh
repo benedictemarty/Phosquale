@@ -17,6 +17,13 @@ head -c 65537 /dev/zero > "$T/long"
 ko "cartouche trop longue" "$P" -n -c "$T/long"
 ko "cassette illisible" "$P" -n -t "$T/court"
 ko "rien à enregistrer" "$P" -n --boot-rom -f 5 --record "$T/r.wav"
+ok "disquette vierge" "$P" --new-disk "$T/v.imd"
+ko "disquette vierge sur un fichier existant" "$P" --new-disk "$T/v.imd"
+ko "disquette vierge en .dsk" "$P" --new-disk "$T/v.dsk"
+S1=$(cksum < "$T/v.imd")
+ok "disquette insérée" "$P" -n --boot-rom -f 20 --disk "$T/v.imd" --protect
+ok "disquette intacte" [ "$(cksum < "$T/v.imd")" = "$S1" ]
+ko "disquette illisible" "$P" -n --disk "$T/court"
 ko "nombre d'images invalide" "$P" -n -f 0
 ko "texte impossible" "$P" -n --type-keys '~'
 [ $F = 0 ] && echo "ligne de commande : OK"

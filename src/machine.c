@@ -40,6 +40,35 @@ static void kbd_c2(void *ud, int port, bool level)           /* U75, CB2 : remis
     cart_data(m);
 }
 
+/* ---------- carte contrôleur de disquettes : WD1770 si A3 = 0, PIA si A3 = 1 ---------- */
+
+static void drives(squale_t *m)            /* port B : lecteurs 3 à 0, face, simple densité ; tout à 1 sans programmation */
+{
+    uint8_t v = pia_pins(&m->fdc_pia.p[1]);
+    m->fdc.drive = v & 8 ? 0 : v & 4 ? 1 : v & 2 ? 2 : v & 1 ? 3 : -1;
+    m->fdc.side = v & 0x10;
+    m->fdc.dd = !(v & 0x20);
+}
+
+bool squale_load_disk(squale_t *m, int drive, const char *path)
+{
+    disk_t *d = disk_open(path);
+    if (!d) return false;
+    if (!squale_eject(m, drive)) { disk_free(d); return false; }
+    m->fdc.disk[drive] = d;
+    m->fdc_on = true;
+    return true;
+}
+
+bool squale_eject(squale_t *m, int drive)
+{
+    disk_t *d = m->fdc.disk[drive];
+    if (d && d->dirty && d->path && !disk_save(d, d->path)) return false;
+    disk_free(d);
+    m->fdc.disk[drive] = NULL;
+    return true;
+}
+
 /* ---------- bus ---------- */
 
 static uint8_t pixels(const squale_t *m, int first)          /* deux points, IRVB chacun */
@@ -60,6 +89,7 @@ uint8_t squale_peek(const squale_t *m, uint16_t a)
         return a & 8 ? pia_peek(&m->cart_pia, a & 3) : 0xFF;
     case 5: return acia_peek(&m->acia, a & 1);
     case 6: return ay_read(&m->ay);
+    case 8: return !m->fdc_on ? 0xFF : a & 8 ? pia_peek(&m->fdc_pia, a & 3) : fdc_peek(&m->fdc, a & 3);
     default: return 0xFF;
     }
 }
@@ -71,6 +101,7 @@ static uint8_t bus_read(void *ud, uint16_t a)
     if ((a & 0xFFFC) == 0xF044) return pia_read(&m->kbd, a & 3);
     if ((a & 0xFFFC) == 0xF048) return pia_read(&m->cart_pia, a & 3);
     if ((a & 0xFFF0) == 0xF050) { m->polled = m->frames; return acia_read(&m->acia, a & 1); }
+    if ((a & 0xFFF8) == 0xF080 && m->fdc_on) return fdc_read(&m->fdc, a & 3);
     return squale_peek(m, a);
 }
 
@@ -99,6 +130,11 @@ static void bus_write(void *ud, uint16_t a, uint8_t v)
         if (a & 1) ay_write(&m->ay, v);
         else m->ay.addr = v;
         break;
+    case 8:
+        if (!m->fdc_on) break;
+        if (a & 8) { pia_write(&m->fdc_pia, a & 3, v); drives(m); }
+        else fdc_write(&m->fdc, a & 3, v);
+        break;
     default: break;
     }
 }
@@ -122,6 +158,7 @@ void squale_free(squale_t *m)
 {
     free(m->cart);
     m->cart = NULL;
+    for (int i = 0; i < FDC_DRIVES; i++) { disk_free(m->fdc.disk[i]); m->fdc.disk[i] = NULL; }
     tape_free(&m->tape);
     free(m->rec.data);
     m->rec = (tape_rec_t){0};
@@ -132,6 +169,10 @@ void squale_reset(squale_t *m)
     m->reg1 = 0;
     pia_reset(&m->kbd);
     pia_reset(&m->cart_pia);
+    pia_reset(&m->fdc_pia);
+    m->fdc_pia.p[0].in = m->fdc_pia.p[1].in = 0xFF;
+    fdc_reset(&m->fdc);
+    drives(m);
     m->cart_addr = 0;
     cart_data(m);
     ef_reset(&m->gdp);
@@ -241,6 +282,7 @@ int squale_step(squale_t *m)
     int n = m6809_step(&m->cpu);
     m->cycles += (uint64_t)n;
     ef_run(&m->gdp, (uint32_t)n * 2);
+    fdc_run(&m->fdc, n);
     tape(m, (uint32_t)n);
     sound(m, (uint32_t)n);
     m->frame_pos += (uint32_t)n;

@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 static void usage(void)
@@ -18,6 +19,10 @@ static void usage(void)
          "  -t, --tape FICHIER      cassette .wav ; taper E, sa lecture part seule\n"
          "      --turbo-tape        accélère pendant la lecture de la cassette\n"
          "      --record FICHIER    écrit en .wav, à la sortie, ce que la machine a enregistré (commande S)\n"
+         "      --disk FICHIER      disquette du premier lecteur, .dsk ou .imd ; réécrite à la sortie si elle a changé\n"
+         "      --disk2 FICHIER     disquette du second lecteur\n"
+         "      --protect           disquettes protégées en écriture\n"
+         "      --new-disk F.imd    crée une disquette vierge, non formatée, et s'arrête\n"
          "  -d, --debug             débogueur dans le terminal, avec ou sans fenêtre ; ? pour l'aide, Ctrl+C ou F9 pour y revenir\n"
          "  -n, --headless          sans fenêtre\n"
          "  -f, --frames N          s'arrête après N images (sans fenêtre ; défaut 500)\n"
@@ -50,14 +55,14 @@ static void wav_header(FILE *f, uint32_t samples)
 
 int main(int argc, char **argv)
 {
-    enum { O_CHARSET = 256, O_BOOT, O_TYPE, O_TYPEAT, O_SHOT, O_WAV, O_SCALE, O_TURBO, O_REC };
+    enum { O_CHARSET = 256, O_BOOT, O_TYPE, O_TYPEAT, O_SHOT, O_WAV, O_SCALE, O_TURBO, O_REC, O_DISK, O_DISK2, O_PROTECT, O_NEW };
     static const struct option opts[] = {
-        {"rom", 1, 0, 'r'}, {"cart", 1, 0, 'c'}, {"tape", 1, 0, 't'}, {"turbo-tape", 0, 0, O_TURBO}, {"record", 1, 0, O_REC}, {"headless", 0, 0, 'n'}, {"debug", 0, 0, 'd'}, {"frames", 1, 0, 'f'}, {"help", 0, 0, 'h'},
+        {"rom", 1, 0, 'r'}, {"cart", 1, 0, 'c'}, {"tape", 1, 0, 't'}, {"turbo-tape", 0, 0, O_TURBO}, {"record", 1, 0, O_REC}, {"disk", 1, 0, O_DISK}, {"disk2", 1, 0, O_DISK2}, {"protect", 0, 0, O_PROTECT}, {"new-disk", 1, 0, O_NEW}, {"headless", 0, 0, 'n'}, {"debug", 0, 0, 'd'}, {"frames", 1, 0, 'f'}, {"help", 0, 0, 'h'},
         {"version", 0, 0, 'V'}, {"charset", 1, 0, O_CHARSET}, {"boot-rom", 0, 0, O_BOOT}, {"type-keys", 1, 0, O_TYPE},
         {"type-at", 1, 0, O_TYPEAT}, {"screenshot", 1, 0, O_SHOT}, {"audio-wav", 1, 0, O_WAV}, {"scale", 1, 0, O_SCALE}, {0, 0, 0, 0}};
-    const char *rom = NULL, *charset = NULL, *cart = NULL, *shot = NULL, *wav = NULL, *tape = NULL, *rec = NULL;
+    const char *rom = NULL, *charset = NULL, *cart = NULL, *shot = NULL, *wav = NULL, *tape = NULL, *rec = NULL, *disk[2] = {NULL, NULL}, *blank = NULL;
     char *text = NULL;
-    bool headless = false, boot = false, turbo = false, debug = false;
+    bool headless = false, boot = false, turbo = false, debug = false, protect = false;
     long frames = 500, type_at = 100, scale = 3;
     int o, rc = 1;
     while ((o = getopt_long(argc, argv, "r:c:t:dnf:hV", opts, NULL)) != -1) {
@@ -68,6 +73,10 @@ int main(int argc, char **argv)
         case 't': tape = optarg; break;
         case O_TURBO: turbo = true; break;
         case O_REC: rec = optarg; break;
+        case O_DISK: disk[0] = optarg; break;
+        case O_DISK2: disk[1] = optarg; break;
+        case O_PROTECT: protect = true; break;
+        case O_NEW: blank = optarg; break;
         case 'd': debug = true; break;
         case 'n': headless = true; break;
         case 'f': ok = number(optarg, 1, 10000000, &frames); break;
@@ -86,6 +95,14 @@ int main(int argc, char **argv)
     }
     if (optind < argc) { fprintf(stderr, "Argument inattendu : %s\n", argv[optind]); return 2; }
 
+    if (blank) {
+        disk_t *d = access(blank, F_OK) ? disk_blank() : NULL;               /* n'écrase jamais un fichier */
+        size_t n = strlen(blank);
+        bool ok = d && !(n > 4 && !strcasecmp(blank + n - 4, ".dsk")) && disk_save(d, blank);
+        disk_free(d);
+        if (!ok) fprintf(stderr, "Disquette vierge refusée (nouveau fichier .imd attendu) : %s\n", blank);
+        return !ok;
+    }
     squale_t *m = calloc(1, sizeof *m);
     if (!m) return 1;
     squale_init(m);
@@ -96,6 +113,11 @@ int main(int argc, char **argv)
     if (!charset && !squale_load_charset(m, "roms/charset_ef9365.rom")) fputs("Caractères de l'EF9365 absents : dessin de remplacement\n", stderr);
     if (cart && !squale_load_cart(m, cart)) { fprintf(stderr, "Cartouche refusée (64 Kio au plus) : %s\n", cart); goto out; }
     if (tape && !squale_load_tape(m, tape)) { fprintf(stderr, "Cassette refusée (WAV, 8 ou 16 bits attendu) : %s\n", tape); goto out; }
+    for (int i = 0; i < 2; i++) {
+        if (!disk[i]) continue;
+        if (!squale_load_disk(m, i, disk[i])) { fprintf(stderr, "Disquette refusée (.dsk ou .imd attendu) : %s\n", disk[i]); goto out; }
+        m->fdc.disk[i]->protect |= protect;
+    }
     m->recording = rec != NULL;
     squale_reset(m);
     if (text) {
@@ -129,6 +151,18 @@ int main(int argc, char **argv)
         fputs("Construit sans SDL2 : utilisez --headless\n", stderr);
         rc = 2;
 #endif
+    }
+    for (int i = 0; i < FDC_DRIVES; i++) {
+        disk_t *d = m->fdc.disk[i];
+        char *alt;
+        if (squale_eject(m, i)) continue;
+        rc = 1;                            /* géométrie hors du format .dsk, ou écriture impossible : à côté, en .imd */
+        if ((alt = malloc(strlen(d->path) + 5))) {
+            sprintf(alt, "%s.imd", d->path);
+            if (!access(alt, F_OK) || !disk_save(d, alt)) fprintf(stderr, "Disquette modifiée, écriture impossible : %s\n", d->path);
+            else fprintf(stderr, "Disquette modifiée, %s laissé tel quel, contenu écrit dans %s\n", d->path, alt);
+            free(alt);
+        }
     }
     if (rec && !rec_save(&m->rec, rec)) { fprintf(stderr, "Rien d'enregistré, ou écriture impossible : %s\n", rec); rc = 1; }
     if (shot && !squale_screenshot(m, shot)) { fprintf(stderr, "Écriture impossible : %s\n", shot); rc = 1; }

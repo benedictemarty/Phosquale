@@ -3,8 +3,8 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.3.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches et cassettes fonctionnent.
-Ni disquette, ni modem pour l'instant.
+**Version 0.4.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+FLEX n'a pas encore été essayé, faute d'image de disquette. Pas de modem ni d'imprimante pour l'instant.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
@@ -36,8 +36,8 @@ Les lettres et signes suivent la disposition du clavier hôte, les chiffres leur
 chiffres donnent des symboles. Appuyer une fois sur Shift.** Manette 1 : pavé numérique, 0 pour le tir.
 F5 réinitialise, F6 et F7 cassette, F10 quitte, F11 plein écran, F12 copie d'écran.
 
-Commandes du moniteur : `Mxxxx` montre la mémoire (P, N, Q), `Gxxxx` lance un programme, `R` réinitialise. `D` (disquette) attend
-une version suivante.
+Commandes du moniteur : `Mxxxx` montre la mémoire (P, N, Q), `Gxxxx` lance un programme, `R` réinitialise, `D` démarre sur la
+disquette.
 
 ## Débogueur
 
@@ -51,6 +51,15 @@ Fichiers WAV PCM, 8 ou 16 bits. `E` charge et lance, `C` charge seulement, `Sxxx
 adresse de lancement. Le Squale ne commande pas le magnétophone : ici, la lecture part seule quand un programme écoute.
 **F6** lecture ou pause, **F7** rembobine ; `--turbo-tape` accélère le chargement (près de quatre minutes pour certaines bandes, sinon).
 Un `.wav` déposé sur la fenêtre remplace la cassette, un autre fichier la cartouche. `--record sortie.wav` écrit à la sortie ce que `S` a enregistré.
+
+## Disquettes
+
+`--disk FICHIER` et `--disk2 FICHIER` branchent la carte contrôleur et remplissent les deux premiers lecteurs. Le moniteur démarre alors tout
+seul sur la disquette ; si elle n'est pas amorçable, il rend la main après quelques secondes. Formats : `.dsk` (secteurs de 256 octets rangés
+comme dans les images de FLEX) et `.imd` (ImageDisk). Un `.dsk` ou un `.imd` déposé sur la fenêtre va dans le premier lecteur.
+
+**Comme sur la vraie machine, ce que le Squale écrit reste** : le fichier est réécrit à la sortie si la disquette a changé. `--protect` l'évite.
+`--new-disk vierge.imd` crée une disquette à formater.
 
 ## Documentation
 

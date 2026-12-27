@@ -2,3 +2,4 @@
 0.2.0  2026-12-27  Cassette : ACIA 6850, lecture et enregistrement en WAV
 0.2.1  2026-12-27  EF9365 : pavé 4 x 4, bit 0 de l'état et jeu de caractères conformes à la notice
 0.3.0  2026-12-27  Débogueur et désassembleur ; durées de l'EF9365 d'après la notice
+0.4.0  2026-12-27  Disquettes : WD1770, images .dsk et .imd, démarrage par le moniteur

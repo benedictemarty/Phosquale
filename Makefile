@@ -9,7 +9,7 @@ ifdef SANITIZE
 override CFLAGS += -fsanitize=address,undefined -fno-sanitize-recover=all
 LDFLAGS += -fsanitize=address,undefined
 endif
-CORE := src/machine.c src/bootrom.c src/cpu/m6809.c src/video/ef9365.c src/audio/ay8910.c src/io/pia6821.c src/io/keyboard.c src/io/acia6850.c src/storage/tape.c src/debug/disasm.c src/debug/debug.c
+CORE := src/machine.c src/bootrom.c src/cpu/m6809.c src/video/ef9365.c src/audio/ay8910.c src/io/pia6821.c src/io/keyboard.c src/io/acia6850.c src/storage/tape.c src/storage/disk.c src/io/wd1770.c src/debug/disasm.c src/debug/debug.c
 APP := src/main.c
 ifeq ($(SDL2),1)
 APP += src/frontend_sdl.c
@@ -18,7 +18,7 @@ SDLL := $(shell pkg-config --libs sdl2)
 endif
 COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
-TESTS := test_m6809 test_ef9365 test_tape test_machine test_monitor test_debug
+TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug
 
 .PHONY: all run tests test-cli test-rom clean FORCE $(TESTS)
 all: phosquale
