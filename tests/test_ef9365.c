@@ -29,7 +29,7 @@ int main(void)
     clear(); ef_write(e, 1, 11); at(250, 0); ef_write(e, 5, 10); ef_write(e, 0, 0x10); CHECK_EQ(count(0), 11); CHECK_EQ(px(4, 0), 0);
     /* caractères et pavés */
     clear(); ef_write(e, 3, 0x21); at(8, 8); ef_write(e, 0, 0x0A); CHECK_EQ(count(0), 80); CHECK_EQ(ef_peek(e, 9), 20);
-    clear(); ef_write(e, 3, 0x11); at(0, 0); ef_write(e, 0, 0x0B); CHECK_EQ(count(0), 16);
+    clear(); ef_write(e, 3, 0x11); at(0, 0); ef_write(e, 0, 0x0B); CHECK_EQ(count(0), 16); CHECK_EQ(ef_peek(e, 9), 4);
     clear(); ef_write(e, 3, 0x11); at(0, 0); ef_write(e, 0, 'I'); CHECK_EQ(px(2, 4), 0); CHECK_EQ(px(2, 0), 15); CHECK_EQ(ef_peek(e, 9), 6);
     /* gomme, plume levée, remplissage, relecture */
     ef_write(e, 0, 0x0D); ef_write(e, 0, 0x01); ef_write(e, 0, 'I'); CHECK_EQ(count(15), 65536);
@@ -41,7 +41,7 @@ int main(void)
     ef_run(e, 6000); CHECK_EQ(ef_peek(e, 0) & 4, 4); CHECK_EQ(e->irq, 0);
     ef_write(e, 1, 0x43); ef_write(e, 0, 0x05); ef_run(e, 10); CHECK_EQ(ef_read(e, 0) & 0xC0, 0xC0); CHECK_EQ(ef_read(e, 0) & 0xC0, 0);
     ef_reset(e); ef_write(e, 1, 0x20); ef_run(e, EF_LINE * 255); CHECK_EQ(ef_peek(e, 0) & 2, 0); ef_run(e, EF_LINE);
-    CHECK_EQ(ef_peek(e, 0), 0x80 | 0x20 | 4 | 2); ef_run(e, EF_LINE * 56); CHECK_EQ(ef_peek(e, 0) & 2, 0);
+    CHECK_EQ(ef_peek(e, 0), 0x80 | 0x20 | 4 | 2 | 1); ef_run(e, EF_LINE * 56); CHECK_EQ(ef_peek(e, 0) & 2, 0);
     free(e);
     return done("EF9365");
 }

@@ -67,9 +67,10 @@ static uint32_t character(ef9365_t *e, int c, int w, int h)
                     else plot(e, x0 + along, y0 + up);
                 }
         }
-    if (vertical) sety(e, y0 + (w + 1) * p);
-    else setx(e, x0 + (w + 1) * p);
-    return (uint32_t)((w + 1) * p * h * q);
+    if (w == 5) w++;                                             /* colonne d'espacement, absente du pavé 4 x 4 */
+    if (vertical) sety(e, y0 + w * p);
+    else setx(e, x0 + w * p);
+    return (uint32_t)(w * p * h * q);
 }
 
 static uint32_t fill(ef9365_t *e, uint8_t v)
@@ -135,7 +136,7 @@ uint8_t ef_peek(const ef9365_t *e, int r)
 {
     switch (r) {
     case R_CMD:
-        return (uint8_t)((e->tick / EF_LINE >= EF_VISIBLE ? 2 : 0) | (e->busy ? 0 : 4) |
+        return (uint8_t)(1 | (e->tick / EF_LINE >= EF_VISIBLE ? 2 : 0) | (e->busy ? 0 : 4) |
                          (getx(e) > 255 || gety(e) > 255 ? 8 : 0) | e->irq | (e->irq ? 0x80 : 0));
     case R_CTRL1: return e->reg[r] & 0x7F;
     case R_CTRL2: case R_XH: case R_YH: return e->reg[r] & 15;

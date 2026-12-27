@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.2.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches et cassettes fonctionnent.
+**Version 0.2.1** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches et cassettes fonctionnent.
 Ni disquette, ni modem pour l'instant.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -25,7 +25,7 @@ Les ROM ne sont pas fournies. Le programme les cherche dans `roms/` :
 | Fichier | Contenu | Taille | CRC32 |
 |---|---|---|---|
 | `sqmon_2r1.bin` | moniteur SQMON V2R1 | 8192 | `ed57c707` |
-| `charset_ef9365.rom` | caractères de l'EF9365 | 480 | `22be2908` |
+| `charset_ef9365.rom` | caractères de l'EF9365 | 480 | `8d3053be` |
 
 Les deux sont sur https://hxc2001.pages-perso.free.fr/Squale/ ; la diffusion du moniteur y est autorisée par son auteur, Didier Cugy.
 Sans le moniteur, une ROM d'amorçage maison lance les cartouches ; sans les caractères, un dessin de remplacement est utilisé.
