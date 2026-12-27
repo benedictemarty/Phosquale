@@ -41,7 +41,9 @@ test-rom: $(B)/phosquale
 	sh tests/test_rom.sh $<
 test-flex: $(B)/phosquale
 	sh tests/test_flex.sh $<
-tests: $(TESTS) test-cli test-rom test-flex
+test-sbasic: $(B)/phosquale
+	sh tests/test_sbasic.sh $<
+tests: $(TESTS) test-cli test-rom test-flex test-sbasic
 clean:
 	rm -rf build phosquale
 -include $(shell find build -name '*.d' 2>/dev/null)

@@ -13,7 +13,7 @@ Téléchargés le 2026-12-28 dans `../squale-reference/documents`, à côté du 
 | `old-computers/` | fiche, photos et publicité d'old-computers.com |
 | `archive.org/` | manuels FLEX (utilisateur, utilitaires), principes d'application de l'EF9365, manuel SBASIC du Goupil G3 |
 | `manuels/` | tarif du Squale et de ses extensions (lu), liste des logiciels annoncés (lu), application du modem 7510, tarif Goupil 1983 |
-| `forum/` | manuel SBASIC (155 pages) et extrait (47 pages), manuel du programmeur FLEX, documentation de FF9, cotes de la cartouche, désassemblages |
+| `forum/` | extrait du manuel SBASIC du Squale, janvier 1984 (47 pages, lu en partie) ; `SBASIC.pdf` (155 pages), manuel d'une version pour Windows, à ne pas confondre, manuel du programmeur FLEX, documentation de FF9, cotes de la cartouche, désassemblages |
 
 ## Relevé des deux feuilles d'Apollo 7
 

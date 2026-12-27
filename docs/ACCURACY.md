@@ -43,6 +43,7 @@
 
 - Demi-intensité : 150 sur 255, d'après une mesure à l'oscilloscope sur un vrai Squale (rapport 0,59). MAME utilise 127. Les comparaisons
   d'écrans ci-dessus restent exactes, à cette valeur près.
+- SBASIC 2.37 : mêmes lignes tapées ici et dans MAME 0.277. `DRAW` : aucun point de différence ; cercle par `ARC` : 62 points, dus au sens de tracé ci-dessous.
 - Droites : tracées du point de départ vers l'arrivée. MAME trace toujours dans le sens croissant, ce qui peut déplacer des points.
 - Vecteurs hors de l'écran : coupés, sauf si le bit 3 de CTRL1 (écran cyclique) est à 1. MAME les replie toujours.
 - Manettes : contacts à la masse, donc actifs à 0 d'après le schéma. MAME les lit actifs à 1. À vérifier avec un jeu.

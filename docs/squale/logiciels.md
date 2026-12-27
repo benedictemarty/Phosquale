@@ -27,6 +27,19 @@ Aucune cassette d'époque n'est connue (p=105565). Neuf disquettes FLEX apparten
 | Temps Pourri, Texte étirable, Olipix | l12n (dépôt ecdhe42/Squale) | cartouches de 32 Ko avec sources. Réglés sur MAME : sur la vraie machine, des défauts de durée ont demandé des corrections (p=279869) |
 | JEU, FRISES, essais d'impression | Dominique | programmes en Forth, joints au fil 16709 |
 
+## SBASIC, essayé dans Phosquale ✔
+
+- Au démarrage, la cartouche demande la date (JJ/MM/AA), puis affiche `PRET`.
+- `COLOR` ne suit pas le tableau du manuel, ici comme dans MAME : 0 blanc, 1 jaune, 2 magenta, 3 rouge, 4 cyan, 5 vert, 6 bleu, 7 noir ; 8 à 15, les mêmes en demi-intensité.
+- `CSAVE "NOM"` et `CLOAD "NOM"` pour la cassette ; `SAVE` vise la disquette ou la cartouche.
+- Version avec Squash : répondre `B` pour programmer, puis taper `NEW`, sinon le programme du menu reste en mémoire et se mélange aux lignes tapées.
+- `DRAW` avec une chaîne sans chiffre de couleur remplit l'écran de traits, dans MAME aussi.
+
+## Démos
+
+- Squale Intro, présentée en 2019 par MO5.COM comme la première démo sur la machine, et Technical Demo, toutes deux de J.-F. Del Nero.
+- [Flocon de __sam__](https://files.scene.org/view/parties/2025/vccc25/christmas_challenge/sam_squaleapollo7_assemblera09_133b_vc3-2025.zip) pour FLEX, concours VCCC 2025 ; non essayé.
+
 ## FLEX
 
 - L'invite de FLEX est `+++`. FLEX occupe CC00-DFFF, avec ses entrées en CD00 (à froid) et CD03 (à chaud) (p=275330).

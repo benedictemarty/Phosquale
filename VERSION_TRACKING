@@ -5,3 +5,4 @@
 0.4.0  2026-12-27  Disquettes : WD1770, images .dsk et .imd, démarrage par le moniteur
 0.4.1  2026-12-28  Documentation du Squale (docs/squale) ; demi-intensité mesurée sur une vraie machine
 0.4.2  2026-12-28  FLEX et Forth-83 démarrent ; images .imd du logiciel HxC acceptées ; catalogue des documents
+0.4.3  2026-12-28  SBASIC 2.36 et 2.37, Squash et moniteurs 1.2A et 1.2B essayés ; essai automatique
