@@ -11,7 +11,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
-enum { COLS = 80, ROWS = 30, LIST = 18, BUTTONS = 24 };
+enum { COLS = 80, ROWS = 30, LIST = 18, BUTTONS = 25 };
 enum { BLACK, RED, GREEN, YELLOW, BLUE, MAGENTA, CYAN, WHITE, NAVY };
 #define A(fg, bg) ((uint8_t)((fg) << 4 | (bg)))
 
@@ -123,6 +123,7 @@ static void change(menu_t *n, int step)                      /* gauche, droite o
     case I_VOLUME: c->volume = c->volume / 10 * 10; c->volume = (c->volume + 110 + step * 10) % 110; break;
     case I_SCALE: c->scale = (c->scale + 5 + step) % 6 + 1; n->window = true; break;
     case I_FULL: c->full = !c->full; n->window = true; break;
+    case I_PRINTER: media_printer(m, c, (c->printer + PRN_COUNT + step) % PRN_COUNT); break;
     default: break;
     }
 }
@@ -293,13 +294,15 @@ static void draw_main(const menu_t *n, grid_t *g)
         file_line(n, g, 12 + d, I_DISK1 + d, d ? "Disquette 2" : "Disquette 1", c->disk[d], !k ? "" : k->dirty ? "modifiée, sera réécrite" : k->protect ? "protégée" : "");
     }
     yes_no(n, g, 14, I_PROTECT, "Protéger les disquettes", c->protect, c->protect ? "aucune écriture possible" : "les fichiers sont réécrits");
-    box(g, 17, 6, "Son, affichage, instantanés");
+    box(g, 17, 7, "Son, affichage, imprimante, instantanés");
     snprintf(t, sizeof t, "%d %%", c->volume);
     line(n, g, 18, I_VOLUME, "Volume", c->volume ? GREEN : RED, t, "");
     snprintf(t, sizeof t, "x %d", c->scale);
     line(n, g, 19, I_SCALE, "Taille de la fenêtre", GREEN, t, "");
     yes_no(n, g, 20, I_FULL, "Plein écran", c->full, "aussi par F11");
-    line(n, g, 21, I_STATE, "Instantanés", CYAN, "enregistrer ou reprendre", "aussi par F2 et F4");
+    const char *note = m->printer && *printer_file(m->printer) ? printer_file(m->printer) : c->printer ? "vers " PRINT_DIR "/" : "un programme qui imprime attendra";
+    line(n, g, 21, I_PRINTER, "Imprimante", c->printer ? GREEN : CYAN, printer_names[c->printer], note);
+    line(n, g, 22, I_STATE, "Instantanés", CYAN, "enregistrer ou reprendre", "aussi par F2 et F4");
     button(n, g, 2, 22, I_RESET, "Réinitialiser (F5)");
     button(n, g, 26, 32, I_SAVE, "Enregistrer la configuration");
     button(n, g, 60, 18, I_RESUME, "Reprendre");

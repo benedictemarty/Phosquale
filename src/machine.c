@@ -25,12 +25,25 @@ uint32_t crc32_of(const void *d, size_t n)
 
 static void cart_data(squale_t *m) { m->cart_pia.p[0].in = m->cart ? m->cart[m->cart_addr % m->cart_size] : 0xFF; }
 
-static void cart_c2(void *ud, int port, bool level)          /* U72, CA2 : horloge des compteurs */
+#define ACK_CYCLES 88                      /* environ 100 µs : l'imprimante émulée n'est jamais occupée */
+
+static void cart_c2(void *ud, int port, bool level)          /* U72, CA2 : horloge des compteurs ; CB2 : validation de l'imprimante */
 {
     squale_t *m = ud;
+    if (port && !level && m->printer && m->cart_pia.p[1].ddr == 0xFF) {
+        printer_byte(m->printer, pia_pins(&m->cart_pia.p[1]));
+        m->ack = ACK_CYCLES;
+    }
     if (port || level || (m->kbd.p[1].c2)) return;            /* front descendant, hors remise à zéro */
     m->cart_addr++;
     cart_data(m);
+}
+
+void squale_plug_printer(squale_t *m, printer_t *p)
+{
+    printer_close(m->printer);
+    m->printer = p;
+    if (p) m->ack = ACK_CYCLES;            /* à la mise sous tension, sa sortie ACK monte : libère un programme déjà en attente (supposé) */
 }
 
 static void kbd_c2(void *ud, int port, bool level)           /* U75, CB2 : remise à zéro des compteurs */
@@ -164,6 +177,7 @@ void squale_free(squale_t *m)
     for (int i = 0; i < FDC_DRIVES; i++) { disk_free(m->fdc.disk[i]); m->fdc.disk[i] = NULL; }
     tape_free(&m->tape);
     free(m->rec.data);
+    squale_plug_printer(m, NULL);
     m->rec = (tape_rec_t){0};
 }
 
@@ -176,6 +190,7 @@ void squale_reset(squale_t *m)
     m->fdc_pia.p[0].in = m->fdc_pia.p[1].in = 0xFF;
     fdc_reset(&m->fdc);
     drives(m);
+    m->ack = 0;
     m->cart_addr = 0;
     cart_data(m);
     ef_reset(&m->gdp);
@@ -301,6 +316,7 @@ int squale_step(squale_t *m)
     m->cycles += (uint64_t)n;
     ef_run(&m->gdp, (uint32_t)n * 2);
     fdc_run(&m->fdc, n);
+    if (m->ack && (m->ack -= m->ack < (uint32_t)n ? m->ack : (uint32_t)n) == 0) pia_c1(&m->cart_pia, 1);
     tape(m, (uint32_t)n);
     sound(m, (uint32_t)n);
     m->frame_pos += (uint32_t)n;
@@ -313,6 +329,7 @@ void squale_frame(squale_t *m)
     while (m->frame_pos < FRAME_CYCLES) squale_step(m);
     m->frame_pos -= FRAME_CYCLES;
     m->frames++;
+    if (m->printer) printer_frame(m->printer);
 }
 
 bool squale_screenshot(const squale_t *m, const char *path)

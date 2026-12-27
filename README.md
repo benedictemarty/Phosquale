@@ -3,8 +3,8 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.6.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
-FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Pas de modem ni d'imprimante pour l'instant.
+**Version 0.7.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Pas de modem pour l'instant.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
@@ -57,6 +57,19 @@ veut (`etats/etat0001.sqs`...). `--state FICHIER` en reprend un au lancement, `-
 Un instantané contient tout : moniteur, cartouche, cassette et disquettes ; il n'a pas besoin des fichiers d'origine, et ne doit pas être diffusé avec des
 logiciels protégés. **Il ne fait jamais reculer un fichier de disquette** : si celui-ci a changé depuis, il reste tel quel, et les écritures suivantes vont
 dans `FICHIER.etat1.imd`, à côté ; le menu l'annonce.
+
+## Imprimante
+
+Avec la fenêtre, une imprimante est branchée d'office. La ligne « Imprimante » du menu F1 en choisit la sorte ; en changer commence un nouveau fichier.
+
+| Sorte | Résultat dans `impressions/` |
+|---|---|
+| texte | `texte-001.txt`..., les caractères tels quels |
+| Epson FX-80, MT-80 | `page-001.png`..., une image par feuille de 11 pouces, codes ESC compris ; la MT-80 était l'imprimante d'origine |
+| aucune | rien : un programme qui imprime attend, comme sur la vraie machine |
+
+Rien n'est créé avant la première impression. Pour imprimer : `PLIST` en SBASIC, `P,` devant une commande FLEX (`P,CAT`), `PRINTER` en Forth.
+En ligne de commande : `--printer FICHIER`, en `.png` pour l'Epson, sinon en texte ; sans fenêtre, il n'y a pas d'imprimante sans cette option.
 
 ## Débogueur
 

@@ -8,7 +8,7 @@
 | E4 | Cassette : ACIA 6850, modulation 1300/2100 Hz à 1200 bauds, commandes C, E et S, fichiers WAV | fait (0.2.0) : trois cassettes de démonstration chargées, aller-retour S, C et E ; aucune bande d'époque essayée |
 | E5 | Débogueur : désassembleur 6809, points d'arrêt, trace, pilotage par texte | fait (0.3.0) |
 | E6 | Disquettes : WD1770, FLEX | fait (0.4.2) : FLEX et Forth-83 démarrent, FLEX écrit un fichier ; aucune comparaison avec MAME ni une vraie machine |
-| E7 | Modem EFB7510, imprimante, crayon lumineux | à faire |
+| E7 | Modem EFB7510, imprimante, crayon lumineux | imprimante faite (0.7.0) ; restent le modem et le crayon |
 | E8 | Menu F1, configuration, instantanés | fait (0.5.0, 0.6.0) ; fenêtre à juger par une personne |
 
 Une histoire est terminée quand ses tests passent (`make tests`, puis avec `SANITIZE=1`), et que la documentation et le journal sont à jour.

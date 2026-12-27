@@ -7,11 +7,12 @@
 #include "ef9365.h"
 #include "m6809.h"
 #include "pia6821.h"
+#include "printer.h"
 #include "tape.h"
 #include "wd1770.h"
 #include <stddef.h>
 
-#define PHOSQUALE_VERSION "0.6.0"
+#define PHOSQUALE_VERSION "0.7.0"
 #define CPU_HZ 875000u                     /* quartz de 14 MHz / 4 sur EXTAL, divisé par 4 dans le 6809 */
 #define FRAME_CYCLES (EF_LINE * EF_LINES / 2)
 #define AUDIO_RATE 44100
@@ -39,6 +40,8 @@ typedef struct {
     uint8_t *cart;
     uint32_t cart_size;
     uint16_t cart_addr;                    /* compteurs U73 et U74 */
+    printer_t *printer;                    /* NULL : rien sur la prise ; un programme qui imprime attend alors sans fin */
+    uint32_t ack;                          /* cycles avant l'acquittement de l'octet en cours */
     uint8_t key[8];                        /* colonnes PB, bits PA ; 1 = touche enfoncée */
     uint8_t mods, joy[2];
     uint32_t frames, frame_pos;
@@ -62,6 +65,7 @@ bool squale_load_cart(squale_t *m, const char *path);      /* 1 octet à 64 Kio 
 bool squale_load_tape(squale_t *m, const char *path);      /* WAV ; la lecture part quand un programme écoute */
 bool squale_load_disk(squale_t *m, int drive, const char *path);    /* branche aussi la carte contrôleur */
 bool squale_eject(squale_t *m, int drive);                 /* écrit la disquette si elle a changé ; faux si l'écriture échoue */
+void squale_plug_printer(squale_t *m, printer_t *p);       /* remplace la précédente ; NULL : débranche */
 void squale_remove_cart(squale_t *m);
 void squale_remove_tape(squale_t *m);
 void squale_rewind(squale_t *m);

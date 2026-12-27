@@ -13,5 +13,7 @@ printf 'f 1100\nk \\n\nf 400\nk 2 3 + .\\n\nf 400\nq\n' | "$P" -n -d --disk "$T/
 printf 'f 1100\nk \\n\nf 400\nk FLEX\\n\nf 400\nk o,essai,cat\\n\nf 1500\nq\n' | "$P" -n -d --disk "$T/d.imd" >/dev/null
 grep -aq 'Disque: SYSFORTH' "$T/d.imd" && ! grep -aq 'Disque: SYSFORTH' roms/os_forth.imd || F=2
 [ $F = 2 ] && echo "ÉCHEC : fichier écrit par FLEX"
+printf 'f 1100\nk \\n\nf 400\nk FLEX\\n\nf 500\nk p,cat\\n\nf 1500\nq\n' | "$P" -n -d --disk "$T/d.imd" --protect --printer "$T/cat.txt" >/dev/null
+grep -q '^Disque: SYSFORTH' "$T/cat.txt" && grep -q '^PRINT   .SYS' "$T/cat.txt" && grep -q '^Secteurs occupes=' "$T/cat.txt" || { echo "ÉCHEC : catalogue imprimé par FLEX"; F=1; }
 [ $F = 0 ] && echo "FLEX : OK"
 exit $F

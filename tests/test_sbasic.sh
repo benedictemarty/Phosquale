@@ -46,6 +46,9 @@ essai squash sbasic_237_squash 1262798659 <<E
 !1
 !c
 E
+printf 'f 400\nk 15/01/85\\n\nf 1500\nk 10 print "bonjour"\\n\nf 560\nk plist\\n\nf 560\nq\n' > "$T/c"
+"$P" -n -d -c roms/sbasic_237.bin --printer "$T/l.txt" < "$T/c" >/dev/null
+[ "$(cat "$T/l.txt" 2>/dev/null)" = "$(printf '\n    10 PRINT "bonjour"')" ] || { echo "ÉCHEC : SBASIC, PLIST"; F=1; }
 # partie de Squash coupée en deux par un instantané : même image que d'une traite
 printf 'f 400\nk 15/01/85\\n\nf 1500\nk j\nf 700\nk 1\nf 300\nk 1\nf 300\nk c\nf 250\nq\n' > "$T/c"
 "$P" -n -d -c roms/sbasic_237_squash.bin --save-state "$T/s.sqs" < "$T/c" >/dev/null

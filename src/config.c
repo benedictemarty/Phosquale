@@ -12,6 +12,7 @@ void config_init(config_t *c)
     memset(c, 0, sizeof *c);
     c->scale = 3;
     c->volume = 100;
+    c->printer = PRN_TEXT;
 }
 
 bool config_load(config_t *c, const char *path)
@@ -34,6 +35,7 @@ bool config_load(config_t *c, const char *path)
         } else if (!strcmp(l, "cassette_rapide")) c->turbo = yes;
         else if (!strcmp(l, "disquettes_protegees")) c->protect = yes;
         else if (!strcmp(l, "plein_ecran")) c->full = yes;
+        else if (!strcmp(l, "imprimante")) { int n = printer_find(v); if (n >= 0) c->printer = n; }
         else if (!strcmp(l, "taille")) { int n = atoi(v); if (n >= 1 && n <= 6) c->scale = n; }
         else if (!strcmp(l, "volume")) { int n = atoi(v); if (n >= 0 && n <= 100) c->volume = n; }
     }
@@ -49,6 +51,7 @@ bool config_save(const config_t *c, const char *path)
     fprintf(f, "moniteur=%s\ncartouche=%s\ncassette=%s\ncassette_rapide=%s\n", c->rom, c->cart, c->tape, c->turbo ? "oui" : "non");
     fprintf(f, "disquette_1=%s\ndisquette_2=%s\ndisquettes_protegees=%s\n", c->disk[0], c->disk[1], c->protect ? "oui" : "non");
     fprintf(f, "volume=%d\ntaille=%d\nplein_ecran=%s\n", c->volume, c->scale, c->full ? "oui" : "non");
+    fprintf(f, "imprimante=%s\n", printer_ids[c->printer]);
     bool ok = !ferror(f);
     return !fclose(f) && ok;
 }
@@ -96,6 +99,15 @@ bool media_tape(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])
     else if (!squale_load_tape(m, path)) return say(msg, false, "Cassette refusée (WAV, 8 ou 16 bits attendu) : ", path);
     keep(c->tape, path);
     return path ? say(msg, true, "Cassette : ", path) : say(msg, true, "Cassette retirée", "");
+}
+
+void media_printer(squale_t *m, config_t *c, int type)
+{
+    char p[48] = PRINT_DIR "/page.png";
+    int i = 1;
+    c->printer = type;
+    if (type == PRN_TEXT) do snprintf(p, sizeof p, PRINT_DIR "/texte-%03d.txt", i); while (!access(p, F_OK) && ++i <= 9999);
+    squale_plug_printer(m, printer_open(type, p));
 }
 
 bool media_flush(squale_t *m, int drive, char msg[MSG_CAP])

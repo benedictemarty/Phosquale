@@ -56,5 +56,10 @@
 - Bits 2 et 3 de CTRL1 : rôles confirmés par la notice. L'écriture rapide (bit 2) est sans effet ici.
 - `charset_ef9365.rom` : le fichier de 2015 (CRC `22be2908`) est faux, 18 caractères y ont trois points parasites en bas à gauche.
   Le dessin de la notice Thomson (page 23), relevé point par point, donne le CRC `8d3053be`, celui que MAME attend.
-- PIA : entrées CA1 et CB1 sans effet. Crayon lumineux, modem, imprimante : absents.
+- PIA : CB1 de U72 (acquittement de l'imprimante) lève son indicateur ; les autres entrées C1 sont sans effet. Crayon lumineux, modem : absents.
+- Imprimante : brochage du schéma KiCad, protocole de la source du moniteur 1.2B (octet pris au front descendant de CB2). Essayée avec SBASIC (`PLIST`),
+  FLEX (`P,CAT`) et le Forth. Acquittement en 100 µs environ, choisi et non mesuré : jamais occupée, la vitesse réelle n'est pas rendue. Une imprimante
+  branchée pendant qu'un programme attend le libère (supposé).
+- Pages Epson : modèle repris de Phosphector, jamais comparé à une vraie feuille de MT-80 ; dessin des caractères différent. Non rendus : chasse
+  proportionnelle, caractères redéfinis. RC avance d'une ligne, un LF qui le suit est absorbé. Aucun programme graphique du Squale n'a été essayé.
 - Son : jamais comparé à une vraie machine.

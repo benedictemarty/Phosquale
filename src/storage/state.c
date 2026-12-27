@@ -6,13 +6,13 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define FORMAT 1u                          /* à augmenter à chaque changement de contenu */
+#define FORMAT 2u                          /* à augmenter à chaque changement de contenu ; 2 : imprimante. Les anciens restent lisibles */
 enum { HEAD = 16, MAX_FILE = 64 << 20, MAX_TAPE = 1 << 28 };
 static const char magic[4] = {'S', 'Q', 'S', 'T'};
 
 /* ---------- les mêmes fonctions écrivent et lisent : l'ordre ne peut pas différer ---------- */
 
-typedef struct { uint8_t *d; size_t n, cap; bool load, ok; } io_t;           /* n : position */
+typedef struct { uint8_t *d; size_t n, cap; bool load, ok; uint32_t format; } io_t;           /* n : position */
 
 static void bytes(io_t *io, void *p, size_t n)
 {
@@ -92,6 +92,7 @@ static void chips(io_t *io, squale_t *m)
 static void board(io_t *io, squale_t *m)
 {
     bytes(io, m->ram, sizeof m->ram); bytes(io, m->rom, sizeof m->rom); N(m->reg1); N(m->rom_banked); N(m->internal); N(m->fdc_on);
+    if (io->format >= 2) N(m->ack);
     N(m->cart_addr); ARRAY(m->key); N(m->mods); ARRAY(m->joy);
     N(m->frames); N(m->frame_pos); N(m->cycles); N(m->polled); N(m->ay_acc);
     REQUIRE(m->frame_pos < 2 * FRAME_CYCLES && m->ay_acc < 4);
@@ -173,7 +174,7 @@ static bool say(char *msg, bool ok, const char *t, const char *what)
 
 bool state_save(squale_t *m, const config_t *c, const char *path, char msg[MSG_CAP])
 {
-    io_t io = {.ok = true};
+    io_t io = {.ok = true, .format = FORMAT};
     config_t names = *c;
     char tmp[PATH_CAP + 8];
     uint8_t head[HEAD];
@@ -203,7 +204,7 @@ bool state_save_new(squale_t *m, const config_t *c, char msg[MSG_CAP])
     return i <= 9999 ? state_save(m, c, p, msg) : say(msg, false, "Trop d'instantanés dans ", STATE_DIR);
 }
 
-static uint8_t *read_file(const char *path, size_t *n)       /* contenu sans l'en-tête, ou NULL */
+static uint8_t *read_file(const char *path, size_t *n, uint32_t *format)       /* contenu sans l'en-tête, ou NULL */
 {
     FILE *f = fopen(path, "rb");
     struct stat s;
@@ -212,7 +213,8 @@ static uint8_t *read_file(const char *path, size_t *n)       /* contenu sans l'e
     if (f && !fstat(fileno(f), &s) && S_ISREG(s.st_mode) && s.st_size > HEAD && s.st_size < MAX_FILE && fread(head, 1, HEAD, f) == HEAD && !memcmp(head, magic, 4)) {
         for (int i = 0; i < 12; i++) v[i / 4] |= (uint32_t)head[4 + i] << 8 * (i % 4);
         *n = (size_t)s.st_size - HEAD;
-        if (v[0] == FORMAT && v[1] == *n && (d = malloc(*n)) && (fread(d, 1, *n, f) != *n || crc32_of(d, *n) != v[2])) { free(d); d = NULL; }
+        *format = v[0];
+        if (v[0] >= 1 && v[0] <= FORMAT && v[1] == *n && (d = malloc(*n)) && (fread(d, 1, *n, f) != *n || crc32_of(d, *n) != v[2])) { free(d); d = NULL; }
     }
     if (f) fclose(f);
     return d;
@@ -248,13 +250,14 @@ static bool settle(disk_t *d)
 state_result_t state_load(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])
 {
     size_t n = 0;
-    uint8_t *data = read_file(path, &n);
+    uint32_t format = 0;
+    uint8_t *data = read_file(path, &n, &format);
     squale_t *t = calloc(1, sizeof *t);
     config_t names = *c;
     char note[MSG_CAP] = "";
     bool ok = data && t, notice = false;
     if (ok) {
-        io_t io = {.d = data, .cap = n, .load = true, .ok = true};
+        io_t io = {.d = data, .cap = n, .load = true, .ok = true, .format = format};
         all(&io, t, &names);
         ok = io.ok && io.n == n;
     }
@@ -282,6 +285,7 @@ state_result_t state_load(squale_t *m, config_t *c, const char *path, char msg[M
     t->kbd.c2 = m->kbd.c2; t->kbd.ud = m->kbd.ud;
     t->cart_pia.c2 = m->cart_pia.c2; t->cart_pia.ud = m->cart_pia.ud;
     t->rec = m->rec; m->rec = (tape_rec_t){0};
+    t->printer = m->printer; m->printer = NULL;
     t->recording = m->recording;
     t->audio_dc = m->audio_dc;
     squale_free(m);
