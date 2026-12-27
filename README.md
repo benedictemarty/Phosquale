@@ -1,0 +1,49 @@
+# Phosquale
+
+Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
+Phosphector (Hector) du même auteur.
+
+**Version 0.1.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; les cartouches fonctionnent.
+Ni cassette, ni disquette, ni modem pour l'instant.
+
+⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
+
+## Construire et lancer
+
+```bash
+sudo apt-get install build-essential libsdl2-dev
+make                       # make SDL2=0 pour une version sans fenêtre
+make tests                 # make SANITIZE=1 tests avec les contrôles de mémoire
+make run                   # moniteur
+make run CART=demo.rom     # cartouche
+./phosquale -n -f 400 --type-keys mf100 --screenshot page.ppm
+```
+
+Les ROM ne sont pas fournies. Le programme les cherche dans `roms/` :
+
+| Fichier | Contenu | Taille | CRC32 |
+|---|---|---|---|
+| `sqmon_2r1.bin` | moniteur SQMON V2R1 | 8192 | `ed57c707` |
+| `charset_ef9365.rom` | caractères de l'EF9365 | 480 | `22be2908` |
+
+Les deux sont sur https://hxc2001.pages-perso.free.fr/Squale/ ; la diffusion du moniteur y est autorisée par son auteur, Didier Cugy.
+Sans le moniteur, une ROM d'amorçage maison lance les cartouches ; sans les caractères, un dessin de remplacement est utilisé.
+
+## Clavier
+
+Les lettres et signes suivent la disposition du clavier hôte, les chiffres leur rangée. **Au démarrage, le Squale est verrouillé : les
+chiffres donnent des symboles. Appuyer une fois sur Shift.** Manette 1 : pavé numérique, 0 pour le tir.
+F5 réinitialise, F10 quitte, F11 plein écran, F12 copie d'écran.
+
+Commandes du moniteur : `Mxxxx` montre la mémoire (P, N, Q), `Gxxxx` lance un programme, `R` réinitialise. `C`, `E`, `S` (cassette) et
+`D` (disquette) attendent les versions suivantes.
+
+## Documentation
+
+[Matériel et exactitude](docs/ACCURACY.md) · [Plan agile](docs/AGILE_PLAN.md) · [Architecture](docs/adr/0001-architecture.md)
+
+## Sources et licence
+
+EUPL-1.2. Le schéma et les relevés du matériel sont de Jean-François Del Nero (https://github.com/jfdelnero/Apollo_7_Squale). La matrice du
+clavier et les commandes de l'EF9365 viennent de la lecture des pilotes de MAME (Miodrag Milanovic, Jean-François Del Nero, BSD-3-Clause),
+dont aucun code n'est repris. `include/font5x7.h` vient de Phosphoric.

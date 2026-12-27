@@ -1,0 +1,217 @@
+/* SPDX-License-Identifier: EUPL-1.2 */
+#include "squale.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* bits 0 à 2 : bleu, vert, rouge, actifs à 0 ; bit 3 : demi-intensité */
+const uint8_t palette[16][3] = {
+    {255, 255, 255}, {255, 255, 0}, {255, 0, 255}, {255, 0, 0}, {0, 255, 255}, {0, 255, 0}, {0, 0, 255}, {0, 0, 0},
+    {127, 127, 127}, {127, 127, 0}, {127, 0, 127}, {127, 0, 0}, {0, 127, 127}, {0, 127, 0}, {0, 0, 127}, {0, 0, 0}};
+
+uint32_t crc32_of(const void *d, size_t n)
+{
+    const uint8_t *p = d;
+    uint32_t c = 0xFFFFFFFFu;
+    while (n--) {
+        c ^= *p++;
+        for (int i = 0; i < 8; i++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1)));
+    }
+    return ~c;
+}
+
+/* ---------- cartouche : lue octet par octet, l'adresse vient des compteurs U73 et U74 ---------- */
+
+static void cart_data(squale_t *m) { m->cart_pia.p[0].in = m->cart ? m->cart[m->cart_addr % m->cart_size] : 0xFF; }
+
+static void cart_c2(void *ud, int port, bool level)          /* U72, CA2 : horloge des compteurs */
+{
+    squale_t *m = ud;
+    if (port || level || (m->kbd.p[1].c2)) return;            /* front descendant, hors remise à zéro */
+    m->cart_addr++;
+    cart_data(m);
+}
+
+static void kbd_c2(void *ud, int port, bool level)           /* U75, CB2 : remise à zéro des compteurs */
+{
+    squale_t *m = ud;
+    if (port != 1 || !level) return;
+    m->cart_addr = 0;
+    cart_data(m);
+}
+
+/* ---------- bus ---------- */
+
+static uint8_t pixels(const squale_t *m, int first)          /* deux points, IRVB chacun */
+{
+    return (uint8_t)(m->gdp.latch[first] << 4 | m->gdp.latch[first + 1]);
+}
+
+uint8_t squale_peek(const squale_t *m, uint16_t a)
+{
+    if (a < 0xF000) return m->ram[a];
+    if (a >= 0xF100) return m->rom[(a & 0xFFF) | (m->rom_banked && (m->reg1 & 0x80) ? 0x1000 : 0)];
+    switch (a >> 4 & 15) {
+    case 0: return ef_peek(&m->gdp, a & 15);
+    case 2: return pixels(m, 0);
+    case 3: return pixels(m, 2);
+    case 4:
+        if (a & 4) return pia_peek(&m->kbd, a & 3);
+        return a & 8 ? pia_peek(&m->cart_pia, a & 3) : 0xFF;
+    case 5: return a & 1 ? 0 : 0x06;                         /* ACIA pas encore émulée : prête à émettre, pas de porteuse */
+    case 6: return ay_read(&m->ay);
+    default: return 0xFF;
+    }
+}
+
+static uint8_t bus_read(void *ud, uint16_t a)
+{
+    squale_t *m = ud;
+    if (a < 0xF010 && a >= 0xF000) return ef_read(&m->gdp, a & 15);
+    if ((a & 0xFFFC) == 0xF044) return pia_read(&m->kbd, a & 3);
+    if ((a & 0xFFFC) == 0xF048) return pia_read(&m->cart_pia, a & 3);
+    return squale_peek(m, a);
+}
+
+static void bus_write(void *ud, uint16_t a, uint8_t v)
+{
+    squale_t *m = ud;
+    if (a < 0xF000) { m->ram[a] = v; return; }
+    if (a >= 0xF100) return;
+    switch (a >> 4 & 15) {
+    case 0: ef_write(&m->gdp, a & 15, v); break;
+    case 1: m->reg1 = v; m->gdp.color = v & 15; break;
+    case 4:
+        if (a & 4) { pia_write(&m->kbd, a & 3, v); squale_inputs(m); }
+        if (a & 8) pia_write(&m->cart_pia, a & 3, v);
+        break;
+    case 6:
+        if (a & 1) ay_write(&m->ay, v);
+        else m->ay.addr = v;
+        break;
+    default: break;
+    }
+}
+
+/* ---------- machine ---------- */
+
+void squale_init(squale_t *m)
+{
+    m->cpu.rd = bus_read;
+    m->cpu.wr = bus_write;
+    m->cpu.ud = m->kbd.ud = m->cart_pia.ud = m;
+    m->kbd.c2 = kbd_c2;
+    m->cart_pia.c2 = cart_c2;
+    bootrom_build(m->rom);
+    m->internal = true;
+    ef_builtin_charset(&m->gdp);
+    squale_reset(m);
+}
+
+void squale_free(squale_t *m) { free(m->cart); m->cart = NULL; }
+
+void squale_reset(squale_t *m)
+{
+    m->reg1 = 0;
+    pia_reset(&m->kbd);
+    pia_reset(&m->cart_pia);
+    m->cart_addr = 0;
+    cart_data(m);
+    ef_reset(&m->gdp);
+    m->gdp.color = 0;
+    ay_reset(&m->ay);
+    squale_inputs(m);
+    m->frame_pos = 0;
+    m6809_reset(&m->cpu);
+}
+
+static uint8_t *load(const char *path, size_t max, size_t *n)
+{
+    FILE *f = fopen(path, "rb");
+    uint8_t *d = malloc(max + 1);
+    *n = f && d ? fread(d, 1, max + 1, f) : 0;
+    if (f) fclose(f);
+    if (*n && *n <= max) return d;
+    free(d);
+    return NULL;
+}
+
+bool squale_load_rom(squale_t *m, const char *path)
+{
+    size_t n;
+    uint8_t *d = load(path, sizeof m->rom, &n);
+    bool ok = d && (n == 0x1000 || n == 0x2000);
+    if (ok) {
+        memcpy(m->rom, d, n);
+        m->rom_banked = n == 0x2000;
+        m->internal = false;
+    }
+    free(d);
+    return ok;
+}
+
+bool squale_load_charset(squale_t *m, const char *path)
+{
+    size_t n;
+    uint8_t *d = load(path, EF_CHARSET, &n);
+    bool ok = d && n == EF_CHARSET;
+    if (ok) memcpy(m->gdp.charset, d, n);
+    free(d);
+    return ok;
+}
+
+bool squale_load_cart(squale_t *m, const char *path)
+{
+    size_t n;
+    uint8_t *d = load(path, 0x10000, &n);
+    if (!d) return false;
+    free(m->cart);
+    m->cart = d;
+    m->cart_size = (uint32_t)n;
+    cart_data(m);
+    return true;
+}
+
+static void sound(squale_t *m, uint32_t cycles)
+{
+    for (m->ay_acc += cycles; m->ay_acc >= 4; m->ay_acc -= 4) {              /* 8 périodes de 1,75 MHz */
+        m->audio_sum += ay_tick(&m->ay);
+        m->audio_n++;
+        m->audio_acc += AUDIO_RATE;
+        if (m->audio_acc < CPU_HZ / 4) continue;
+        m->audio_acc -= CPU_HZ / 4;
+        double v = m->audio_sum / m->audio_n;
+        m->audio_sum = 0;
+        m->audio_n = 0;
+        m->audio_dc += (v - m->audio_dc) * 0.002;                          /* condensateur de liaison */
+        if (m->audio_len < AUDIO_CAP) m->audio[m->audio_len++] = (int16_t)((v - m->audio_dc) * 24000);
+    }
+}
+
+int squale_step(squale_t *m)
+{
+    m->cpu.irq = m->gdp.irq != 0;          /* seul l'EF9365 est relié à /IRQ, avec le port d'extension */
+    int n = m6809_step(&m->cpu);
+    m->cycles += (uint64_t)n;
+    ef_run(&m->gdp, (uint32_t)n * 2);
+    sound(m, (uint32_t)n);
+    m->frame_pos += (uint32_t)n;
+    return n;
+}
+
+void squale_frame(squale_t *m)
+{
+    type_tick(m);
+    while (m->frame_pos < FRAME_CYCLES) squale_step(m);
+    m->frame_pos -= FRAME_CYCLES;
+    m->frames++;
+}
+
+bool squale_screenshot(const squale_t *m, const char *path)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f) return false;
+    fprintf(f, "P6\n256 256\n255\n");
+    for (int i = 0; i < 65536; i++) fwrite(palette[m->gdp.vram[i] & 15], 1, 3, f);
+    return !fclose(f);
+}

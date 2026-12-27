@@ -1,0 +1,119 @@
+/* SPDX-License-Identifier: EUPL-1.2 */
+#include "squale.h"
+#include <getopt.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static void usage(void)
+{
+    puts("Phosquale " PHOSQUALE_VERSION " - émulateur du Squale d'Apollo 7\n"
+         "Usage : phosquale [options]\n"
+         "  -r, --rom FICHIER       moniteur, 4 ou 8 Kio (défaut : roms/sqmon_2r1.bin, sinon ROM d'amorçage maison)\n"
+         "      --boot-rom          ROM d'amorçage maison, même si le moniteur est présent\n"
+         "      --charset FICHIER   caractères de l'EF9365, 480 octets (défaut : roms/charset_ef9365.rom)\n"
+         "  -c, --cart FICHIER      cartouche, 64 Kio au plus\n"
+         "  -n, --headless          sans fenêtre\n"
+         "  -f, --frames N          s'arrête après N images (sans fenêtre ; défaut 500)\n"
+         "      --type-keys TEXTE   tape TEXTE (\\n = Ret)\n"
+         "      --type-at N         ... après N images (défaut 100)\n"
+         "      --screenshot F.ppm  copie d'écran à la sortie\n"
+         "      --audio-wav F.wav   enregistre le son (sans fenêtre)\n"
+         "      --scale N           agrandissement de la fenêtre, 1 à 6 (défaut 3)\n"
+         "  -h, --help / -V, --version\n"
+         "Fenêtre : F5 réinitialise, F10 quitte, F11 plein écran, F12 copie d'écran ; manette 1 : pavé numérique, 0 pour le tir");
+}
+
+static bool number(const char *s, long lo, long hi, long *v)
+{
+    char *end;
+    *v = strtol(s, &end, 10);
+    return end != s && !*end && *v >= lo && *v <= hi;
+}
+
+static void put32(FILE *f, uint32_t v) { for (int i = 0; i < 4; i++, v >>= 8) fputc((int)(v & 255), f); }
+
+static void wav_header(FILE *f, uint32_t samples)
+{
+    fputs("RIFF", f); put32(f, 36 + samples * 2); fputs("WAVEfmt ", f);
+    put32(f, 16); put32(f, 1 | (1 << 16)); put32(f, AUDIO_RATE); put32(f, AUDIO_RATE * 2); put32(f, 2 | (16 << 16));
+    fputs("data", f); put32(f, samples * 2);
+}
+
+int main(int argc, char **argv)
+{
+    enum { O_CHARSET = 256, O_BOOT, O_TYPE, O_TYPEAT, O_SHOT, O_WAV, O_SCALE };
+    static const struct option opts[] = {
+        {"rom", 1, 0, 'r'}, {"cart", 1, 0, 'c'}, {"headless", 0, 0, 'n'}, {"frames", 1, 0, 'f'}, {"help", 0, 0, 'h'},
+        {"version", 0, 0, 'V'}, {"charset", 1, 0, O_CHARSET}, {"boot-rom", 0, 0, O_BOOT}, {"type-keys", 1, 0, O_TYPE},
+        {"type-at", 1, 0, O_TYPEAT}, {"screenshot", 1, 0, O_SHOT}, {"audio-wav", 1, 0, O_WAV}, {"scale", 1, 0, O_SCALE}, {0, 0, 0, 0}};
+    const char *rom = NULL, *charset = NULL, *cart = NULL, *shot = NULL, *wav = NULL;
+    char *text = NULL;
+    bool headless = false, boot = false;
+    long frames = 500, type_at = 100, scale = 3;
+    int o, rc = 1;
+    while ((o = getopt_long(argc, argv, "r:c:nf:hV", opts, NULL)) != -1) {
+        bool ok = true;
+        switch (o) {
+        case 'r': rom = optarg; break;
+        case 'c': cart = optarg; break;
+        case 'n': headless = true; break;
+        case 'f': ok = number(optarg, 1, 10000000, &frames); break;
+        case 'h': usage(); return 0;
+        case 'V': puts("phosquale " PHOSQUALE_VERSION); return 0;
+        case O_CHARSET: charset = optarg; break;
+        case O_BOOT: boot = true; break;
+        case O_TYPE: text = optarg; break;
+        case O_TYPEAT: ok = number(optarg, 0, 1000000, &type_at); break;
+        case O_SHOT: shot = optarg; break;
+        case O_WAV: wav = optarg; break;
+        case O_SCALE: ok = number(optarg, 1, 6, &scale); break;
+        default: return 2;
+        }
+        if (!ok) { fprintf(stderr, "Valeur invalide : %s\n", optarg); return 2; }
+    }
+    if (optind < argc) { fprintf(stderr, "Argument inattendu : %s\n", argv[optind]); return 2; }
+
+    squale_t *m = calloc(1, sizeof *m);
+    if (!m) return 1;
+    squale_init(m);
+    if (rom && !squale_load_rom(m, rom)) { fprintf(stderr, "ROM refusée (4 ou 8 Kio attendus) : %s\n", rom); goto out; }
+    if (!rom && !boot) squale_load_rom(m, "roms/sqmon_2r1.bin");
+    if (m->internal) fputs("Moniteur d'origine absent : ROM d'amorçage maison, cartouches seulement\n", stderr);
+    if (charset && !squale_load_charset(m, charset)) { fprintf(stderr, "Jeu de caractères refusé (480 octets attendus) : %s\n", charset); goto out; }
+    if (!charset && !squale_load_charset(m, "roms/charset_ef9365.rom")) fputs("Caractères de l'EF9365 absents : dessin de remplacement\n", stderr);
+    if (cart && !squale_load_cart(m, cart)) { fprintf(stderr, "Cartouche refusée (64 Kio au plus) : %s\n", cart); goto out; }
+    squale_reset(m);
+    if (text) {
+        for (char *p = text; (p = strstr(p, "\\n"));) { *p = '\n'; memmove(p + 1, p + 2, strlen(p + 2) + 1); }
+        if (!squale_type(m, text)) { fprintf(stderr, "Texte impossible à taper\n"); goto out; }
+        m->type_wait = (uint32_t)type_at;
+    }
+    rc = 0;
+    if (headless) {
+        FILE *w = wav ? fopen(wav, "wb") : NULL;
+        uint32_t samples = 0;
+        if (wav && !w) { fprintf(stderr, "Écriture impossible : %s\n", wav); rc = 1; goto out; }
+        if (w) wav_header(w, 0);
+        for (long i = 0; i < frames; i++) {
+            m->audio_len = 0;
+            squale_frame(m);
+            for (uint32_t k = 0; w && k < m->audio_len; k++) { fputc(m->audio[k] & 255, w); fputc((m->audio[k] >> 8) & 255, w); }
+            samples += m->audio_len;
+        }
+        if (w) { rewind(w); wav_header(w, samples); fclose(w); }
+        if (m->cpu.illegal) fprintf(stderr, "Attention : %u code(s) inconnu(s) du 6809\n", m->cpu.illegal);
+    } else {
+#ifdef HAVE_SDL2
+        rc = sdl_run(m, (int)scale);
+#else
+        fputs("Construit sans SDL2 : utilisez --headless\n", stderr);
+        rc = 2;
+#endif
+    }
+    if (shot && !squale_screenshot(m, shot)) { fprintf(stderr, "Écriture impossible : %s\n", shot); rc = 1; }
+out:
+    squale_free(m);
+    free(m);
+    return rc;
+}

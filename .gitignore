@@ -1,0 +1,9 @@
+build/
+/phosquale
+/roms/
+*.rom
+*.bin
+*.wav
+*.ppm
+CHANGELOG.md
+ROADMAP.md

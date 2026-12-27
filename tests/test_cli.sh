@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: EUPL-1.2
+# Ligne de commande : options, erreurs, copie d'écran, son.
+P=$1; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; F=0
+ok() { d=$1; shift; "$@" >/dev/null 2>&1 || { echo "ÉCHEC : $d"; F=1; }; }
+ko() { d=$1; shift; if "$@" >/dev/null 2>&1; then echo "ÉCHEC : $d"; F=1; fi; }
+ok version "$P" --version
+ok aide "$P" --help
+ok "copie d'écran et son" "$P" -n --boot-rom -f 20 --screenshot "$T/a.ppm" --audio-wav "$T/a.wav"
+ok "taille de la copie" [ "$(wc -c < "$T/a.ppm")" -eq 196623 ]
+ok "son écrit" [ "$(wc -c < "$T/a.wav")" -gt 35000 ]
+ko "ROM absente" "$P" -n -r "$T/rien"
+head -c 100 /dev/zero > "$T/court"
+ko "ROM trop courte" "$P" -n -r "$T/court"
+ko "caractères trop courts" "$P" -n --charset "$T/court"
+head -c 65537 /dev/zero > "$T/long"
+ko "cartouche trop longue" "$P" -n -c "$T/long"
+ko "nombre d'images invalide" "$P" -n -f 0
+ko "texte impossible" "$P" -n --type-keys '~'
+[ $F = 0 ] && echo "ligne de commande : OK"
+exit $F

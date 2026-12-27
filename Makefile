@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: EUPL-1.2
+# make | make SDL2=0 | make tests | make SANITIZE=1 tests | make run CART=jeu.rom
+CC ?= cc
+SDL2 ?= 1
+B := build/sdl$(SDL2)$(if $(SANITIZE),-san)
+CFLAGS ?= -O2 -g
+override CFLAGS += -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Iinclude -MMD -MP
+ifdef SANITIZE
+override CFLAGS += -fsanitize=address,undefined -fno-sanitize-recover=all
+LDFLAGS += -fsanitize=address,undefined
+endif
+CORE := src/machine.c src/bootrom.c src/cpu/m6809.c src/video/ef9365.c src/audio/ay8910.c src/io/pia6821.c src/io/keyboard.c
+APP := src/main.c
+ifeq ($(SDL2),1)
+APP += src/frontend_sdl.c
+SDLF := $(shell pkg-config --cflags sdl2) -DHAVE_SDL2
+SDLL := $(shell pkg-config --libs sdl2)
+endif
+COREO := $(CORE:%.c=$(B)/%.o)
+APPO := $(APP:%.c=$(B)/%.o)
+TESTS := test_m6809 test_ef9365 test_machine
+
+.PHONY: all run tests test-cli test-rom clean FORCE $(TESTS)
+all: phosquale
+phosquale: $(B)/phosquale FORCE
+	@cmp -s $< $@ || install -m 755 $< $@
+$(B)/phosquale: $(COREO) $(APPO)
+	$(CC) $(LDFLAGS) -o $@ $^ $(SDLL)
+$(B)/%.o: %.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(if $(filter $(APP),$<),$(SDLF)) -c -o $@ $<
+$(B)/test_%: $(B)/tests/test_%.o $(COREO)
+	$(CC) $(LDFLAGS) -o $@ $^ -lm
+$(TESTS): %: $(B)/%
+	$<
+run: phosquale
+	./phosquale $(if $(CART),-c "$(CART)") $(ARGS)
+test-cli: $(B)/phosquale
+	sh tests/test_cli.sh $<
+test-rom: $(B)/phosquale
+	sh tests/test_rom.sh $<
+tests: $(TESTS) test-cli test-rom
+clean:
+	rm -rf build phosquale
+-include $(shell find build -name '*.d' 2>/dev/null)

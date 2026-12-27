@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: EUPL-1.2 */
+/* Processeur graphique EF9365, monté comme sur le Squale : 256 x 256, quatre plans. */
+#ifndef PHOSQUALE_EF9365_H
+#define PHOSQUALE_EF9365_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#define EF_LINE 112u                       /* périodes de 1,75 MHz par ligne : 64 us */
+#define EF_LINES 312u
+#define EF_VISIBLE 256u
+#define EF_CHARSET 480                     /* 96 caractères de 5 x 8 points, 5 octets chacun */
+
+typedef struct {
+    uint8_t reg[16];
+    uint8_t vram[256 * 256];               /* une couleur par point, ligne 0 en haut */
+    uint8_t color;                         /* bits 0 à 3 de REG1 */
+    uint8_t latch[4];                      /* quatre points lus par la commande $0F */
+    uint8_t irq;                           /* bits 4 à 6 du registre d'état */
+    uint32_t busy, tick;                   /* périodes restantes ; position dans l'image */
+    uint8_t charset[EF_CHARSET];
+} ef9365_t;
+
+void ef_reset(ef9365_t *e);
+void ef_run(ef9365_t *e, uint32_t ticks);  /* avance de ticks périodes de 1,75 MHz */
+uint8_t ef_peek(const ef9365_t *e, int r);
+uint8_t ef_read(ef9365_t *e, int r);
+void ef_write(ef9365_t *e, int r, uint8_t v);
+void ef_builtin_charset(ef9365_t *e);      /* dessin de remplacement, pas celui de la puce */
+#endif
