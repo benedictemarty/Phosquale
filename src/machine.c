@@ -46,6 +46,12 @@ void squale_plug_printer(squale_t *m, printer_t *p)
     if (p) m->ack = ACK_CYCLES;            /* à la mise sous tension, sa sortie ACK monte : libère un programme déjà en attente (supposé) */
 }
 
+void squale_plug_modem(squale_t *m, modem_t *line)
+{
+    modem_close(m->modem);
+    m->modem = line;
+}
+
 static void kbd_c2(void *ud, int port, bool level)           /* U75, CB2 : remise à zéro des compteurs */
 {
     squale_t *m = ud;
@@ -178,6 +184,7 @@ void squale_free(squale_t *m)
     tape_free(&m->tape);
     free(m->rec.data);
     squale_plug_printer(m, NULL);
+    squale_plug_modem(m, NULL);
     m->rec = (tape_rec_t){0};
 }
 
@@ -278,11 +285,14 @@ bool squale_tape_busy(const squale_t *m) { return m->playing && m->frames - m->p
 static void tape(squale_t *m, uint32_t cycles)
 {
     uint8_t s = TAPE_ONE;
+    bool rxd = true, carrier = false;
+    if (m->modem) modem_run(m->modem, cycles, m->reg1 & 0x20, m->acia.txd, !(m->reg1 & 0x10) && acia_rts(&m->acia), &rxd, &carrier);
     if (m->playing) {
         for (m->tape_acc += cycles * m->tape.rate; m->tape_acc >= CPU_HZ; m->tape_acc -= CPU_HZ) m->tape_pos++;
         if (m->tape_pos < m->tape.len) s = m->tape.state[m->tape_pos];
         else { m->tape_pos = m->tape.len; m->playing = false; }
     }
+    if (!m->playing && carrier) s = (uint8_t)(TAPE_CARRIER | (rxd ? TAPE_ONE : 0));      /* la bande l'emporte sur la ligne */
     acia_run(&m->acia, cycles, s & TAPE_ONE, !(s & TAPE_CARRIER), m->reg1 & 0x10);
     if (!m->recording) return;
     if (m->rec_on && !acia_rts(&m->acia)) { m->rec_on = false; m->rec_gap = REC_RATE; }           /* puis une seconde de silence */

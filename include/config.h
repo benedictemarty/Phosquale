@@ -6,10 +6,11 @@
 
 #define DEFAULT_ROM "roms/sqmon_2r1.bin"
 #define PRINT_DIR "impressions"
-enum { PATH_CAP = 512, MSG_CAP = 320 };
+enum { LINE_CAP = 64, PATH_CAP = 512, MSG_CAP = 320 };
 
 typedef struct {
     char rom[PATH_CAP], cart[PATH_CAP], tape[PATH_CAP], disk[2][PATH_CAP];     /* "" : moniteur par défaut, ou rien */
+    char modem[LINE_CAP];                  /* HOTE:PORT, ou "" */
     bool turbo, protect, full;
     int scale, volume, printer;            /* 1 à 6 ; 0 à 100 ; PRN_... */
 } config_t;
@@ -25,6 +26,7 @@ bool media_tape(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);
 bool media_disk(squale_t *m, config_t *c, int drive, const char *path, char msg[MSG_CAP]);
 bool media_drop(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);    /* d'après l'extension */
 void media_printer(squale_t *m, config_t *c, int type);      /* feuille neuve, dans PRINT_DIR */
+bool media_modem(squale_t *m, config_t *c, const char *address, char msg[MSG_CAP]);        /* "" : débranche */
 void media_protect(squale_t *m, const config_t *c);
 /* Écrit une disquette modifiée sans la sortir ; mêmes règles que media_eject */
 bool media_flush(squale_t *m, int drive, char msg[MSG_CAP]);

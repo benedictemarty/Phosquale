@@ -6,12 +6,12 @@
 
 enum { MENU_W = 640, MENU_H = 480, MENU_FILES = 512 };
 enum { K_UP = 256, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_DEL, K_ESC, K_HOME, K_END, K_PGUP, K_PGDN };     /* sinon : une lettre */
-enum { I_ROM, I_CART, I_TAPE, I_PLAY, I_TURBO, I_DISK1, I_DISK2, I_PROTECT, I_VOLUME, I_SCALE, I_FULL, I_PRINTER, I_STATE, I_RESET, I_SAVE, I_RESUME, I_COUNT };
+enum { I_ROM, I_CART, I_TAPE, I_PLAY, I_TURBO, I_DISK1, I_DISK2, I_PROTECT, I_VOLUME, I_SCALE, I_FULL, I_PRINTER, I_MODEM, I_STATE, I_RESET, I_SAVE, I_RESUME, I_COUNT };
 
 typedef struct {
-    bool open, browsing, error;
+    bool open, browsing, editing, error;   /* editing : saisie de l'adresse du modem ; les lettres viennent alors du texte tapé */
     int cursor, file, top, nfiles;
-    char msg[MSG_CAP], files[MENU_FILES][PATH_CAP];
+    char text[LINE_CAP], msg[MSG_CAP], files[MENU_FILES][PATH_CAP];
     squale_t *m;
     config_t *c;
     const char *cfg_path;                  /* NULL : pas de fichier de configuration */

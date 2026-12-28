@@ -288,6 +288,8 @@ state_result_t state_load(squale_t *m, config_t *c, const char *path, char msg[M
     t->rec = m->rec; m->rec = (tape_rec_t){0};
     t->gdp.pen = m->gdp.pen;
     t->printer = m->printer; m->printer = NULL;
+    t->modem = m->modem; m->modem = NULL;
+    if (t->modem) modem_hangup(t->modem);                    /* une communication ne se reprend pas */
     t->recording = m->recording;
     t->audio_dc = m->audio_dc;
     squale_free(m);

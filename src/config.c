@@ -35,6 +35,7 @@ bool config_load(config_t *c, const char *path)
         } else if (!strcmp(l, "cassette_rapide")) c->turbo = yes;
         else if (!strcmp(l, "disquettes_protegees")) c->protect = yes;
         else if (!strcmp(l, "plein_ecran")) c->full = yes;
+        else if (!strcmp(l, "modem")) { if (strlen(v) < LINE_CAP && modem_address(v)) strcpy(c->modem, v); }
         else if (!strcmp(l, "imprimante")) { int n = printer_find(v); if (n >= 0) c->printer = n; }
         else if (!strcmp(l, "taille")) { int n = atoi(v); if (n >= 1 && n <= 6) c->scale = n; }
         else if (!strcmp(l, "volume")) { int n = atoi(v); if (n >= 0 && n <= 100) c->volume = n; }
@@ -51,7 +52,7 @@ bool config_save(const config_t *c, const char *path)
     fprintf(f, "moniteur=%s\ncartouche=%s\ncassette=%s\ncassette_rapide=%s\n", c->rom, c->cart, c->tape, c->turbo ? "oui" : "non");
     fprintf(f, "disquette_1=%s\ndisquette_2=%s\ndisquettes_protegees=%s\n", c->disk[0], c->disk[1], c->protect ? "oui" : "non");
     fprintf(f, "volume=%d\ntaille=%d\nplein_ecran=%s\n", c->volume, c->scale, c->full ? "oui" : "non");
-    fprintf(f, "imprimante=%s\n", printer_ids[c->printer]);
+    fprintf(f, "imprimante=%s\nmodem=%s\n", printer_ids[c->printer], c->modem);
     bool ok = !ferror(f);
     return !fclose(f) && ok;
 }
@@ -99,6 +100,16 @@ bool media_tape(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])
     else if (!squale_load_tape(m, path)) return say(msg, false, "Cassette refusée (WAV, 8 ou 16 bits attendu) : ", path);
     keep(c->tape, path);
     return path ? say(msg, true, "Cassette : ", path) : say(msg, true, "Cassette retirée", "");
+}
+
+bool media_modem(squale_t *m, config_t *c, const char *address, char msg[MSG_CAP])
+{
+    modem_t *line = *address && strlen(address) < LINE_CAP ? modem_open(address) : NULL;
+    if (*address && !line) return say(msg, false, "Adresse refusée (HOTE:PORT attendu) : ", address);
+    squale_plug_modem(m, line);
+    if (line && m->reg1 & 0x20) modem_hangup(line);          /* ligne déjà prise : attend que le programme raccroche */
+    snprintf(c->modem, sizeof c->modem, "%s", address);
+    return line ? say(msg, true, "Modem relié à ", address) : say(msg, true, "Modem débranché", "");
 }
 
 void media_printer(squale_t *m, config_t *c, int type)

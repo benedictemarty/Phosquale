@@ -15,7 +15,7 @@
 - 1 300 Hz pour 1 et 2 100 Hz pour 0, d'après le générateur de bandes du dépôt Apollo_7_Squale.
 - Essayé : les trois WAV de J.-F. Del Nero (Hello World, Intro, Technical Demo) par la commande E ; bande faite par S, relue par C et E.
 - Démodulateur propre à l'émulateur, qui ne copie pas les filtres de l'EFB7510 : seuils et délai de porteuse (10 ms) sont supposés.
-- L'EFB7510 est supposé recevoir la voie à 1 200 bauds quel que soit le bit 4 de REG1. Le bit 5 (ligne téléphonique) est sans effet.
+- L'EFB7510 est supposé recevoir la voie à 1 200 bauds quel que soit le bit 4 de REG1.
 - Le départ automatique de la bande est une commodité, absente de la vraie machine.
 
 ## Disquettes
@@ -56,7 +56,11 @@
 - Bits 2 et 3 de CTRL1 : rôles confirmés par la notice. L'écriture rapide (bit 2) est sans effet ici.
 - `charset_ef9365.rom` : le fichier de 2015 (CRC `22be2908`) est faux, 18 caractères y ont trois points parasites en bas à gauche.
   Le dessin de la notice Thomson (page 23), relevé point par point, donne le CRC `8d3053be`, celui que MAME attend.
-- PIA : CB1 de U72 (acquittement de l'imprimante) lève son indicateur ; les autres entrées C1 sont sans effet. Modem : absent.
+- PIA : CB1 de U72 (acquittement de l'imprimante) lève son indicateur ; les autres entrées C1 sont sans effet.
+- Modem : le bit 5 de REG1 prend la ligne et lance l'appel TCP, le remettre à 0 raccroche. Horloges du schéma : réception à 1 200 bauds, émission à 75 si le
+  bit 4 est à 0. Supposés : porteuse une demi-seconde après la connexion, ligne en 7 bits, parité paire. Le bit 8 reçu est ignoré ; les commandes Telnet sont
+  retirées sans réponse. Absents : numérotation, sonnerie, appels entrants, émission à 1 200 bauds vers le réseau. Essayé avec un serveur local
+  (`tests/test_modem.c`) et le terminal maison ; jamais avec un vrai service Minitel, ni avec SQTEL.
 - Imprimante : brochage du schéma KiCad, protocole de la source du moniteur 1.2B (octet pris au front descendant de CB2). Essayée avec SBASIC (`PLIST`),
   FLEX (`P,CAT`) et le Forth. Acquittement en 100 µs environ, choisi et non mesuré : jamais occupée, la vitesse réelle n'est pas rendue. Une imprimante
   branchée pendant qu'un programme attend le libère (supposé).

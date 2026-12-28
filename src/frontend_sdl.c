@@ -101,6 +101,7 @@ int sdl_run(squale_t *m, config_t *c, const char *cfg_path)
     if (dev) SDL_PauseAudioDevice(dev, 0);
     else fprintf(stderr, "Son indisponible : %s\n", SDL_GetError());
 
+    SDL_StartTextInput();
     double next = (double)SDL_GetTicks64();
     bool run = true;
     uint32_t shown = 0;
@@ -124,13 +125,15 @@ int sdl_run(squale_t *m, config_t *c, const char *cfg_path)
                 squale_pen(m, px < 0 ? -1 : px * 256 / w, py < 0 ? -1 : py * 256 / h);
             }
             if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) squale_pen(m, -1, -1);
+            if (e.type == SDL_TEXTINPUT && menu.open && menu.editing)
+                for (const char *p = e.text.text; *p; p++) menu_key(&menu, *p);
             if (e.type != SDL_KEYDOWN && e.type != SDL_KEYUP) continue;
             bool down = e.type == SDL_KEYDOWN;
             SDL_Keycode k = e.key.keysym.sym;
             int row, bit;
             if (menu.open && k != SDLK_F10 && k != SDLK_F11) {
                 int code = menu_code(k);
-                if (down && code && !(k == SDLK_F1 && e.key.repeat)) menu_key(&menu, code);
+                if (down && code && !(menu.editing && code < 256) && !(k == SDLK_F1 && e.key.repeat)) menu_key(&menu, code);
                 if (menu.window) { menu.window = false; window(win, ren, c); }
                 if (!menu.open) release_all(m);
                 continue;

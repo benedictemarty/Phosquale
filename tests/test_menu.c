@@ -47,17 +47,17 @@ static void test_config(void)
     config_init(&c); config_init(&r);
     CHECK(c.scale == 3 && c.volume == 100);
     strcpy(c.cart, "roms/a.rom"); strcpy(c.disk[1], "disquettes/a.imd"); strcpy(c.tape, "absente.wav");
-    c.turbo = c.protect = true; c.scale = 2; c.volume = 40; c.printer = PRN_EPSON;
+    c.turbo = c.protect = true; c.scale = 2; c.volume = 40; c.printer = PRN_EPSON; strcpy(c.modem, "[::1]:516");
     CHECK(config_save(&c, "essai.cfg"));
     CHECK(config_load(&r, "essai.cfg"));
     CHECK(!strcmp(r.cart, c.cart) && !strcmp(r.disk[1], c.disk[1]) && !*r.disk[0] && !*r.tape);          /* cassette absente écartée */
-    CHECK(r.turbo && r.protect && !r.full && r.scale == 2 && r.volume == 40 && r.printer == PRN_EPSON);
+    CHECK(r.turbo && r.protect && !r.full && r.scale == 2 && r.volume == 40 && r.printer == PRN_EPSON && !strcmp(r.modem, c.modem));
     FILE *f = fopen("faux.cfg", "w");
-    fprintf(f, "# rien\nsans egal\n=\ntaille=9\nvolume=-3\nimprimante=laser\ninconnu=1\ncartouche=\n");
+    fprintf(f, "# rien\nsans egal\n=\ntaille=9\nvolume=-3\nimprimante=laser\nmodem=x\ninconnu=1\ncartouche=\n");
     for (int i = 0; i < 2000; i++) fputc('x', f);
     fclose(f);
     config_init(&r);
-    CHECK(config_load(&r, "faux.cfg") && r.scale == 3 && r.volume == 100 && r.printer == PRN_TEXT && !*r.cart);
+    CHECK(config_load(&r, "faux.cfg") && r.scale == 3 && r.volume == 100 && r.printer == PRN_TEXT && !*r.modem && !*r.cart);
     CHECK(!config_load(&r, "absent.cfg"));
     config_init(&c);
 }
@@ -67,12 +67,18 @@ static void test_keys(void)
     at(I_CART);
     CHECK(n.open);
     menu_key(&n, K_UP); CHECK_EQ(n.cursor, I_ROM); menu_key(&n, K_UP); CHECK_EQ(n.cursor, I_RESUME);
-    menu_key(&n, K_RIGHT); CHECK_EQ(n.cursor, I_RESET); menu_key(&n, K_UP); CHECK_EQ(n.cursor, I_STATE); menu_key(&n, K_UP); menu_key(&n, K_UP);
+    menu_key(&n, K_RIGHT); CHECK_EQ(n.cursor, I_RESET); menu_key(&n, K_UP); CHECK_EQ(n.cursor, I_STATE); menu_key(&n, K_UP); menu_key(&n, K_UP); menu_key(&n, K_UP);
     menu_key(&n, K_ENTER); CHECK(c.full && n.window); menu_key(&n, K_LEFT); CHECK(!c.full);
     at(I_VOLUME); menu_key(&n, K_RIGHT); CHECK_EQ(c.volume, 0); menu_key(&n, K_LEFT); CHECK_EQ(c.volume, 100);
     c.volume = 45; menu_key(&n, K_RIGHT); CHECK_EQ(c.volume, 50); c.volume = 100;
     at(I_PRINTER); menu_key(&n, K_RIGHT); CHECK(c.printer == PRN_EPSON && m->printer); menu_key(&n, K_RIGHT); CHECK(c.printer == PRN_NONE && !m->printer);
     menu_draw(&n, rgb); menu_key(&n, K_LEFT); CHECK_EQ(c.printer, PRN_EPSON); menu_key(&n, K_LEFT); CHECK_EQ(c.printer, PRN_TEXT);
+    at(I_MODEM); menu_key(&n, K_ENTER); CHECK(n.editing); for (const char *s = "hote:2x3"; *s; s++) menu_key(&n, *s);
+    menu_draw(&n, rgb); menu_key(&n, K_ENTER); CHECK(n.editing && n.error && !m->modem);
+    menu_key(&n, K_DEL); menu_key(&n, K_DEL); menu_key(&n, '3'); menu_key(&n, K_ENTER); CHECK(!n.editing && !n.error && m->modem && !strcmp(c.modem, "hote:23"));
+    menu_key(&n, K_ENTER); for (int i = 0; i < 100; i++) menu_key(&n, 'a'); CHECK_EQ(strlen(n.text), LINE_CAP - 1); menu_draw(&n, rgb);
+    menu_key(&n, K_ESC); CHECK(n.open && !n.editing && !strcmp(c.modem, "hote:23")); menu_draw(&n, rgb);
+    menu_key(&n, K_DEL); CHECK(!m->modem && !*c.modem);
     at(I_SCALE); for (int i = 0; i < 4; i++) menu_key(&n, K_RIGHT);
     CHECK_EQ(c.scale, 1); c.scale = 3;
     at(I_SAVE); menu_key(&n, K_ENTER); CHECK(!n.error && n.open && *n.msg);

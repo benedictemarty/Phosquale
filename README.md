@@ -3,8 +3,8 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.8.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
-FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Pas de modem pour l'instant.
+**Version 0.9.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
@@ -83,6 +83,21 @@ La souris le remplace : **bouton gauche enfoncé, le crayon touche l'écran** à
 
 Écrire `PEN 0` et non `PEN` : sans paramètre, SBASIC 2.36 et 2.37 perdent les coordonnées. YPEN est exact ; XPEN sort doublé et avance de 8 en 8,
 c'est le calcul du moniteur 2R1 : `(XPEN-4)/2` donne la colonne, à quatre points près. Avec `-n`, `--pen X,Y` pose le crayon.
+
+## Modem
+
+Le modem V23 du Squale (réception à 1 200 bauds, émission à 75) appelle ici une adresse TCP. La donner par la ligne « Modem » du menu F1 (`HOTE:PORT`,
+Entrée pour valider, Suppr pour débrancher) ou par `--modem HOTE:PORT`. **L'appel ne part que lorsqu'un programme du Squale prend la ligne** ; rien n'est chiffré.
+
+`make` fabrique `cartouches/terminal.rom`, un petit terminal qui demande le moniteur 2R1 :
+
+```bash
+make run CART=cartouches/terminal.rom ARGS="--modem localhost:2300"
+```
+
+Répondre `O` pour un serveur Minitel, `N` pour du texte simple. Échap raccroche. En mode Minitel, les dessins (mosaïques) restent en blanc et les accents
+sont omis. Touches : Ret Envoi, haut Retour, bas Suite, effacement Correction, Ctrl+S Sommaire, Ctrl+G Guide, Ctrl+R Répétition, Ctrl+A Annulation,
+Ctrl+F Connexion/Fin. En texte simple, une page pleine s'efface au lieu de défiler, le défilement étant trop lent pour 1 200 bauds.
 
 ## Débogueur
 

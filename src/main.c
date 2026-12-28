@@ -39,6 +39,7 @@ static void usage(void)
          "      --save-state F.sqs  enregistre un instantané à la sortie\n"
          "      --printer FICHIER   imprimante : .png, pages d'une Epson FX-80 (F-001.png...) ; sinon texte, ajouté au fichier.\n"
          "                          Sans cette option : réglage du menu F1 avec fenêtre, aucune imprimante sans fenêtre\n"
+         "      --modem HOTE:PORT   adresse appelée en TCP quand un programme prend la ligne\n"
          "      --pen X,Y           crayon optique posé sur l'écran, (0,0) en bas à gauche (sans fenêtre)\n"
          "  -h, --help / -V, --version\n"
          "Fenêtre : F1 menu, F2 et F4 instantané rapide (sauver, reprendre), F5 réinitialise, F6 lecture ou pause, F7 rembobine, F10 quitte, F11 plein écran, F12 copie d'écran ; manette 1 : pavé numérique, 0 pour le tir ; crayon optique : souris, bouton gauche");
@@ -64,12 +65,12 @@ static void wav_header(FILE *f, uint32_t samples)
 
 int main(int argc, char **argv)
 {
-    enum { O_CHARSET = 256, O_BOOT, O_TYPE, O_TYPEAT, O_SHOT, O_WAV, O_SCALE, O_TURBO, O_REC, O_DISK, O_DISK2, O_PROTECT, O_NEW, O_CFG, O_NOCFG, O_STATE, O_SAVESTATE, O_PRINTER, O_PEN };
+    enum { O_CHARSET = 256, O_BOOT, O_TYPE, O_TYPEAT, O_SHOT, O_WAV, O_SCALE, O_TURBO, O_REC, O_DISK, O_DISK2, O_PROTECT, O_NEW, O_CFG, O_NOCFG, O_STATE, O_SAVESTATE, O_PRINTER, O_PEN, O_MODEM };
     static const struct option opts[] = {
         {"rom", 1, 0, 'r'}, {"cart", 1, 0, 'c'}, {"tape", 1, 0, 't'}, {"turbo-tape", 0, 0, O_TURBO}, {"record", 1, 0, O_REC}, {"disk", 1, 0, O_DISK}, {"disk2", 1, 0, O_DISK2}, {"protect", 0, 0, O_PROTECT}, {"new-disk", 1, 0, O_NEW}, {"headless", 0, 0, 'n'}, {"debug", 0, 0, 'd'}, {"frames", 1, 0, 'f'}, {"help", 0, 0, 'h'},
         {"version", 0, 0, 'V'}, {"charset", 1, 0, O_CHARSET}, {"boot-rom", 0, 0, O_BOOT}, {"type-keys", 1, 0, O_TYPE},
-        {"type-at", 1, 0, O_TYPEAT}, {"screenshot", 1, 0, O_SHOT}, {"audio-wav", 1, 0, O_WAV}, {"scale", 1, 0, O_SCALE}, {"config", 1, 0, O_CFG}, {"no-config", 0, 0, O_NOCFG}, {"state", 1, 0, O_STATE}, {"save-state", 1, 0, O_SAVESTATE}, {"printer", 1, 0, O_PRINTER}, {"pen", 1, 0, O_PEN}, {0, 0, 0, 0}};
-    const char *rom = NULL, *charset = NULL, *cart = NULL, *shot = NULL, *wav = NULL, *tape = NULL, *rec = NULL, *disk[2] = {NULL, NULL}, *blank = NULL, *cfg = "phosquale.cfg", *state = NULL, *keep = NULL, *paper = NULL;
+        {"type-at", 1, 0, O_TYPEAT}, {"screenshot", 1, 0, O_SHOT}, {"audio-wav", 1, 0, O_WAV}, {"scale", 1, 0, O_SCALE}, {"config", 1, 0, O_CFG}, {"no-config", 0, 0, O_NOCFG}, {"state", 1, 0, O_STATE}, {"save-state", 1, 0, O_SAVESTATE}, {"printer", 1, 0, O_PRINTER}, {"pen", 1, 0, O_PEN}, {"modem", 1, 0, O_MODEM}, {0, 0, 0, 0}};
+    const char *rom = NULL, *charset = NULL, *cart = NULL, *shot = NULL, *wav = NULL, *tape = NULL, *rec = NULL, *disk[2] = {NULL, NULL}, *blank = NULL, *cfg = "phosquale.cfg", *state = NULL, *keep = NULL, *paper = NULL, *phone = NULL;
     char msg[MSG_CAP];
     config_t c;
     char *text = NULL;
@@ -93,6 +94,7 @@ int main(int argc, char **argv)
         case O_STATE: state = optarg; break;
         case O_SAVESTATE: keep = optarg; break;
         case O_PEN: { char z; ok = sscanf(optarg, "%d,%d%c", &pen[0], &pen[1], &z) == 2 && pen[0] >= 0 && pen[0] < 256 && pen[1] >= 0 && pen[1] < 256; break; }
+        case O_MODEM: phone = optarg; break;
         case O_PRINTER: paper = optarg; break;
         case 'd': debug = true; break;
         case 'n': headless = true; break;
@@ -154,6 +156,9 @@ int main(int argc, char **argv)
         for (int i = 0; i < 2; i++) if (*want.disk[i] && !media_disk(m, &c, i, want.disk[i], msg)) fprintf(stderr, "%s\n", msg);
     }
     media_protect(m, &c);
+    if (!phone && !headless && *want.modem) phone = want.modem;
+    c.modem[0] = 0;
+    if (phone && !media_modem(m, &c, phone, msg)) { fprintf(stderr, "%s\n", msg); goto out; }
     if (paper) {
         const char *e = strrchr(paper, '.');
         c.printer = e && !strcasecmp(e, ".png") ? PRN_EPSON : PRN_TEXT;

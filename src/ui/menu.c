@@ -153,6 +153,15 @@ static void browse_key(menu_t *n, int key)
     clamp(n);
 }
 
+static void edit_key(menu_t *n, int key)
+{
+    size_t k = strlen(n->text);
+    if (key == K_ESC) n->editing = false;
+    else if (key == K_DEL) { if (k) n->text[k - 1] = 0; }
+    else if (key == K_ENTER) { n->error = !media_modem(n->m, n->c, n->text, n->msg); n->editing = n->error; }
+    else if (key > 32 && key < 127 && k + 1 < sizeof n->text) { n->text[k] = (char)key; n->text[k + 1] = 0; }
+}
+
 void menu_open(menu_t *n, squale_t *m, config_t *c, const char *cfg_path)
 {
     memset(n, 0, sizeof *n);
@@ -168,19 +177,21 @@ void menu_key(menu_t *n, int key)
     n->msg[0] = 0;
     n->error = false;
     if (n->browsing) { browse_key(n, key); return; }
+    if (n->editing) { edit_key(n, key); return; }
     switch (key) {
     case K_UP: n->cursor = n->cursor > I_RESET ? I_STATE : (n->cursor + I_COUNT - 1) % I_COUNT; break;
     case K_DOWN: n->cursor = n->cursor >= I_RESET ? 0 : n->cursor + 1; break;
     case K_HOME: n->cursor = 0; break;
     case K_END: n->cursor = I_RESUME; break;
     case K_ESC: n->open = false; break;
-    case K_DEL: if (file_item(n->cursor)) insert(n, NULL); break;
+    case K_DEL: if (file_item(n->cursor)) insert(n, NULL); else if (n->cursor == I_MODEM) n->error = !media_modem(n->m, n->c, "", n->msg); break;
     case K_LEFT: case K_RIGHT:
         if (n->cursor >= I_RESET) n->cursor = I_RESET + (n->cursor - I_RESET + (key == K_LEFT ? 2 : 1)) % 3;
         else change(n, key == K_LEFT ? -1 : 1);
         break;
     case K_ENTER:
         if (file_item(n->cursor) || n->cursor == I_STATE) browse(n);
+        else if (n->cursor == I_MODEM) { n->editing = true; strcpy(n->text, n->c->modem); }
         else if (n->cursor == I_RESET) { media_restart(n->m); n->open = false; }
         else if (n->cursor == I_RESUME) n->open = false;
         else if (n->cursor != I_SAVE) change(n, 1);
@@ -294,7 +305,7 @@ static void draw_main(const menu_t *n, grid_t *g)
         file_line(n, g, 12 + d, I_DISK1 + d, d ? "Disquette 2" : "Disquette 1", c->disk[d], !k ? "" : k->dirty ? "modifiée, sera réécrite" : k->protect ? "protégée" : "");
     }
     yes_no(n, g, 14, I_PROTECT, "Protéger les disquettes", c->protect, c->protect ? "aucune écriture possible" : "les fichiers sont réécrits");
-    box(g, 17, 7, "Son, affichage, imprimante, instantanés");
+    box(g, 17, 8, "Son, affichage, imprimante, modem, instantanés");
     snprintf(t, sizeof t, "%d %%", c->volume);
     line(n, g, 18, I_VOLUME, "Volume", c->volume ? GREEN : RED, t, "");
     snprintf(t, sizeof t, "x %d", c->scale);
@@ -302,7 +313,10 @@ static void draw_main(const menu_t *n, grid_t *g)
     yes_no(n, g, 20, I_FULL, "Plein écran", c->full, "aussi par F11");
     const char *note = m->printer && *printer_file(m->printer) ? printer_file(m->printer) : c->printer ? "vers " PRINT_DIR "/" : "un programme qui imprime attendra";
     line(n, g, 21, I_PRINTER, "Imprimante", c->printer ? GREEN : CYAN, printer_names[c->printer], note);
-    line(n, g, 22, I_STATE, "Instantanés", CYAN, "enregistrer ou reprendre", "aussi par F2 et F4");
+    static const char *const line_names[] = {"raccroché", "appel en cours", "en ligne", "l'appel a échoué", "communication coupée"};
+    if (n->editing) { snprintf(t, sizeof t, "%s_", n->text); line(n, g, 22, I_MODEM, "Modem", GREEN, strlen(t) > 32 ? t + strlen(t) - 32 : t, "HOTE:PORT"); }
+    else line(n, g, 22, I_MODEM, "Modem", *c->modem ? GREEN : CYAN, *c->modem ? c->modem : "- débranché -", m->modem ? line_names[modem_state(m->modem)] : "");
+    line(n, g, 23, I_STATE, "Instantanés", CYAN, "enregistrer ou reprendre", "aussi par F2 et F4");
     button(n, g, 2, 22, I_RESET, "Réinitialiser (F5)");
     button(n, g, 26, 32, I_SAVE, "Enregistrer la configuration");
     button(n, g, 60, 18, I_RESUME, "Reprendre");
@@ -329,6 +343,8 @@ void menu_draw(const menu_t *n, uint8_t *rgb)
     }
     fill(&g, 29, 0, COLS, A(CYAN, NAVY));
     put(&g, 29, 2, 77, A(CYAN, NAVY), n->browsing ? "Haut/Bas choisir   Entrée prendre   une lettre : fichier   Échap retour"
+        : n->editing ? "Taper l'adresse   Effacement corrige   Entrée accepter   Échap annuler"
+        : n->cursor == I_MODEM ? "Entrée saisir l'adresse à appeler   Suppr débrancher   Échap ou F1 reprendre"
         : n->cursor == I_PLAY ? "Entrée lecture ou arrêt   Gauche rembobiner   Échap ou F1 reprendre"
         : file_item(n->cursor) ? n->cursor == I_ROM ? "Entrée choisir   Suppr par défaut   Échap ou F1 reprendre" : "Entrée choisir   Suppr retirer   Échap ou F1 reprendre"
         : "Haut/Bas ligne   Gauche/Droite changer   Entrée activer   Échap reprendre");

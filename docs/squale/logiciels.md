@@ -12,7 +12,7 @@ explicitement autorisée par son auteur (p=107500) ; pour le reste, rien de clai
 | SBASIC 2.37 (15.01.85) | cartouche | (p=271038) |
 | Squash | dans la cartouche SBASIC | jeu proche de Pong (p=270222) |
 | SQFLEX | dans la cartouche SBASIC | FLEX 9 du Squale, 5 544 octets ; la cartouche est organisée comme une disquette de 26 pistes de 10 secteurs (p=271967, p=271979) |
-| SQTEL V1R2 et V1R3 | cartouche, ou image disque selon les messages | émulateur Minitel de Didier Cugy (p=270994, p=277056, p=277116) |
+| SQTEL V1R2 et V1R3 | cartouche, ou image disque selon les messages | émulateur Minitel de Didier Cugy, qui en a autorisé la diffusion pour les émulateurs (site Vieux Ordis, 2015). Fichier non trouvé en ligne le 2026-12-28 : ni forum, ni archive.org, ni liste de MAME ; J.-F. Del Nero parle d'une image disque (26/11/2025) (p=270994, p=277056, p=277116) |
 | Forth-83 1.10 de Wilson M. Federici | disquette FLEX | adapté au Squale : couleurs, tracés, motifs (p=274667, p=274993) |
 | Le compte est bon, Poker | cités par Tilt n° 21 | introuvables (p=111751) |
 | LOGO | cartouche | signalée, introuvable (p=152872) |

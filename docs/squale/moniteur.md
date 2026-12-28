@@ -51,3 +51,15 @@ Coordonnées et paramètres graphiques : mots de 16 bits dans un bloc pointé pa
 
 Disque ✔ : Z = 1 si l'opération réussit. Quatre unités logiques, décrites par cinq octets chacune ; 10 secteurs par face en simple densité, 16 en double ; au-delà,
 la face 1. Après un démarrage manqué, les unités 0 et 1 sont les deux premiers lecteurs. La sélection renvoie C = 1 si la carte est absente.
+
+## Modem par le moniteur 2R1 ✔
+
+| Appel | Effet |
+|---|---|
+| `SWI 47`, A = `$22` | ACIA en 7 bits, parité paire, 1 bit d'arrêt |
+| `SWI 47`, A = `$42` | prend la ligne, bit 4 de REG1 à 0 : émission à 75 bauds, celle d'un terminal |
+| `SWI 47`, A = `$43` | prend la ligne, bit 4 à 1 : émission à 1 200 bauds |
+| `SWI 47`, A = `$40` ou `$41` | raccroche |
+| `SWI 44`, `45`, `46`, `48` | attendre un octet, en envoyer un, octet présent ?, émission libre ? (les deux derniers : BNE si oui) |
+
+L'effacement et le défilement du moniteur durent plus qu'un caractère à 1 200 bauds : un programme doit vider l'ACIA pendant ce temps.
