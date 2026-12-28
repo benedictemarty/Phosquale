@@ -180,7 +180,55 @@ int main(int argc, char **argv)
     for (int i = 0; i < 1500 && o("vue") != 3; i++) images(1, 0);
     for (int i = 0; i < 300 && (o("vue") != 3 || o2("duree") != 20); i++) images(1, 0);
     CHECK_EQ(o("vue"), 3); CHECK_EQ(differe(credits, 165, 256, 0), 0); CHECK_EQ(differe(credits, 0, 60, 201), 0);
-    images(600, 0); CHECK_EQ(o("vue"), 0);
+
+    /* puis une démonstration : elle joue seule, marque des points, ne touche ni aux records ni aux scores, et revient au titre */
+    CHECK_EQ(o("demo"), 0);
+    int rec0 = o2("record"), pts = 0, tirs0 = 0, gau = 0, dro = 0;
+    for (int i = 0; i < 800 && !o("demo"); i++) images(1, 0);
+    CHECK_EQ(o("demo"), 1);
+    int dem = 0, avx = o("jx");
+    for (; dem < 4000 && o("enjeu"); dem++) {
+        images(1, 0);
+        if (o2("score") > pts) pts = o2("score");
+        if (o("ntirs") > tirs0) tirs0 = o("ntirs");
+        gau += o("jx") < avx; dro += o("jx") > avx; avx = o("jx");
+    }
+    printf("  démonstration : %d images, %04X points, %d tirs\n", dem, (unsigned)pts, tirs0);
+    CHECK(dem > 1000 && dem < 2700); CHECK(pts >= 0x150); CHECK(tirs0 > 15); CHECK(gau > 100 && dro > 100);
+    CHECK_EQ(o2("record"), rec0); CHECK_EQ(o("vue"), 0);
+    for (int k = 0; k < 2; k++) {                                                /* une touche l'arrête ; le tir lance une vraie partie */
+        demarre(argv[1]);
+        for (int i = 0; i < 4000 && !o("demo"); i++) images(1, 0);
+        images(200, 0); CHECK_EQ(o("enjeu"), 1); CHECK_EQ(o("demo"), 1);
+        if (k) { images(4, TIR); images(150, 0); CHECK_EQ(o("enjeu"), 1); CHECK_EQ(o("demo"), 0); CHECK_EQ(o2("score"), 0); }
+        else { tape("m"); images(60, 0); CHECK_EQ(o("enjeu"), 0); }
+    }
+
+    /* C montre les crédits */
+    demarre(argv[1]); tape("c");
+    for (int i = 0; i < 300 && o2("duree") != 20; i++) images(1, 0);
+    CHECK_EQ(o("vue"), 3); CHECK_EQ(differe(credits, 165, 256, 0), 0);
+
+    /* volume : flèches bas et haut, au titre et en jeu, jusqu'au silence ; le niveau s'affiche puis s'efface */
+    demarre(argv[1]); images(100, 0); CHECK_EQ(o("atten"), 0);
+    key_set(m, 7, 7, true); images(6, 0); CHECK_EQ(o("atten"), 2);
+    images(120, 0); key_set(m, 7, 7, false); CHECK_EQ(o("atten"), 16);
+    CHECK_EQ(m->ay.reg[8] | m->ay.reg[9] | m->ay.reg[10], 0);
+    int gris = 0;
+    for (int y = 4; y < 12; y++) for (int x = 188; x < 236; x++) gris += point(x, y) == 8;
+    CHECK(gris > 30); images(80, 0); gris = 0;
+    for (int y = 4; y < 12; y++) for (int x = 188; x < 236; x++) gris += point(x, y) == 8;
+    CHECK_EQ(gris, 0);
+    sans_tirs(); commence();
+    int fort = 0;
+    for (int i = 0; i < 120; i++) { images(1, 0); fort |= m->ay.reg[8] | m->ay.reg[9] | m->ay.reg[10]; }
+    CHECK_EQ(fort, 0);
+    key_set(m, 0, 7, true); images(150, 0); key_set(m, 0, 7, false); CHECK_EQ(o("atten"), 0);
+    for (int i = 0; i < 120; i++) { images(1, 0); fort |= m->ay.reg[8] | m->ay.reg[9] | m->ay.reg[10]; }
+    CHECK(fort > 0); CHECK(attend()); CHECK_EQ(traces(), 0);
+    /* choisie pour tirer, la flèche haut ne règle plus le son */
+    demarre(argv[1]); tape("r3"); key_set(m, 0, 7, true); images(4, 0); key_set(m, 0, 7, false); images(12, 0);
+    CHECK_EQ(m->ram[S("kcode") + 2], 7); CHECK_EQ(o("vmas"), 0x80); CHECK_EQ(o("atten"), 0);
 
     /* réglages : tir sur X, gauche et droite échangées, manette coupée */
     demarre(argv[1]);
@@ -223,14 +271,14 @@ int main(int argc, char **argv)
     demarre(argv[1]);
     int notes = 0, avant = 0, debut = 0, dernier = 0, decalage = -1, justes = 0;
     double jouees[200];
-    for (int i = 0; i < 1900; i++) {
+    for (int i = 0; i < 1800; i++) {
         images(1, 0);
         int v = m->ay.reg[8];
         if (v > avant && notes < 200) { if (!notes) debut = i; dernier = i; jouees[notes++] = 109375.0 / (m->ay.reg[0] | m->ay.reg[1] << 8); }
         avant = v;
         CHECK(m->ay.reg[8] < 16 && m->ay.reg[9] < 16 && m->ay.reg[10] < 16);
     }
-    CHECK(notes > 128);
+    CHECK(notes > 120);
     for (int d = 0; d + 16 <= notes && decalage < 0; d++) {
         justes = 0;
         for (int k = 0; k < 16; k++) justes += jouees[d + k] > basse[k] * 0.99 && jouees[d + k] < basse[k] * 1.01;

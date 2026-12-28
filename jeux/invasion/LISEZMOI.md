@@ -5,16 +5,17 @@ Jeu de tir spatial pour le Squale : défendez la Terre. `make invasion` le const
 | Support | Lancer dans l'émulateur | Fichier | Sur un Squale |
 |---|---|---|---|
 | Cartouche | `make invasion` | `cartouches/invasion.rom` | démarre seule |
-| Cassette | `make invasion-cassette` | `cassettes/invasion.wav`, 176 s | `E` à l'invite `*`, puis lecture |
+| Cassette | `make invasion-cassette` | `cassettes/invasion.wav`, 182 s | `E` à l'invite `*`, puis lecture |
 | Disquette | `make invasion-disquette` | `disquettes/invasion.imd`, simple densité | démarre seule, ou `D` |
 | SQDOS | `make jeu`, puis `INVASION` | `build/INVASION.CMD` | |
 
 Depuis SQDOS, le jeu prend la place du système : en le quittant on revient au moniteur, et `D` relance la disquette.
 
 - Flèches gauche et droite, espace pour tirer ; ou la manette 1. Échap : retour au titre, puis au moniteur.
-- **R** au titre ouvre les réglages : 1, 2, 3 puis une touche changent gauche, droite et tir ; 4 active ou coupe la manette ; Ret revient. Une touche déjà prise est échangée ; R et Échap sont réservées.
+- **R** au titre ouvre les réglages : 1, 2, 3 puis une touche changent gauche, droite et tir ; 4 active ou coupe la manette ; Ret revient. Une touche déjà prise est échangée ; R, C et Échap sont réservées.
 - Un score parmi les cinq meilleurs demande un pseudo de 8 caractères : au clavier (Suppr corrige, Ret termine), ou à la manette (haut et bas choisissent la lettre, tir la valide, gauche efface, tir sans lettre termine).
-- Le titre montre tour à tour l'image, les points et les touches, les scores, les crédits. Réglages et scores sont perdus à l'extinction.
+- Flèches haut et bas : volume, de 0 à 8, au titre et pendant la partie, sauf si elles sont choisies pour jouer. **C** au titre montre les crédits.
+- Le titre montre tour à tour l'image, les points et les touches, les scores, les crédits, puis une démonstration de 45 secondes au plus : le tir lance une partie, une autre touche ramène au titre. Elle ne compte pas dans les scores. Réglages et scores sont perdus à l'extinction.
 - Points : drone 10, robot 20, cyclope 30, soucoupe de 50 à 300. Une vie de plus à 1500 points.
 - Règles et vitesses des jeux d'envahisseurs de 1978 : un seul envahisseur bouge à chaque pas, donc ils accélèrent quand leur nombre baisse ; un seul tir à la fois ;
   trois sortes de tirs ennemis, dont une vise le joueur ; 300 points pour la soucoupe au 23e tir de la manche, puis tous les quinze.
@@ -22,7 +23,7 @@ Depuis SQDOS, le jeu prend la place du système : en le quittant on revient au m
 
 | Fichier | Contenu |
 |---|---|
-| `invasion.asm` | le jeu, 7,5 Ko, chargé en C100 |
+| `invasion.asm` | le jeu, 8 Ko, chargé en C100 |
 | `dessins.txt` | les dessins, en points ; `tools/dessins.c` les convertit en traits pour l'EF9365 |
 | `musique.asm` | musique du titre, originale : 16 mesures à trois voix, en boucle |
 | `titre.txt` | l'image du titre, un chiffre hexadécimal par point : la couleur de REG1 |

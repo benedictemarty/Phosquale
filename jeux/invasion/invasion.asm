@@ -114,6 +114,14 @@ son     RMB 12                  ; trois voies : durée, adresse, bruit
 tirs    RMB 15                  ; trois tirs ennemis : actif, x, y, forme, âge
 vue     RMB 1                   ; titre : 0 illustration, sinon points
 duree   RMB 2
+atten   RMB 1                   ; volume : 0 au plus fort, 16 muet
+vrep    RMB 1
+vmas    RMB 1                   ; flèches haut et bas disponibles pour le son
+vaff    RMB 1                   ; images avant d'effacer le niveau
+enjeu   RMB 1
+demo    RMB 1
+demo_t  RMB 2
+cible   RMB 2
 
 fin_p0
 
@@ -204,6 +212,8 @@ titre   JSR silence
         CLR relache
         CLR relesc
         CLR vue
+        CLR enjeu
+pages
 .page   LDA vue
         BEQ .image
         CMPA #1
@@ -265,9 +275,8 @@ titre   JSR silence
         INC vue
         LDA vue
         CMPA #4
-        BNE .page2
-        CLR vue
-.page2  LBRA .page
+        LBEQ demontre           ; toutes les pages vues : une partie de démonstration
+        LBRA .page
 .anime  TST vue
         BNE .att
         BITB #31
@@ -275,10 +284,17 @@ titre   JSR silence
         JSR invite
         BRA .att
 
-; touches du titre : tirer commence, R règle, Échap sort ; il faut avoir relâché tir et Échap depuis la partie
+; touches du titre : tirer commence, R règle, C montre les crédits, Échap sort ; il faut avoir relâché tir et Échap depuis la partie
 choix   LDA #C_R
         JSR testk
         LBNE reglages
+        LDA vue
+        CMPA #3
+        BEQ .ent
+        LDA #C_C
+        JSR testk
+        BNE .cred
+.ent
         JSR entrees
         LDA #1
         LDB cmde
@@ -289,6 +305,10 @@ choix   LDA #C_R
         LBNE .tir
         STA relache
 .r      RTS
+.cred   LDS #$BF00
+        LDA #3
+        STA vue
+        LBRA pages
 .tir    TST relache
         BEQ .r
         LBRA partie
@@ -331,6 +351,7 @@ affiche PSHS X
         BEQ .meme
         PSHS B,X
         JSR musique
+        JSR volume
         PULS B,X
 .meme   PULS A
         CMPA #7
@@ -364,7 +385,10 @@ invite  LDX #tinvite
 .c      JMP textes
 
 ; ---------- partie ----------
-partie  LDS #$BF00              ; appelée depuis le titre, à toute profondeur
+partie  CLR demo
+partie2 LDS #$BF00              ; appelée depuis le titre, à toute profondeur
+        LDA #1
+        STA enjeu
         JSR silence
         LDD #0
         STD score
@@ -373,6 +397,10 @@ partie  LDS #$BF00              ; appelée depuis le titre, à toute profondeur
         LDA #3
         STA vies
 nouvelle JSR prepare
+        TST demo
+        BEQ jeu
+        LDX #tdemo
+        JSR textes
 jeu     JSR trame
         LDA acc
         ADDA #6
@@ -398,6 +426,8 @@ sortie  JSR silence
         BRA nouvelle
 .perdu  CMPA #3
         BEQ .titre
+        TST demo
+        BNE .titre
         LDX #tfin
         JSR textes
         LDB #200
@@ -417,7 +447,10 @@ pas     LDD tictac
         STD tictac
         JSR sons
         JSR entrees
-        LDA cmde
+        TST demo
+        BEQ .vrai
+        JSR robot
+.vrai   LDA cmde
         BITA #8
         BEQ .joue
         LDA #3
@@ -439,6 +472,120 @@ pas     LDD tictac
         BNE .r
         LDA #1
         STA etat
+.r      RTS
+
+; ---------- démonstration ----------
+demontre LDA #1
+        STA demo
+        LDD #2700               ; 45 secondes au plus
+        STD demo_t
+        LDD #env
+        STD cible
+        LBRA partie2
+
+; remplace les commandes ; tirer lance une vraie partie, toute autre touche ramène au titre
+robot   LDA cmde
+        BITA #4
+        LBNE partie
+        TSTA
+        BNE .fin
+        CLR CLAVA               ; toutes les lignes à la fois
+        LDA CLAVB
+        COMA
+        BNE .fin
+        LDD demo_t
+        SUBD #1
+        STD demo_t
+        BNE .suite
+.fin    LDA #8
+        STA cmde
+        RTS
+.suite  LDX #tirs               ; éviter un tir proche
+        LDB #3
+.t      TST ,X
+        BEQ .s
+        LDA 2,X
+        CMPA #80
+        BHS .s
+        CMPA #28
+        BLO .s
+        LDA 1,X
+        SUBA jx
+        ADDA #4
+        CMPA #22
+        BHI .s
+        CMPA #11
+        BLO .fuitd
+        LDA jx
+        CMPA #38
+        BLO .droite
+        BRA .gauche
+.fuitd  LDA jx
+        CMPA #195
+        BHI .gauche
+        BRA .droite
+.s      LEAX 5,X
+        DECB
+        BNE .t
+        LDU cible
+        TST ,U
+        BEQ .choisir
+        LDA 2,U                 ; où sera-t-il quand le tir arrivera
+        SUBA #40
+        LSRA
+        LSRA
+        CLRB
+.q      SUBA nenv
+        BCS .q2
+        ADDB dx
+        BRA .q
+.q2     ADDB 1,U
+        DECB
+        CMPB #JMIN
+        BHS .q3
+        LDB #JMIN
+.q3     CMPB #JMAX
+        BLS .q4
+        LDB #JMAX
+.q4     STB tk
+        LDA jx
+        SUBA tk
+        ADDA #2
+        CMPA #4
+        BLS .feu
+        LDA jx
+        CMPA tk
+        BLO .droite
+.gauche LDA #1
+        BRA .va
+.droite LDA #2
+.va     STA cmde
+        RTS
+.feu    TST tir
+        BNE .r
+        TST relache
+        BEQ .r
+        LDA #4
+        STA cmde
+.choisir LDA hasard             ; un vivant au hasard
+        ANDA #63
+        CMPA #NB
+        BLO .c1
+        SUBA #32
+.c1     LDB #4
+        MUL
+        ADDD #env
+        TFR D,U
+        LDB #NB
+.c2     TST ,U
+        BNE .c4
+        LEAU 4,U
+        CMPU #env_fin
+        BNE .c3
+        LDU #env
+.c3     DECB
+        BNE .c2
+.c4     STU cible
 .r      RTS
 
 ; ---------- mise en place d'une manche ----------
@@ -1390,7 +1537,8 @@ attente PSHS A
         BEQ .a
         PULS A,PC
 
-noir    JSR attente
+noir    CLR vaff
+        JSR attente
         LDA #FOND
         STA REG1
         LDA #$0C
@@ -1599,6 +1747,8 @@ marque  EXG A,B
         LDD score
         CMPD record
         BLS .v
+        TST demo                ; la démonstration ne bat pas de record
+        BNE .v
         STD record
         PSHS U
         JSR montrec
@@ -1625,7 +1775,88 @@ trame   LDA #2
         LDD images
         ADDD #1
         STD images
+; flèches haut et bas : le volume
+volume  TST vaff
+        BEQ .v
+        DEC vaff
+        BNE .v
+        LDX #tnom_j             ; remet ce que le niveau cachait
+        TST enjeu
+        BNE .rem
+        LDX #tvide
+.rem    BSR coin
+.v      LDA #$7F
+        STA CLAVA
+        LDB CLAVB
+        COMB
+        ANDB vmas
+        BNE .app
+        CLR vrep
+.r      RTS
+.app    TST vrep
+        BEQ .go
+        DEC vrep
         RTS
+.go     LDA #9
+        STA vrep
+        LDA atten
+        BITB #1
+        BNE .plus
+        CMPA #16
+        BHS .aff
+        ADDA #2
+        BRA .met
+.plus   TSTA
+        BEQ .aff
+        SUBA #2
+.met    STA atten
+.aff    TST enjeu
+        BNE .mon
+        LDA vue
+        CMPA #3                 ; pas sur l'image des crédits
+        BEQ .r
+.mon    LDA #50
+        STA vaff
+        LDX #tson
+        BSR coin
+        LDA #16
+        SUBA atten
+        LSRA
+        ADDA #'0
+        LDX pos
+        PSHS X
+        LDB #224
+        STB pos
+        LDB #4
+        STB pos+1
+        LDB coul
+        PSHS B
+        LDB #SOL
+        STB coul
+        JSR carac
+        PULS B
+        STB coul
+        PULS X
+        STX pos
+        RTS
+; texte X en bas à droite, sans changer pos ni coul
+coin    LDD pos
+        PSHS D
+        LDA coul
+        PSHS A
+        LDD #188*256+4
+        STD pos
+        LDA #SOL
+        STA coul
+        JSR ecrit
+        PULS A
+        STA coul
+        PULS D
+        STD pos
+        RTS
+tnom_j  FCC "INVASION",0
+tson    FCC "SON :   ",0
+tvide   FCC "        ",0
 
 ; ---------- commandes : touches réglées, et manette 1 si elle est active ----------
 entrees PSHS X
@@ -1664,7 +1895,21 @@ entrees PSHS X
 .r      RTS
 
 ; prépare kmas d'après kcode
-masques LDX #kcode
+masques LDD #$8107              ; une flèche choisie pour jouer ne règle plus le son
+        LDX #kcode
+.f      CMPB ,X
+        BNE .f2
+        ANDA #$80
+.f2     PSHS A
+        LDA ,X+
+        CMPA #7*8+7
+        PULS A
+        BNE .f3
+        ANDA #1
+.f3     CMPX #kcode+3
+        BNE .f
+        STA vmas
+        LDX #kcode
         LDU #kmas
 .l      LDA ,X
         ANDA #7
@@ -1764,6 +2009,10 @@ silence LDX #son
 ay      STA AYREG
         STB AYVAL
         RTS
+ayv     SUBB atten              ; volume B sur la voie A - 8
+        BHI ay
+        CLRB
+        BRA ay
 
 lance   LDB #4                  ; effet X sur la voie A
         MUL
@@ -1806,7 +2055,7 @@ sons    LDU #son
         ANDB #15
         LDA ,S
         ADDA #8
-        BSR ay
+        BSR ayv
         TST 1,X
         BPL .n
         LDB 3,X
@@ -1878,9 +2127,11 @@ C_ECHAP EQU 2*8+1
 C_RET   EQU 2*8+7
 C_SUPP  EQU 1*8+6
 C_R     EQU 1*8+3
+C_C     EQU 7*8+3
 kdef    FCB 5*8+7,6*8+7,4*8+4,C_ECHAP,1 ; flèches gauche et droite, espace, manette active
 
 reglages LDS #$BF00
+        CLR vue
         LDA #C_R
         STA tprec
         JSR ecran
@@ -1919,6 +2170,7 @@ reglages LDS #$BF00
         CMPA #2*8+2             ; 3
         BNE .att
 .change STB rang_n
+        CLR vmas                ; les flèches aussi peuvent être choisies
         LDX #tappuie
         JSR textes
 .attk   JSR trame
@@ -1928,7 +2180,9 @@ reglages LDS #$BF00
         BEQ .attk
         CMPA #C_ECHAP
         BEQ .refait
-        CMPA #C_R               ; réservée aux réglages
+        CMPA #C_R               ; réservées au titre
+        BEQ .attk
+        CMPA #C_C
         BEQ .attk
         LDX #kcode              ; déjà prise : les deux s'échangent
         LDB rang_n
@@ -2039,7 +2293,8 @@ tabdef  FDB $1000
         FCC "RECRUE  "
 
 ; range le score de la partie s'il entre dans le tableau, puis demande le nom
-classe  LDX #tabsc
+classe  CLR enjeu
+        LDX #tabsc
         CLRB
 .c      LDU ,X
         CMPU score
@@ -2319,7 +2574,7 @@ musique LDU #mus
 .vol    LDA mvoix
         ADDA #8
         LDB 3,U
-        JSR ay
+        JSR ayv
 .suiv   LEAU 5,U
         LEAY 5,Y
         INC mvoix
@@ -2339,6 +2594,9 @@ ttete   FCB 24,244,$11,CYAN
         FCB 188,4,$11,SOL
         FCC "INVASION",0
         FCB $FF
+tdemo   FCB 89,234,$11,JAUNE
+        FCC "DEMONSTRATION",0
+        FCB $FF
 treg    FCB 56,206,$22,CYAN
         FCC "REGLAGES",0
         FCB 38,160,$11,JAUNE
@@ -2349,6 +2607,8 @@ treg    FCB 56,206,$22,CYAN
         FCC "3",0
         FCB 38,118,$11,JAUNE
         FCC "4",0
+        FCB 68,104,$11,VERT
+        FCC "SON     : FLECHES HAUT ET BAS",0
         FCB 38,88,$11,BLANC
         FCC "TAPEZ 1, 2 OU 3 POUR CHANGER",0
         FCB 38,76,$11,BLANC
@@ -2389,11 +2649,11 @@ tnom    FCB 26,54,$11,BLANC
 tillus  FCB 83,4,$11,SOL
         FCC "2026 - EUPL 1.2",0
         FCB $FF
-tinvite FCB 41,17,$11,BLANC
-        FCC "TIREZ : JOUER   R : REGLAGES",0
+tinvite FCB 8,17,$11,BLANC
+        FCC "TIREZ : JOUER  R : REGLAGES  C : CREDITS",0
         FCB $FF
-tinvite2 FCB 41,17,$11,JAUNE
-        FCC "TIREZ : JOUER   R : REGLAGES",0
+tinvite2 FCB 8,17,$11,JAUNE
+        FCC "TIREZ : JOUER  R : REGLAGES  C : CREDITS",0
         FCB $FF
 ttitre  FCB 32,196,$44,CYAN
         FCC "INVASION",0
@@ -2407,8 +2667,8 @@ ttitre  FCB 32,196,$44,CYAN
         FCC "= 20 POINTS",0
         FCB 104,96,$11,CYAN
         FCC "= 10 POINTS",0
-        FCB 41,24,$11,BLANC
-        FCC "TIREZ : JOUER   R : REGLAGES",0
+        FCB 8,24,$11,BLANC
+        FCC "TIREZ : JOUER  R : REGLAGES  C : CREDITS",0
         FCB 83,4,$11,SOL
         FCC "2026 - EUPL 1.2",0
         FCB $FF
