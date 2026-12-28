@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_rom_libre
 
-.PHONY: exemple exemples nouveau exemple-cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
+.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -84,7 +84,7 @@ build/cassette: tools/cassette.c src/storage/tape.c
 	$(CC) $(CFLAGS) -o $@ $^ -lm
 cassettes/invasion.wav: build/invasion.jeu build/cassette
 	@mkdir -p cassettes
-	build/cassette $@ $$(awk '$$1 == "debut" { print $$2 }' build/invasion.sym) $< C100 build/titre.bin 4000
+	build/cassette creer $@ -l $$(awk '$$1 == "debut" { print $$2 }' build/invasion.sym) $<@C100 build/titre.bin@4000
 build/INVASION.CMD: jeux/invasion/disquette.asm build/invasion.jeu build/dos/asmram
 	awk '$$1 == "debut" { print "lance EQU $$" $$2 }' build/invasion.sym > build/invasion.equ
 	od -An -v -tx1 build/invasion.jeu | sed 's/ \(..\)/,$$\1/g; s/^,/        FCB /' > build/invasion.fcb
@@ -148,10 +148,26 @@ nouveau:
 	@test ! -e exemples/$(NOM).asm || { echo "exemples/$(NOM).asm existe déjà"; exit 1; }
 	cp exemples/modele.asm exemples/$(NOM).asm
 	@echo "Modifier exemples/$(NOM).asm, puis : make exemple NOM=$(NOM)"
-exemple-cassette: phosquale build/exemples/$(NOM).rom build/cassette
-	head -c $$(( 0x$$(awk '$$1 == "fin" { print $$2 }' build/exemples/$(NOM).sym) - 0xC100 )) build/exemples/$(NOM).rom > build/exemples/$(NOM).jeu
-	build/cassette build/exemples/$(NOM).wav $$(awk '$$1 == "debut" { print $$2 }' build/exemples/$(NOM).sym) build/exemples/$(NOM).jeu C100
-	./phosquale --rom libre -t build/exemples/$(NOM).wav --turbo-tape --type-keys e $(ARGS)
+# make cassette NOM=bouge : exemples/bouge.asm en cassettes/bouge.wav ; make cassette FICHIER=jeu.bin ADRESSE=C100 [LANCEMENT=C12E] : n'importe quel programme, .CMD compris
+# make essai-cassette NOM=bouge : la même, puis la charge dans l'émulateur ; make lire-cassette BANDE=x.wav
+ifdef FICHIER
+BANDE ?= cassettes/$(basename $(notdir $(FICHIER))).wav
+cassette: build/cassette
+	@mkdir -p cassettes
+	build/cassette creer $(BANDE) $(if $(LANCEMENT),-l $(LANCEMENT)) $(if $(VOLUME),-v $(VOLUME)) $(FICHIER)$(if $(ADRESSE),@$(ADRESSE))
+else
+BANDE ?= cassettes/$(NOM).wav
+cassette: build/exemples/$(NOM).rom build/cassette
+	@mkdir -p cassettes
+	head -c $$(( 0x$$(awk '$$1 == "fin" { print $$2 }' build/exemples/$(NOM).sym) - 0xC100 )) $< > build/exemples/$(NOM).jeu
+	build/cassette creer $(BANDE) -l $$(awk '$$1 == "debut" { print $$2 }' build/exemples/$(NOM).sym) $(if $(VOLUME),-v $(VOLUME)) build/exemples/$(NOM).jeu@C100
+endif
+essai-cassette exemple-cassette: phosquale cassette
+	./phosquale --rom libre -t $(BANDE) --turbo-tape --type-keys e $(ARGS)
+lire-cassette: build/cassette
+	build/cassette lire $(BANDE)
+test_cassette: build/cassette phosquale exemples build/INVASION.CMD
+	sh tests/test_cassette.sh build/cassette ./phosquale
 test_exemples: $(B)/test_exemples exemples
 	$(B)/test_exemples build/exemples
 # SQDOS, le DOS libre : make dos fait build/dos/systeme.imd, make sqdos le démarre
@@ -175,7 +191,7 @@ test-sbasic: $(B)/phosquale
 	sh tests/test_sbasic.sh $<
 test-libre: $(B)/phosquale
 	sh tests/test_libre.sh $<
-tests: $(TESTS) $(PADS) test_exemples test_invasion test_sqdos test-cli test-rom test-flex test-sbasic test-libre
+tests: $(TESTS) $(PADS) test_exemples test_cassette test_invasion test_sqdos test-cli test-rom test-flex test-sbasic test-libre
 clean:
 	rm -rf build phosquale rom/moniteur.bin
 -include $(shell find build -name '*.d' 2>/dev/null)

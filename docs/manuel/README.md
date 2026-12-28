@@ -314,8 +314,27 @@ La place prise s'affiche à chaque construction : `invasion   C100-E5FF  pris 84
 ## 9. Cartouche, cassette, disquette
 
 - **Cartouche** : `make exemple` en fabrique une, `build/exemples/NOM.rom`. Pour un vrai Squale, il faudrait la graver dans une mémoire et une carte cartouche ; ce n'est pas essayé.
-- **Cassette** : `make exemple-cassette NOM=bouge` écrit `build/exemples/bouge.wav`, un son à enregistrer sur une bande, et le charge dans l'émulateur. Sur la machine : `E` à l'invite `*`, puis lecture.
+- **Cassette** : `make cassette NOM=bouge` fabrique une bande, voir ci-dessous.
 - **Disquette** : voir comment le fait Invasion, `jeux/invasion/disquette.asm` et le `Makefile`.
+
+### Fabriquer une cassette
+
+Une cassette est un fichier de son `.wav`, rangé dans `cassettes/`. L'outil relit chaque bande qu'il vient d'écrire et ne la garde que si le programme y est entier.
+
+| Commande | Effet |
+|---|---|
+| `make cassette NOM=bouge` | met `exemples/bouge.asm` en cassette |
+| `make essai-cassette NOM=bouge` | la même chose, puis la charge et la lance dans l'émulateur |
+| `make lire-cassette BANDE=cassettes/bouge.wav` | dit ce que contient une bande, même enregistrée par un vrai Squale |
+| `make cassette FICHIER=INVASION.CMD` | un programme FLEX ou SQDOS : ses adresses sont dans le fichier. Il se charge, mais ne marche sans disquette que s'il n'appelle pas le DOS |
+| `make cassette FICHIER=jeu.bin ADRESSE=C100 LANCEMENT=C12E` | un autre programme ; sans `LANCEMENT`, il commence à `ADRESSE` |
+
+Ajouter `VOLUME=80`, de 1 à 100, si le magnétophone reçoit un son trop faible ou trop fort ; 60 sans indication. Une bande dure environ 9 secondes par Ko, plus 3 secondes et demie.
+
+**Vers un vrai Squale** : brancher la sortie casque de l'ordinateur sur l'entrée du magnétophone et enregistrer pendant la lecture du `.wav`, sans autre son ni effet. Sur le Squale, taper `E` à
+l'invite `*`, puis lancer la bande. Garder le `.wav` : le MP3 peut abîmer le signal. Ce branchement n'a pas été essayé, seulement l'émulateur.
+
+L'outil seul, `build/cassette`, met aussi plusieurs morceaux sur une bande (`creer jeu.wav -l C12E jeu.bin@C100 images.bin@4000`) et range dans un dossier ceux d'une bande (`lire bande.wav dossier`).
 
 ## 10. Aller plus loin
 
