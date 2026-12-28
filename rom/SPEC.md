@@ -260,7 +260,7 @@ couleurs de chaque caractère** : le plus simple est de garder en RAM le code et
 ## 7. Démarrage
 
 1. À froid (RESET) : ORCC #$50, piles, RAM du système, vecteurs, puces ; unités : 0 et 1 lecteurs 0 et 1, 2 cartouche, 3 non configurée.
-2. Un titre, propre à cette ROM : `SQLMON`, sa version et son auteur [C]. Pas de marque ni de texte de l'original.
+2. Un titre, propre à cette ROM : `SQLMON`, sa version, son auteur et sa licence [C]. Pas de marque ni de texte de l'original.
 3. Cartouche : lire ses 256 premiers octets vers $C100. S'ils ne valent pas tous $FF, sauter en $C100 [C].
 4. Sinon, si la carte contrôleur répond (écrire puis relire $F08A), lire piste 0, secteur 1 de l'unité 0 vers $C100 ; si la lecture réussit, sauter en $C100. Le secteur est exécuté sans contrôle de son contenu.
 5. Sinon l'invite `*`.

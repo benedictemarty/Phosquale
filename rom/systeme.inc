@@ -236,4 +236,4 @@ lance   orcc    #$50
 
 vecteurs fdb    C0.rti,C0.rti,C0.rti,C0.rti,C0.swi,C0.rti
 musdep  fcb     4,4,0,5,9
-titre   fcb     "SQLMON 2026.1 PAR BMARTY",13,10,4
+titre   fcb     "SQLMON 2026.1 PAR BMARTY - EUPL 1.2",13,10,4

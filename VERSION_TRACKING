@@ -13,3 +13,4 @@
 0.9.0  2026-12-28  Modem relié à une adresse TCP, cartouche terminal
 0.9.1  2026-12-28  Terminal : touches de SQTEL ; modem sans regroupement des caractères
 0.10.0  2026-12-28  SQLMON 2026.1, moniteur libre intégré ; choix de la ROM dans le menu F1
+0.10.1  2026-12-28  SQLMON : licence EUPL 1.2 dans le titre

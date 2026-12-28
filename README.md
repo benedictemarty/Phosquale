@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.10.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.10.1** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -153,7 +153,7 @@ comme dans les images de FLEX) et `.imd` (ImageDisk). Un `.dsk` ou un `.imd` dé
 
 ## Sources et licence
 
-EUPL-1.2. Le schéma et les relevés du matériel sont de Jean-François Del Nero (https://github.com/jfdelnero/Apollo_7_Squale). La matrice du
+EUPL-1.2, SQLMON compris. Le schéma et les relevés du matériel sont de Jean-François Del Nero (https://github.com/jfdelnero/Apollo_7_Squale). La matrice du
 clavier et les commandes de l'EF9365 viennent de la lecture des pilotes de MAME (Miodrag Milanovic, Jean-François Del Nero, BSD-3-Clause),
 dont aucun code n'est repris. `include/font5x7.h` vient de Phosphoric, ainsi que `include/font.h`, la police du menu : unscii-8 de Viznut (domaine public),
 icônes sous licence zlib.
