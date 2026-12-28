@@ -20,8 +20,8 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_rom_libre
 
-.PHONY: all run demo jeu abysses invader test_abysses dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
-all: phosquale cartouches/terminal.rom cartouches/abysses.rom
+.PHONY: all run demo jeu abysses invader invader-cassette invader-disquette supports test_abysses dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
+all: phosquale cartouches/terminal.rom cartouches/abysses.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
 $(B)/phosquale: $(COREO) $(APPO)
@@ -57,14 +57,50 @@ build/dos/asmram: tools/asmram.c tools/asm6809.c
 cartouches/abysses.rom: jeux/abysses/abysses.asm build/dessins.inc build/dos/asmram
 	@mkdir -p cartouches
 	build/dos/asmram $< $@ -r C100 DFFF -z abysses C100 DFFF -s build/abysses.sym -L build/abysses.lst
-test_abysses: $(B)/test_abysses cartouches/abysses.rom
+test_abysses: $(B)/test_abysses $(B)/test_supports cartouches/abysses.rom supports
 	$(B)/test_abysses cartouches/abysses.rom build/abysses.sym
+	$(B)/test_supports build/abysses.jeu build/abysses.sym cassettes/abysses.wav disquettes/abysses.imd build/abysses-sqdos.imd
+# les mêmes octets en cassette, et en disquette : elle démarre seule, et ABYSSES.CMD se lance aussi depuis un DOS
+supports: cassettes/abysses.wav disquettes/abysses.imd build/abysses-sqdos.imd
+build/abysses.jeu: cartouches/abysses.rom
+	head -c $$(( 0x$$(awk '$$1 == "fin" { print $$2 }' build/abysses.sym) - 0xC100 )) $< > $@
+build/cassette: tools/cassette.c src/storage/tape.c
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ $^ -lm
+cassettes/abysses.wav: build/abysses.jeu build/cassette
+	@mkdir -p cassettes
+	build/cassette $< C100 $$(awk '$$1 == "debut" { print $$2 }' build/abysses.sym) $@
+build/ABYSSES.CMD: jeux/abysses/disquette.asm build/abysses.jeu build/dos/asmram
+	awk '$$1 == "debut" { print "lance EQU $$" $$2 }' build/abysses.sym > build/abysses.equ
+	od -An -v -tx1 build/abysses.jeu | sed 's/ \(..\)/,$$\1/g; s/^,/        FCB /' > build/abysses.fcb
+	build/dos/asmram $< $@ -l 1000 -z disquette 1000 2FFF
+disquettes/abysses.imd: build/ABYSSES.CMD | dos
+	@mkdir -p disquettes
+	build/dos/disque creer $@ -n ABYSSES -v 1 -s   # simple densité : l'amorce double densité échoue avec le moniteur d'origine
+	build/dos/disque ajouter $@ -b $< ABYSSES.CMD
+	build/dos/disque amorce $@ build/dos/amorce.bin ABYSSES.CMD
+	build/dos/disque controler $@
+build/abysses-sqdos.imd: build/ABYSSES.CMD | dos
+	cp build/dos/systeme.imd $@
+	build/dos/disque ajouter $@ -b $< ABYSSES.CMD
+# make invader (cartouche), make invader-cassette, make invader-disquette
 ifneq ($(filter abysses invader,$(MAKECMDGOALS)),)
 CART := cartouches/abysses.rom
 ROM ?= libre
 run: cartouches/abysses.rom
 endif
-abysses invader: run
+ifneq ($(filter invader-cassette,$(MAKECMDGOALS)),)
+TAPE := cassettes/abysses.wav
+ROM ?= libre
+ARGS += --turbo-tape --type-keys e
+run: cassettes/abysses.wav
+endif
+ifneq ($(filter invader-disquette,$(MAKECMDGOALS)),)
+ROM ?= libre
+ARGS += --disk disquettes/abysses.imd --protect
+run: disquettes/abysses.imd
+endif
+abysses invader invader-cassette invader-disquette: run
 # make demo, ou make run demo : flocon de __sam__ ; DEMO=intro ou DEMO=technique : cartouches de J.-F. Del Nero
 DEMO ?= flocon
 ifneq ($(filter demo,$(MAKECMDGOALS)),)

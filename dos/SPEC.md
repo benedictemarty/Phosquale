@@ -292,6 +292,9 @@ fichier du système est libre, extension SYS.
 
 ## 11. Étape 2 : écrire
 
+À corriger : avec le moniteur d'origine 2R1, la fonction 11 appelée avec B nul laisse X et Y inchangés [mesuré le 2026-12-28]. L'amorce y lit la densité : une disquette en double densité
+ne démarre donc pas. L'amorce et le système doivent trouver la densité sans X ni Y, par exemple en essayant une lecture dans chaque densité.
+
 ### Règles de sûreté [C]
 
 - Un programme arrêté au mauvais moment ne doit jamais rendre une disquette illisible, au pire perdre le fichier en cours. Ordre à la fermeture d'un fichier neuf : données, puis SIR (place libre raccourcie), puis entrée du répertoire. À l'effacement : entrée marquée, puis fin de la chaîne libre reliée, puis SIR.

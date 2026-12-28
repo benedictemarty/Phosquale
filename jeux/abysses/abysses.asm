@@ -121,7 +121,11 @@ abris   RMB 192                 ; quatre abris de 16 lignes de 3 octets
         JMP debut
         SETDP 0
 
-debut   LDS #$BF00
+; entrée directe pour la cassette et la disquette
+debut   ORCC #$50
+        CLRA
+        TFR A,DP
+        LDS #$BF00
         LDX #0
 .zero   CLR ,X+
         CMPX #$0400
