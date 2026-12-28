@@ -277,8 +277,23 @@ pages
         CMPA #4
         LBEQ demontre           ; toutes les pages vues : une partie de démonstration
         LBRA .page
-.anime  TST vue
+.anime  LDA vue
+        BEQ .inv
+        CMPA #1
         BNE .att
+        BITB #7                 ; page des points : la soucoupe scintille
+        BNE .att
+        LDX #80*256+144
+        STX pos
+        LDA #ROUGE
+        STA coul
+        TFR B,A
+        LSRA
+        LSRA
+        LSRA
+        JSR peint_s
+        BRA .att
+.inv
         BITB #31
         BNE .att
         JSR invite
@@ -1258,7 +1273,7 @@ leurre  LDA bonus
         BRA .trace
 .r      RTS
 .la     CMPA #1
-        BNE .prix
+        LBNE .prix
         LDA fente               ; deux points tous les trois pas
         BNE .r
         LDA bonusx
@@ -1268,23 +1283,24 @@ leurre  LDA bonus
         ADDA bonusd
         STA bonusx
         CMPA #18
-        BLO .part2
+        LBLO .part2
         CMPA #222
-        BHI .part2
+        LBHI .part2
 .trace  LDA #ROUGE
         STA coul
         LDA bonusx
         LDB #YBONUS
         STD pos
-        LDX #soucoupe
-        JMP dessin
+        LSRA                    ; ses lumières défilent
+        LSRA
+        JMP peint_s
 .part2  CLR bonus
         LDA #2
         JMP coupe
 .prix   DECA
         STA bonus
         CMPA #1
-        BNE .r
+        LBNE .r
         CLR bonus
         LDA bonusx
         LDB #YBONUS
@@ -1294,6 +1310,14 @@ leurre  LDA bonus
         ADDA #8
         LDB #YBONUS
         JMP efface16
+
+; soucoupe en pos, lumières selon A
+peint_s ANDA #3
+        ASLA
+        LDX #lumieres
+        LDX A,X
+        JMP dessin
+lumieres FDB soucoupe0,soucoupe1,soucoupe2,soucoupe3
 
 gagne   LDA bonusx
         LDB #YBONUS
@@ -1577,7 +1601,11 @@ dessin  JSR attente
         STA DELTAX
         STB EF
         BRA .l
-.f      RTS
+.f      CMPA #$FE               ; change de couleur
+        BNE .r
+        STB REG1
+        BRA .l
+.r      RTS
 
 ; pavés de fond en D : 12 ou 16 points de large, 8 de haut
 efface12 PSHS A
@@ -2665,7 +2693,7 @@ tfin    FCB 62,176,$22,BLANC
         FCC "TERMINE...",0
         FCB $FF
 ltitre  FCB 80,144,ROUGE
-        FDB soucoupe
+        FDB soucoupe0
         FCB 82,128,ROSE
         FDB cyclope1
         FCB 82,112,JAUNE

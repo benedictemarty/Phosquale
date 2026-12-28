@@ -74,6 +74,20 @@ static int differe(char im[256][300], int haut, int bas, int gauche)
     for (int y = haut; y < bas; y++) for (int x = gauche; x < 256; x++) { int c = im[y][x] <= '9' ? im[y][x] - '0' : im[y][x] - 'A' + 10; faux += point(x, 255 - y) != c; }
     return faux;
 }
+/* le dessin NOM de dessins.txt est à l'écran en x, y ; « # » vaut c ; rend le nombre de points faux */
+static int faux_dessin(const char *nom, int x, int y, int c)
+{
+    char l[200], n[40];
+    int w = 0, h = 0, faux = 0;
+    FILE *f = fopen("jeux/invasion/dessins.txt", "r");
+    if (!f) return 999;
+    while (fgets(l, sizeof l, f)) if (sscanf(l, "%39s %d %d", n, &w, &h) == 3 && !strcmp(n, nom)) break;
+    if (strcmp(n, nom)) { fclose(f); return 999; }
+    for (int j = h - 1; j >= 0 && fgets(l, sizeof l, f); j--)
+        for (int i = 0; i < w; i++) faux += point(x + i, y + j) != (l[i] == '.' ? FOND : l[i] == '#' ? c : l[i] - '0');
+    fclose(f);
+    return faux;
+}
 static bool lit_image(const char *nom, char im[256][300])
 {
     FILE *f = fopen(nom, "r");
@@ -209,7 +223,7 @@ int main(int argc, char **argv)
     }
     printf("  démonstration : %d images, %04X points, %d tirs\n", dem, (unsigned)pts, tirs0);
     printf("  vaisseau : %d à %d points à l'écran, %d images le trouvent en cours de dessin en mémoire\n", moins, entier, coupes);
-    CHECK_EQ(entier, 58); CHECK_EQ(moins, entier); CHECK_EQ(troue, 0);
+    CHECK_EQ(entier, 44); CHECK_EQ(moins, entier); CHECK_EQ(troue, 0);
     CHECK(dem > 1000 && dem < 2700); CHECK(pts >= 0x150); CHECK(tirs0 > 15); CHECK(gau > 100 && dro > 100);
     CHECK_EQ(o2("record"), rec0); CHECK_EQ(o("vue"), 0);
     for (int k = 0; k < 2; k++) {                                                /* une touche l'arrête ; le tir lance une vraie partie */
@@ -311,6 +325,14 @@ int main(int argc, char **argv)
     CHECK_EQ(o("nenv"), 55); CHECK_EQ(o("vies"), 3); CHECK_EQ(o2("score"), 0); CHECK_EQ(o("jx"), 32);
     CHECK_EQ(env(0)[0], 1); CHECK_EQ(env(54)[0], 3); CHECK_EQ(env(44)[2] - env(0)[2], 64); CHECK_EQ(abris(), 0);
 
+    /* dessins en deux couleurs */
+    CHECK(attend()); CHECK_EQ(faux_dessin("vaisseau", o("jx"), 32, 5), 0);
+    static const char *const sorte[4] = {"", "drone", "robot", "cyclope"};
+    static const int teinte[4] = {0, 4, 1, 2};
+    for (int i = 0; i < 55; i++) { char d[20]; uint8_t *e = env(i); int bons = 0; for (int p = 1; p < 3; p++) { snprintf(d, sizeof d, "%s%d", sorte[e[0]], p); bons += !faux_dessin(d, e[1], e[2], teinte[e[0]]); } CHECK_EQ(bons, 1); }
+
+    images(1, 0);
+
     /* 60 pas par seconde pour 50 images ; un envahisseur par pas ; le vaisseau avance d'un point par pas */
     int t0 = o2("tictac"), i0 = o2("images"), f0 = (int)m->frames, x0 = o("jx");
     images(100, DROITE);
@@ -382,7 +404,10 @@ int main(int argc, char **argv)
     demarre(argv[1]); sans_tirs(); commence(); t0 = o2("tictac");
     CHECK(o2("bonus_t") <= 1536 && o2("bonus_t") > 1500);
     met2("bonus_t", 2); images(10, 0); CHECK_EQ(o("bonus"), 0); met("refy", 112); images(3, 0); CHECK_EQ(o("bonus"), 1);
-    images(60, 0); met("ntirs", 23); met("tir", 1); met("tirx", o("bonusx") + 8); met("tiry", 200); met("tirv", 200);
+    int phases = 0;                                          /* les lumières de la soucoupe défilent */
+    for (int i = 0; i < 40; i++) { images(1, 0); if (!attend()) continue; int ph = -1; for (int k = 0; k < 4; k++) { char d[20]; snprintf(d, sizeof d, "soucoupe%d", k); if (!faux_dessin(d, o("bonusx"), 208, 3)) ph = k; } CHECK(ph >= 0); if (ph >= 0) phases |= 1 << ph; }
+    CHECK_EQ(phases, 15);
+    images(5, 0); met("ntirs", 23); met("tir", 1); met("tirx", o("bonusx") + 8); met("tiry", 200); met("tirv", 200);
     images(3, 0); CHECK(o("bonus") > 1); CHECK_EQ(o2("score"), 0x300);
     images(80, 0); CHECK_EQ(o("bonus"), 0);
     for (int x = 20; x < 236; x++) for (int y = 208; y < 216; y++) if (point(x, y) != FOND) { CHECK_EQ(x, -1); x = 300; break; }

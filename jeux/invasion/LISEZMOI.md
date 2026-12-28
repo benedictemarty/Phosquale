@@ -24,7 +24,7 @@ Depuis SQDOS, le jeu prend la place du système : en le quittant on revient au m
 | Fichier | Contenu |
 |---|---|
 | `invasion.asm` | le jeu, 8 Ko, chargé en C100 |
-| `dessins.txt` | les dessins, en points ; `tools/dessins.c` les convertit en traits pour l'EF9365 |
+| `dessins.txt` | les dessins, en points, avec leurs couleurs ; `tools/dessins.c` les convertit en traits pour l'EF9365 |
 | `musique.asm` | musique du titre, originale : 16 mesures à trois voix, en boucle |
 | `titre.txt` | l'image du titre, un chiffre hexadécimal par point : la couleur de REG1 |
 | `credits.txt` | l'image des crédits, de même |
