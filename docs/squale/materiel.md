@@ -55,6 +55,32 @@ PIA y répondent ensemble (p=277075, p=277618).
   l'octet suivant attend le bit 7 de `$F04B`, effacé en lisant `$F04A`. SBASIC ajoute un octet nul après chaque fin de ligne.
 - Imprimante d'origine : Mannesmann Tally MT-80, compatible Epson FX-80 (p=276063, p=276384).
 
+## Extensions annoncées par Apollo 7
+
+Fiches commerciales reproduites par Vieux Ordis (pages 6 à 8). Des annonces : seule la carte disquettes est attestée par un schéma.
+
+| Extension | Ce qu'en dit Apollo 7 |
+|---|---|
+| Boîtier d'extension | jusqu'à huit cartes (page 6) ou six (page 7), et l'alimentation de deux lecteurs de disquettes |
+| Carte disquettes | deux lecteurs de 13 cm, simple ou double densité ; livrée avec le système de disque et un BASIC compatible avec celui sur cassette |
+| Lecteur 13 cm double face | 320 Ko ; le simple face de 160 Ko est rayé |
+| Carte horloge | date et heure, sur batterie ; prévue par la fonction `$3A` du moniteur, adresse inconnue |
+| Carte RS 232 C | imprimante ou modem |
+| Carte entrée analogique | seize tensions ; ce sont les canaux 4 à 19 de la fonction `$38`, en `$F090` |
+| Carte IEEE 488 | appareils de mesure, table traçante |
+| Carte RAM 256 K | simule un lecteur de disquettes |
+| Adaptateur téléphonique avec logiciel | terminal Minitel, sans doute SQTEL |
+
+## Fiche commerciale de l'unité centrale
+
+Pages 1 à 4 des mêmes fiches. ROM de 4 Ko, donc antérieures à SQMON V2.
+
+- 6809, « 1 MHz » (875 kHz d'après le schéma), 96 Ko dont 32 pour l'écran, corrigé à la main sur un autre nombre ; modem 1200/75 ajouté à la main.
+- Clavier : 55 touches, répétition automatique, bip de frappe, codes de couleur. Son : trois voies, cinq octaves, bruit.
+- Cassette à 1 200 bauds. Disquettes de 5 pouces, 160 ou 320 Ko, 40 pistes, « /80 » ajouté à la main, 250 Kbit/s.
+- SBASIC : entiers de -32768 à 32767, réels de 10^-155 à 10^155, 15 chiffres, 125 fonctions et opérateurs.
+- 500 x 175 x 30 à 95 mm, 3 kg, ABS, alimentation intégrée. 3 450 F TTC avec cordon Péritel, une cassette de jeux, une cassette SBASIC et sa documentation.
+
 ## Refaire la carte
 
 - Schéma et circuit imprimé KiCad : dépôt de J.-F. Del Nero. Une copie d'après scans fonctionne, après correction d'une dizaine d'erreurs de recopie (p=272660).

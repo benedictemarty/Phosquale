@@ -63,3 +63,8 @@ la face 1. Après un démarrage manqué, les unités 0 et 1 sont les deux premie
 | `SWI 44`, `45`, `46`, `48` | attendre un octet, en envoyer un, octet présent ?, émission libre ? (les deux derniers : BNE si oui) |
 
 L'effacement et le défilement du moniteur durent plus qu'un caractère à 1 200 bauds : un programme doit vider l'ACIA pendant ce temps.
+
+## Touches ✔
+
+Mesuré dans Phosquale en tenant une touche. La fiche commerciale annonce un bip à chaque frappe : ni le 1.2B ni le 2R1 n'écrivent dans le générateur de son à ce moment.
+Répétition : 1.2B, après 13 images, puis toutes les 4 (12 par seconde) ; 2R1, toutes les 22 ou 23 images (un peu plus de 2 par seconde).

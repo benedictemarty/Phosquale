@@ -4,6 +4,8 @@
 #include "modem.h"
 #include <errno.h>
 #include <netdb.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,9 +42,11 @@ static void *call(void *arg)
     if (!getaddrinfo(c->host, c->port, &hints, &list))
         for (struct addrinfo *a = list; a && fd < 0; a = a->ai_next) {
             struct timeval t = {TIMEOUT, 0};
+            int now = 1;
             fd = socket(a->ai_family, a->ai_socktype | SOCK_CLOEXEC, a->ai_protocol);
             if (fd < 0) continue;
             setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &t, sizeof t);
+            setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &now, sizeof now);      /* à 75 bauds, ne pas attendre pour grouper */
             if (connect(fd, a->ai_addr, a->ai_addrlen)) { close(fd); fd = -1; }
         }
     if (list) freeaddrinfo(list);

@@ -6,7 +6,7 @@
 #include <string.h>
 
 enum { ORG = 0xC100, SIZE = 1024, STATE = ORG + SIZE };       /* variables juste après le programme */
-enum { MINITEL = STATE, SKIP, MOSAIC, LAST, REPEAT, POS, COUNT, BACK, ROW, COL, ROW0, COL0, HEAD, TAIL, RING = 0xC600 };
+enum { MINITEL = STATE, SKIP, MOSAIC, LAST, REPEAT, POS, COUNT, BACK, ROW, COL, ROW0, COL0, HEAD, TAIL, ESCAPE, RING = 0xC600 };
 /* COUNT : caractères LAST encore à écrire ; BACK : puis revenir en ROW0, COL0 ; ROW, COL : curseur, depuis 1 */
 static uint8_t rom[SIZE];
 static int pc = ORG, errors;
@@ -47,7 +47,7 @@ static void program(void)
     swi(0x00); op(ANDA, 0x5F);
     ext(CLRE, MINITEL); op(CMPA, 'O'); br(BNE, "regle"); ext(0x7C, MINITEL);  /* INC */
     L("regle");
-    ext(CLRE, SKIP); ext(CLRE, MOSAIC); ext(CLRE, LAST); ext(CLRE, REPEAT); ext(CLRE, POS); ext(CLRE, COUNT); ext(CLRE, BACK); ext(CLRE, HEAD); ext(CLRE, TAIL);
+    ext(CLRE, SKIP); ext(CLRE, MOSAIC); ext(CLRE, LAST); ext(CLRE, REPEAT); ext(CLRE, POS); ext(CLRE, COUNT); ext(CLRE, BACK); ext(CLRE, HEAD); ext(CLRE, TAIL); ext(CLRE, ESCAPE);
     message("appel");
     op(LDAI, 0x22); swi(0x47);                               /* 7 bits, parité paire, 1 arrêt */
     op(LDAI, 0x42); swi(0x47);                               /* prend la ligne, émission à 75 bauds (bit 4 de REG1 à 0) */
@@ -75,12 +75,23 @@ static void program(void)
     L("r1"); b(RTS);
     L("vide");
     ext(LDAE, 0xF050); op(BITA, 4); br(BNE, "coupe");
-    swi(0x03); br(BEQ, "boucle"); swi(0x00); op(CMPA, 27); br(BEQ, "fin");
+    swi(0x03); br(BEQ, "suite"); swi(0x00);
+    ext(TSTE, ESCAPE); br(BNE, "apres"); op(CMPA, 27); br(BNE, "touche");
+    ext(INCE, ESCAPE);                                       /* Échap : la touche suivante dira laquelle ; on reçoit toujours */
+    L("suite"); to(JMP, "boucle");
+    L("apres"); ext(CLRE, ESCAPE);
+    b(0x1F); b(0x89); b(0xCA); b(0x90);                      /* TFR A,B ; ORB #$90 : chiffre, ou son signe si le clavier est verrouillé, en $B1-$B9 */
+    b(0xC1); b(0xB1); br(BEQ, "fin");                        /* CMPB : Échap 1, Connexion/Fin */
+    ext(TSTE, MINITEL); br(BNE, "code");
+    b(0x34); b(0x02); op(LDAI, 27); swi(0x45); b(0x35); b(0x02); br(BRA, "emet");      /* texte : Échap puis la touche */
+    L("code"); b(0x1F); b(0x98);                             /* TFR B,A */
+    L("touche");
     ext(TSTE, MINITEL); br(BEQ, "emet");
     to(LDXI, "touches");                                     /* touche, puis code de fonction ; 0 : fin */
-    L("cherche"); b(0x6D); b(0x84); br(BEQ, "emet");         /* TST ,X */
+    L("cherche"); b(0x6D); b(0x84); br(BEQ, "autres");       /* TST ,X */
     b(0xA1); b(0x81); br(BEQ, "fonction"); br(BRA, "cherche");                /* CMPA ,X++ */
     L("fonction"); op(LDAI, 0x13); swi(0x45); b(0xA6); b(0x1F);               /* SEP, puis LDA -1,X */
+    L("autres"); b(0x4D); br(0x2B, "suite");                 /* TSTA, BMI : ni caractère ni fonction */
     L("emet"); swi(0x45); to(JMP, "boucle");
     L("coupe"); message("coupure"); br(BRA, "raccroche");
     L("fin"); message("adieu");
@@ -156,9 +167,10 @@ static void program(void)
     b(0x0E); b(MOSAIC - STATE); b(1); b(0x0F); b(MOSAIC - STATE); b(0); b(0x12); b(REPEAT - STATE); b(1); b(0x13); b(SKIP - STATE); b(1);
     b(0x19); b(SKIP - STATE); b(1); b(0x1B); b(SKIP - STATE); b(0xFF); b(0x1F); b(POS - STATE); b(2); b(0);
     L("couleurs"); b(7); b(3); b(5); b(1); b(6); b(2); b(4); b(0);
-    L("touches");                                            /* Envoi, Retour, Suite, Correction, Répétition, Guide, Annulation, Sommaire, Fin */
-    b(13); b('A'); b(11); b('B'); b(10); b('H'); b(127); b('G'); b(18); b('C'); b(7); b('D'); b(1); b('E'); b(19); b('F'); b(6); b('I'); b(0);
-    text("titre", "TERMINAL\r\n\nEchap raccroche\r\nMinitel (O/N) ? ");
+    L("touches");                                            /* celles de SQTEL, d'après sa page d'aide ; $B2-$B9 : Échap 2 à 9 */
+    static const uint8_t keys[] = {13, 'A', 11, 'B', 10, 'H', 8, 'G', 127, 'E', 0xB2, 'E', 0xB3, 'G', 0xB4, 'C', 0xB6, 'F', 0xB7, 'D', 0xB8, 'B', 0xB9, 'H', 0};
+    for (size_t i = 0; i < sizeof keys; i++) b(keys[i]);
+    text("titre", "TERMINAL\r\n\nEchap 1 raccroche\r\nMinitel (O/N) ? ");
     text("appel", "\r\nAppel...\r\n");
     text("coupure", "\r\nLigne coupee. Une touche...");
     text("adieu", "\r\nRaccroche. Une touche...");

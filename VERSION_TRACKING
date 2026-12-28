@@ -10,3 +10,5 @@
 0.6.0  2026-12-28  Instantanés : menu F1, F2 et F4, --state et --save-state
 0.7.0  2026-12-28  Imprimante : texte ou pages Epson, menu F1, --printer
 0.8.0  2026-12-28  Crayon optique à la souris, --pen
+0.9.0  2026-12-28  Modem relié à une adresse TCP, cartouche terminal
+0.9.1  2026-12-28  Terminal : touches de SQTEL ; modem sans regroupement des caractères

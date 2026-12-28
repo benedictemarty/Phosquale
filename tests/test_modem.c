@@ -103,12 +103,25 @@ static void test_terminal(void)
     for (int row = 1; row <= 24; row += 2) whole += ink(row, 4, 0) == ink(1, 1, 0) && ink(row, 5, 0) == ink(1, 1, 0) && ink(row, 8, 0) > 5 && !ink(row, 9, 0) && !ink(row, 39, 0) && ink(row + 1, 39, 0);
     CHECK_EQ(whole, 12); CHECK_EQ(lost, 0);
     type("a\n"); frames(40); CHECK(heard(b, 16) == 3 && !memcmp(b, "a\x13\x41", 3));       /* Ret : touche Envoi */
+    static const char keys[][4] = {"\x1B""2E", "\x1B""3G", "\x1B""4C", "\x1B""6F", "\x1B""7D", "\x1B""8B", "\x1B""9H", "\x7F""E", "\x1B#G"};     /* celles de SQTEL */
+    for (size_t i = 0; i < sizeof keys / sizeof *keys; i++) {
+        char t[4] = "";
+        size_t n = strlen(keys[i]) - 1;
+        memcpy(t, keys[i], n); type(t); frames(40);
+        CHECK(heard(b, 16) == 2 && b[0] == 0x13 && b[1] == keys[i][n]);
+    }
+    type("\x1B""0"); frames(40); CHECK(heard(b, 16) < 0);                                    /* Échap 0, archivage : absent */
+    SAY("\x0C"); type("\x1B"); SAY("H"); frames(30); CHECK(ink(1, 1, 0) > 8);               /* on reçoit en attendant le chiffre */
+    type("5"); CHECK(heard(b, 16) < 0);
+    type("\x1B""1"); CHECK_EQ(modem_state(m->modem), LINE_IDLE); CHECK_EQ(recv(peer, b, 1, 0), 0);              /* Échap 1 raccroche */
+    type("x"); type("o"); CHECK(until(LINE_OPEN)); answer(); frames(60);
     close(peer); peer = -1; frames(60); CHECK_EQ(modem_state(m->modem), LINE_IDLE);          /* le programme a raccroché */
     type("x"); type("n"); CHECK(until(LINE_OPEN)); answer(); frames(60);                      /* texte simple */
     k = 0; for (int row = 0; row < 40; row++) k += sprintf(page + k, "ligne %02d\r\n", row);
     say(page, (size_t)k); watch(500); CHECK_EQ(lost, 0); squale_screenshot(m, "build/texte.ppm");
     CHECK(ink(15, 8, 0) > 5 && !ink(3, 9, 0) && !ink(4, 9, 0) && !ink(17, 1, 0));      /* 25 lignes, effacement, puis 15 */
     type("b\n"); frames(40); CHECK(heard(b, 16) == 2 && !memcmp(b, "b\r", 2));
+    type("\x1B""xa"); frames(40); CHECK(heard(b, 16) == 3 && !memcmp(b, "\x1Bxa", 3));
 }
 
 int main(void)

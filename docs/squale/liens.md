@@ -151,3 +151,8 @@ Relevé du 2026-12-27. Les documents pris depuis sont dans [documents.md](docume
 | [copcol.zip](https://www.forum.system-cfg.com/download/file.php?id=44327) | 737 octets | [276841](https://www.forum.system-cfg.com/viewtopic.php?p=276841) |
 | [testdisks1.zip](https://www.forum.system-cfg.com/download/file.php?id=44333) | 941.26 Kio | [276852](https://www.forum.system-cfg.com/viewtopic.php?p=276852) |
 | [testdisks2.zip](https://www.forum.system-cfg.com/download/file.php?id=44334) | 996.65 Kio | [276852](https://www.forum.system-cfg.com/viewtopic.php?p=276852) |
+
+## Autour de SBASIC et de FLEX
+
+- https://sbasic.org/instructions/ : SBASIC pour Windows, en français, apparemment un descendant de celui du Squale ; il en documente le langage.
+- http://www.flexusergroup.com/flexusergroup/fug7.htm : autorisations données au FLEX User Group, dont celle de Dave Shirk, détenteur des droits de TSC sur FLEX. Rien sur l'adaptation Squale.

@@ -66,3 +66,13 @@ Aucune cassette d'époque n'est connue (p=105565). Neuf disquettes FLEX apparten
 
 - **MAME**, pilote `squale` : le plus complet. Durées de l'EF9365 non émulées (p=279823). Écrit dans les images .mfm et .mfi, pas dans les .imd (p=276852).
 - **dcsquale** (Daniel Coulom, Windows) : repris en 2025, versions jointes à p=274798 et p=276581. Ni disquette ni cassette (p=275179).
+
+## Catalogue annoncé par Apollo 7
+
+Fiche commerciale reproduite par Vieux Ordis (page 5). Annoncer n'est pas sortir : seuls SBASIC, un Forth et SQTEL (« Minitel ») sont attestés par ailleurs.
+
+- **Langages** : SBASIC et Logo, en cartouche ou cassette, « disquette » ajouté à la main ; assembleur et éditeur ; Forth et Lisp, ajoutés à la main.
+- **Applications**, sur les trois supports : traitement de texte, ARI Volume 3 D, ARI Color, gestion de fichiers, agenda, Minitel.
+- **Arcade**, cartouche et cassette : Apocalypse, Space Force, Shark, Sub Marine, Car Crash, Exocet, Fantome, Space Crash, Ricer, Star Shoot, Olympiade, Tennis, Astéroïde, Mad Max, Titanic, Panique, Alunissage.
+- **Éducatifs** : Othello, Pendu, Tour de Babel, Échecs. **Aventure** : Calixto, Sanctum, Sagor, Requin, Sous marin, Mordorak.
+- **Hatier** : orthographe, économie, allemand, sciences physiques, maths appliquées à la physique, chimie, exercices de bac.

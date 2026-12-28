@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.9.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.9.1** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -95,9 +95,19 @@ Entrée pour valider, Suppr pour débrancher) ou par `--modem HOTE:PORT`. **L'ap
 make run CART=cartouches/terminal.rom ARGS="--modem localhost:2300"
 ```
 
-Répondre `O` pour un serveur Minitel, `N` pour du texte simple. Échap raccroche. En mode Minitel, les dessins (mosaïques) restent en blanc et les accents
-sont omis. Touches : Ret Envoi, haut Retour, bas Suite, effacement Correction, Ctrl+S Sommaire, Ctrl+G Guide, Ctrl+R Répétition, Ctrl+A Annulation,
-Ctrl+F Connexion/Fin. En texte simple, une page pleine s'efface au lieu de défiler, le défilement étant trop lent pour 1 200 bauds.
+Répondre `O` pour un serveur Minitel, `N` pour du texte simple. En mode Minitel, les dessins (mosaïques) restent en blanc et les accents sont omis.
+Les touches sont celles de SQTEL, le terminal d'époque, d'après sa page d'aide :
+
+| Minitel | Squale | | Minitel | Squale |
+|---|---|---|---|---|
+| Envoi | Ret | | Sommaire | Échap 6 |
+| Connexion/Fin | Échap 1, raccroche | | Guide | Échap 7 |
+| Annulation | Échap 2 ou effacement | | Retour | Échap 8 ou haut |
+| Correction | Échap 3 ou gauche | | Suite | Échap 9 ou bas |
+| Répétition | Échap 4 | | | |
+
+Appuyer sur Échap, relâcher, puis le chiffre. L'archivage (Échap 0) et l'aide (flèche droite) de SQTEL n'existent pas ici. En texte simple, Échap 1 raccroche aussi, et une page
+pleine s'efface au lieu de défiler, le défilement étant trop lent pour 1 200 bauds.
 
 ## Débogueur
 
