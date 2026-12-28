@@ -14,7 +14,7 @@ fonctions
         fdb     gcrayon-$8000,gremplt-$8000,grempll-$8000,garc-$8000                            ; 30
         fdb     garcs-$8000,gtexte-$8000,gmotif-$8000,rien                                      ; 34
         fdb     manette-$8000,musique-$8000,date,kcass-$8000,rien,rien,rien,rien                ; 38
-        fdb     message,saut,hexad,ajoute,slit,semet,steste,smode,slibre                         ; 40
+        fdb     message,saut,hexad,ajoute,slit,semet,steste,smode-$8000,slibre                         ; 40
         fdb     litecho,initout                                                                 ; 49, 4A
 
 date    ldx     #DATE+2
@@ -94,38 +94,10 @@ steste  ldb     #1
 slibre  ldb     #2
 sbit    bitb    ACIAC
         jmp     rendz
-* SWI 47 : mode de l'ACIA, ligne du modem
-smode   tfr     a,b
-        andb    #$FC
-        cmpb    #$40
-        beq     .ligne
-        andb    #$F8
-        cmpb    #$20
-        bne     .rien
-        asla
-        asla
-        anda    #$1C
-        inca                    ; diviseur 16, RTS actif
-        ldb     #3
-        stb     ACIAC
-        sta     ACIAC
-        bra     .zero
-.ligne  ldb     #16             ; bits 1 et 0 vers bits 5 et 4
-        anda    #3
-        mul
-        pshs    b
-        jsr     attend
-        lda     reg1
-        anda    #$CF
-        ora     ,s+
-        jsr     ecrreg1
-.zero   clr     1,u
-.rien   rts
-
 * F103 : toutes les puces et l'écran. SWI 4A en interne.
 initout bsr     puces
         lda     #$1E            ; jaune sur bleu sombre
-        sta     couleurs
+        jsr     metsa
         jmp     modetxt
 
 * Met les puces dans leur état de départ, sans toucher à l'écran ni à REG1. Perd D, X, Y.
@@ -160,15 +132,15 @@ demarre clra
 .zero   std     ,x++
         cmpx    #VSWI3
         bne     .zero
-        ldx     #vecteurs
-        ldy     #VSWI3
-.vect   ldd     ,x++
-        std     ,y++
-        cmpy    #$F000
+        ldd     #C0.rti
+.vect   std     ,x++
+        cmpx    #$F000
         bne     .vect
         lds     #PILE
         lda     #VARS/256
         tfr     a,dp
+        ldd     #C0.swi
+        std     VSWI
         lda     #4
         sta     DATE+2
         lda     #7
@@ -176,13 +148,10 @@ demarre clra
 .mat    com     ,x+
         deca
         bne     .mat
-        ldx     #musdep
-        ldy     #octave
-        ldb     #5
-.mus    lda     ,x+
-        sta     ,y+
-        decb
-        bne     .mus
+        ldd     #$0404          ; O4 N4 S0 T5 V9
+        std     octave
+        ldd     #$0509
+        std     tempo
         lda     #1
         sta     crayon
         ldd     #2              ; unités 0 à 2 : lecteurs 0 et 1, cartouche
@@ -234,6 +203,4 @@ lance   orcc    #$50
         ldx     #CHARGE
         jmp     ,x
 
-vecteurs fdb    C0.rti,C0.rti,C0.rti,C0.rti,C0.swi,C0.rti
-musdep  fcb     4,4,0,5,9
-titre   fcb     "SQLMON 2026.1 PAR BMARTY - EUPL 1.2",13,10,4
+titre   fcb     "SQLMON 2026.2 PAR BMARTY - EUPL 1.2",13,10,4

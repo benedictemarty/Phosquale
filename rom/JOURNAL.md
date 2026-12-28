@@ -2,22 +2,24 @@
 
 ## Fichiers lus
 
-- `SPEC.md` (quatre versions ; les deux dernières précisent SWI 20, 36, 39, 3B et le code 01, puis corrigent les durées de la musique), `MATERIEL.md`, `exemple.c`, `asm6809.c`.
+- `SPEC.md` (cinq versions ; la troisième et la quatrième précisent SWI 20, 36, 39, 3B et le code 01, puis corrigent les durées de la musique ; la dernière ajoute les 64 colonnes, section 6.1), `MATERIEL.md`, `exemple.c`, `asm6809.c`.
 - `src/machine.c`, `src/video/ef9365.c`, `src/io/` : `keyboard.c`, `wd1770.c`, `acia6850.c`, `pia6821.c`, le début de `printer.c` ; `src/audio/ay8910.c`, `src/storage/` : `disk.c`, `tape.c`, la fin de `state.c` ; le début de `src/cpu/m6809.c`.
 - `include/` : les en-têtes de ces fichiers, `squale.h`, `modem.h`, le début de `font5x7.h`.
 - Pas lus : `src/bootrom.c`, l'interface, le débogueur. Rien hors du dossier.
 
 ## Organisation
 
-- `moniteur.asm` inclut : `variables.inc`, `commun.inc` (assemblé dans les deux banques), puis en banque 0 `systeme.inc`, `texte.inc`, `clavier.inc`, `commandes.inc`, et en banque 1 `disque.inc`, `graphique.inc`, `divers.inc`.
+- `moniteur.asm` inclut : `variables.inc`, `commun.inc` (assemblé dans les deux banques), puis en banque 0 `systeme.inc`, `texte.inc`, `texte64.inc`, `clavier.inc`, `commandes.inc`, et en banque 1 `disque.inc`, `graphique.inc`, `divers.inc`, `police.inc`.
+- **64 colonnes** : `texte64.inc` tient les cases et les couleurs, `police.inc` dessine (trois octets par caractère, un par colonne). Un pavé de 4 x 4 agrandi deux fois en hauteur efface la case, puis un vecteur vertical trace chaque suite de points. La banque 0 appelle la banque 1 par `.vers1`, dans le bloc commun.
+- RAM en 64 colonnes, à la place des cases du 40 : trois octets par ligne (deux jeux de couleurs, un état), puis 1 600 cases d'un octet, code sur 7 bits et jeu au bit 7.
 - Bloc commun en $F100 : entrées directes, répartiteur, changement de banque, interruptions. $FFF0 vaut $00 ou $80 : c'est ainsi que le code sait dans quelle banque il est. Un SWI rend la banque trouvée à l'entrée.
 - Les entrées directes bâtissent la même pile qu'un SWI et ne passent pas par le vecteur $EFFC.
-- RAM : pile $E600-$E707 (S de départ $E6C8), cases de l'écran $E708-$EED7 (code et couleurs), graines du remplissage et zone de travail $EED8-$EF5F, variables $EF60-$EFBC.
+- RAM : pile $E600-$E707 (S de départ $E6C8), cases de l'écran $E708-$EED7 (code et couleurs), graines du remplissage et zone de travail $EED8-$EF5F, variables $EF60-$EFBE.
 - Un appel se sert de moins de 100 octets de la pile de l'appelant. Les masques de l'appelant sont rétablis pendant le SWI.
 
 ## Octets libres
 
-Banque 0 : 547. Banque 1 : 502.
+Banque 0 : 1. Banque 1 : 1. Pour loger les 64 colonnes, du code a été resserré sans changer d'effet (accents aux fins communes, SWI 47 passé en banque 1, petites réécritures). Toute addition demandera d'abord de la place.
 
 ## Choix faits quand la spécification se tait
 
@@ -45,12 +47,20 @@ Banque 0 : 547. Banque 1 : 502.
 - **Air d'essai** : 1,70 s mesurée, pour 1,7 s demandée. La contradiction de la version précédente de la spécification est levée.
 - **Commande M** : la page $F000-$F0FF est montrée à $FF sans être lue.
 - **D** : le message d'échec est « Disquette illisible ».
+- **$1F en 64 colonnes** : le code qui suit un autre `$1F` est traité comme le premier, donc `$1F $1F $36` change la largeur. Demander la largeur déjà en service efface l'écran.
+- **06 en 40 colonnes** : une colonne nulle reste une fenêtre impossible.
+- **Couleurs en 64 colonnes** : quand le curseur passe sur une case, elle est redessinée dans les couleurs que sa ligne a gardées. Un défilement de fenêtre plus étroite que l'écran redessine toute la fenêtre et mêle les jeux de la ligne qui monte à ceux de la ligne qui la reçoit.
+- **Police** : 0 rond, O carré, Q carré à queue ; N en forme de porte, la moins réussie des lettres, mais distincte de M, H et W.
 
 ## Écarts et limites connus
 
-- **Accents** : LF prend jusqu'à 2 665 cycles quand le curseur quitte ou couvre un accent (718 sur du vide, 988 sur du texte, pour 1 000 permis). Un écran fait seulement d'accents défile en 801 000 cycles ; avec un accent sur 25 caractères, 193 000 (200 000 permis).
+- **Accents** : LF prend jusqu'à 2 604 cycles quand le curseur quitte ou couvre un accent (723 sur du vide, 993 sur du texte, pour 1 000 permis). Un écran fait seulement d'accents défile en 800 000 cycles ; avec un accent sur 25 caractères, 193 000 (200 000 permis).
+- **Durées en 64 colonnes** (cycles) : **deux limites ne sont pas toujours tenues.** Caractère : 1 381 en moyenne sur une case vide, mais 1 806 au pire, pour 1 500 permis ; jusqu'à 2 636 devant un caractère, car le curseur oblige à redessiner la case voisine. LF : 1 311 sur du vide, mais 2 452 quand le curseur quitte et couvre du texte, pour 1 500 permis. L'essai `durees64` contrôle donc la moyenne et un plafond de 1 900 pour le caractère, et le LF sur du vide ; il affiche le reste. L'attente de la puce compte pour moins d'un cinquième : le reste est la préparation et la recherche des suites de points. Une police rangée par suites de points irait plus vite, mais elle ne tient pas dans la place qui reste.
+- Tenues : défilement d'un listage 349 773 (350 000 permis, marge presque nulle), page pleine de 1 003 687 à 1 052 666 (1 200 000), effacement 90 107 (130 000).
+- **Durées en 40 colonnes**, avant et après cet ajout : caractère 1 708 et 1 735 ; LF sur du vide 718 et 723, sur du texte 988 et 993 ; défilement 192 763 et 192 076 ; effacement 80 044 et 80 000.
 - **Remplissages** : 2,5 s pour l'écran entier, 51 s pour un peigne de 128 dents. Environ 1 070 graines tiennent en RAM ; les graines périmées sont retirées quand la place manque. Au-delà, le remplissage est incomplet : constaté sur des semis de points au hasard (de 78 à 98 % de la zone) et sur une grille d'un point sur deux (53 %). Il finit toujours et ne déborde pas.
-- **Remplissage et texte** : un très gros remplissage prend la place des cases du bas de l'écran ; elles redeviennent des espaces quand elles sont redessinées, et deux cases voisines dans cet état ne sont pas repeintes par un défilement.
+- **Remplissage et texte, en 64 colonnes** : les cases prises par un gros remplissage sont remises à espace à la fin.
+- **Remplissage et texte, en 40 colonnes** : un très gros remplissage prend la place des cases du bas de l'écran ; elles redeviennent des espaces quand elles sont redessinées, et deux cases voisines dans cet état ne sont pas repeintes par un défilement.
 - **Arcs** : segments de trois degrés, à 1,25 point près (plus 0,08 % du rayon).
 - **Cloche et Shift** : tout ce qui touche au clavier demande qu'un programme lise ou teste ; une touche appuyée et relâchée pendant un long calcul est perdue.
 - Rien n'a été essayé sur une vraie machine.
@@ -63,4 +73,6 @@ Banque 0 : 547. Banque 1 : 502.
 
 ## Essais
 
-`essai.c` : 18 groupes, 48 075 472 contrôles (surtout le mélangeur, à chaque instruction pendant les notes). Un nom de groupe en second paramètre n'exécute que lui, avec quelques mesures. Contre-épreuve pour Shift : sans la relecture de l'AY après les rebonds, les essais du clavier échouent. De même, en remettant une à une les anciennes versions de SWI 3B, de la musique, de SWI 20, de 01 et de SWI 36, `essai` échoue à chaque fois.
+`essai.c` : 20 groupes, 48 375 711 contrôles (surtout le mélangeur, à chaque instruction pendant les notes). Un nom de groupe en second paramètre n'exécute que lui, avec quelques mesures. Contre-épreuve pour Shift : sans la relecture de l'AY après les rebonds, les essais du clavier échouent. De même, en remettant une à une les anciennes versions de SWI 3B, de la musique, de SWI 20, de 01 et de SWI 36, `essai` échoue à chaque fois.
+
+Les groupes `colonnes` et `durees64` couvrent les 64 colonnes : l'écran est comparé point par point à un modèle, sur des suites choisies puis au hasard. `police.png` est une copie d'écran, agrandie trois fois.

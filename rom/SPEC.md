@@ -257,6 +257,30 @@ Après la dernière colonne, le curseur passe tout de suite au début de la lign
 Durées à ne pas dépasser, en cycles, trois fois celles de l'original [O] : caractère 1 900, LF simple 1 000, défilement de tout l'écran 200 000, effacement 130 000. **Le défilement doit garder les
 couleurs de chaque caractère** : le plus simple est de garder en RAM le code et les couleurs des 1 000 cases et de redessiner celles qui changent.
 
+### 6.1 Mode 64 colonnes [C, n'existe pas sur l'original]
+
+25 lignes de 64 colonnes, cases de 4 x 9 points : x = 4 x (colonne - 1), y comme en 40 colonnes (haut du caractère à 9 x ligne - 1). Le dessin occupe 3 points de large, 7 de haut, plus une rangée pour les
+jambages (g j p q y et la virgule) ; le quatrième point reste au fond. Police propre à cette ROM, pour $20 à $7E, majuscules et minuscules distinctes ; les confusions à éviter en
+priorité : 0 O, 1 l I, 5 S, 8 B, 2 Z, u v, M N H W. $7F : pavé grisé. $80-$93 : la lettre sans accent (¿ donne ?, ¡ donne !, ° et § au mieux).
+
+| Entrée | Effet |
+|---|---|
+| `$1F` puis `$36` (« 6 ») | passe en 64 colonnes : fenêtre entière, écran effacé dans la couleur de fond, curseur en haut à gauche ; couleurs, mode rouleau ou page et curseur visible ou non gardés |
+| `$1F` puis `$34` (« 4 ») | revient en 40 colonnes, de même |
+| `$1F` puis autre chose | `$1F` est ignoré et l'autre code est traité normalement, comme sur l'original |
+| commande `W` à l'invite | passe de 40 à 64 colonnes et inversement, puis remontre l'invite |
+
+RESET et la commande R reviennent en 40 colonnes. F103, F100, SWI 09, 20, 21, 22 et le lancement d'un programme (G, E, D) gardent la largeur : `W` puis `D` lance donc FLEX en 64 colonnes.
+
+En 64 colonnes, tout le reste de la section 6 vaut, avec 64 au lieu de 40. Particularités :
+
+- 01 : colonne prise modulo 64, 0 valant 64 (`$40` et `$80` : colonne 64) ; 02 rend la colonne + $40, donc $41 à $80 ; 06 : colonne de gauche 0 comme 1, de droite 0 comme 64.
+- Couleurs : chaque ligne garde deux jeux (texte et fond) au plus. Un troisième jeu sur la même ligne remplace le plus anciennement introduit des deux : les caractères qui l'avaient restent
+  tels quels à l'écran, et prennent la nouvelle couleur quand un défilement les redessine. Un défilement garde les deux jeux de chaque ligne.
+- Curseur : pavé de 3 x 8 (le caractère reste lisible dessous), effacements en pavés de 4 x 8 au moins ou de toute la ligne, au choix, sans déborder d'une ligne sur l'autre.
+- Durées en cycles, à ne pas dépasser : caractère 1 500 en moyenne sur du vide (constaté : 1 381, 2 636 au pire devant du texte) ; LF simple 1 500 sur du vide (constaté : 2 452 sur du texte) ; effacement de l'écran 130 000 ; défilement d'un listage courant (25 lignes de 20 caractères différents) 350 000, d'un écran plein de texte 1 200 000.
+- Aucun octet de RAM système en plus de la zone actuelle, et rien ne change en 40 colonnes, durées comprises (à 3 % près).
+
 ## 7. Démarrage
 
 1. À froid (RESET) : ORCC #$50, piles, RAM du système, vecteurs, puces ; unités : 0 et 1 lecteurs 0 et 1, 2 cartouche, 3 non configurée.
@@ -281,6 +305,7 @@ Une lettre, minuscule ou majuscule, puis des nombres de quatre chiffres hexadéc
 | Mxxxx | montre 128 octets, 16 lignes de 8 en hexadécimal et en caractères ; flèches pour s'y déplacer, chiffres pour modifier, N page suivante, P page précédente, Q ou Échap pour sortir. Présentation libre [C] |
 | D | démarre sur la disquette, étape 4 ci-dessus ; en cas d'échec, message et invite |
 | R | redémarre à froid |
+| W | 40 ou 64 colonnes, voir 6.1 [C] |
 
 Cassette : ACIA en 8N2, diviseur 16, soit 1 200 bauds avec le bit 4 de REG1 à 1 en écriture. Écriture : RTS actif, 3 s de porteuse, les octets, attendre la fin de l'émission et 0,5 s, RTS au repos. Lecture : attendre
 la porteuse (bit DCD à 0) au plus 60 s, puis les octets ; Échap abandonne. Une perte de porteuse, une erreur de format ou 2 s sans octet : erreur. Le format : début, fin, lancement (6 octets, poids fort d'abord), données

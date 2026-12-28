@@ -156,3 +156,5 @@ Relevé du 2026-12-27. Les documents pris depuis sont dans [documents.md](docume
 
 - https://sbasic.org/instructions/ : SBASIC pour Windows, en français, apparemment un descendant de celui du Squale ; il en documente le langage.
 - http://www.flexusergroup.com/flexusergroup/fug7.htm : autorisations données au FLEX User Group, dont celle de Dave Shirk, détenteur des droits de TSC sur FLEX. Rien sur l'adaptation Squale.
+- http://www.evenson-consulting.com/swtpc/fufu_downloads.htm : disquettes FLEX une à une. Essayés le 2026-12-28 sous FLEX dans Phosquale : XBASIC (`XBASIC_2.dsk`, simple densité) et Introl C 1.50, qui compile, lie et lance un programme.
+- https://www.swcprivacy.com/flex : archive de 1 379 images et son catalogue. Celles de plus de 32 secteurs par piste ne passent pas.

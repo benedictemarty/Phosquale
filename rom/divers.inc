@@ -1,5 +1,5 @@
 * SPDX-License-Identifier: EUPL-1.2
-* Manettes, musique, cassette.
+* Manettes, musique, cassette, mode du port série.
 
 * SWI 38 : manettes et boutons ; les autres canaux rendent 0
 manette clrb
@@ -279,3 +279,31 @@ kcass   bsr     .faire
         lda     CLAVB
         bita    #4
         rts
+
+* SWI 47 : mode de l'ACIA, ligne du modem
+smode   tfr     a,b
+        andb    #$FC
+        cmpb    #$40
+        beq     .ligne
+        andb    #$F8
+        cmpb    #$20
+        bne     .rien
+        asla
+        asla
+        anda    #$1C
+        inca                    ; diviseur 16, RTS actif
+        ldb     #3
+        stb     ACIAC
+        sta     ACIAC
+        bra     .zero
+.ligne  ldb     #16             ; bits 1 et 0 vers bits 5 et 4
+        anda    #3
+        mul
+        pshs    b
+        jsr     attend
+        lda     reg1
+        anda    #$CF
+        ora     ,s+
+        jsr     ecrreg1
+.zero   clr     1,u
+.rien   rts

@@ -61,8 +61,18 @@ static void images(void)
         }
         disk_free(d);
     }
+    /* en-tête qui annonce 30 pistes pour 35 : les pistes de trop sont gardées */
+    disk_t *d = flex(10, 34, 10), *e;
+    CHECK(disk_save(d, name[0]));
+    FILE *w = fopen(name[0], "r+b");
+    fseek(w, 0x226, SEEK_SET); fputc(29, w); fclose(w);
+    e = disk_open(name[0]);
+    d->t[0][0]->s[2].data[0x26] = 29;
+    CHECK(e && disk_same(d, e) && !disk_dsk_ok(e));
+    disk_free(e);
+    disk_free(d);
     /* ce qu'un .dsk ne sait pas dire */
-    disk_t *d = flex(20, 39, 32), *e;
+    d = flex(20, 39, 32);
     d->t[5][1]->s[3].deleted = true;
     d->t[5][1]->s[4].n = 2;
     d->t[6][0]->s[0].bad = true;

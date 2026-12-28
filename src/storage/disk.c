@@ -63,6 +63,10 @@ static bool load_dsk(disk_t *d, const uint8_t *p, size_t n)
 {
     if (n % 256 || n < 3 * 256) return false;
     int all = (int)(n / 256), last = p[0x226], per = p[0x227], first = all - last * per;
+    if (per && first > per && all % per == 0) {       /* pistes non annoncées, vues sur une disquette d'époque : gardées */
+        last = all / per - 1;
+        first = per;
+    }
     if (!last || last >= DISK_TRACKS || !per || first < 3 || first > per) return false;
     bool two = per > 18;                   /* 18 secteurs de 256 octets au plus par face, en double densité */
     if (!put_track(d, 0, first, two, first == per && per > (two ? 20 : 10), p)) return false;

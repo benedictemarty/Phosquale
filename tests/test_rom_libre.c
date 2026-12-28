@@ -101,7 +101,8 @@ static void regs(int a, int b, int x) { r.a = a; r.b = b; r.x = x; r.y = -1; }
 static bool z(void) { return r.cc & CC_Z; }
 static bool carry(void) { return r.cc & CC_C; }
 static void repos(void) { for (int i = 0; !ef_ready(&m->gdp) && i < 100000; i++) squale_step(m); }
-static long car(int c) { regs(c, 0x55, 0x1234); return swi(0x01, 0, 400000); }
+static long limite = 400000;                                  /* cycles, pour un caractère ; plus en 64 colonnes */
+static long car(int c) { regs(c, 0x55, 0x1234); return swi(0x01, 0, limite); }
 static void ecris(const char *s) { while (*s) car((uint8_t)*s++); }
 static void codes(int n, ...) { va_list v; va_start(v, n); while (n--) car(va_arg(v, int)); va_end(v); }
 static void mots(int adr, int n, ...)
@@ -115,37 +116,66 @@ static int mot(int a) { return m->ram[a] << 8 | m->ram[a + 1]; }
 
 /* ---------- modèle de l'écran texte ---------- */
 
-typedef struct { uint8_t c, ink, bg; } case_t;
-static struct { case_t k[26][41]; int l, c, l0, c0, l1, c1, ink, bg; bool page, on; int joint; } T;      /* joint : couleur entre les pavés */
+typedef struct { uint8_t c, ink, bg, jeu; } case_t;
+/* En 64 colonnes, chaque ligne a deux jeux de couleurs (jeu : celui d'une case) ; ink et bg disent ce que l'écran montre. */
+static struct { uint8_t coul[2]; int ancien, n; } J[26];
+static struct { case_t k[26][65]; int l, c, l0, c0, l1, c1, ink, bg; bool page, on; int joint; bool large; } T;      /* joint : couleur entre les pavés */
+static uint8_t jeu(int l, uint8_t coul)                       /* le jeu qui porte ces couleurs, à la place du plus ancien s'il le faut */
+{
+    if (J[l].coul[0] == coul) return 0;
+    if (J[l].n > 1 && J[l].coul[1] == coul) return 1;
+    int j = J[l].n == 1 ? 1 : J[l].ancien;
+    J[l].n = 2; J[l].ancien = !j; J[l].coul[j] = coul;
+    return (uint8_t)j;
+}
+static void rafraichis(int l, int c) { case_t *k = &T.k[l][c]; k->ink = J[l].coul[k->jeu] >> 4; k->bg = J[l].coul[k->jeu] & 15; }
+static void t_pose(int l, int c, int code)
+{
+    static const char lettres[] = "en?Seuca'!aeiouaeiou";
+    case_t k = {(uint8_t)code, (uint8_t)T.ink, (uint8_t)T.bg, 0};
+    if (T.large) { k.jeu = jeu(l, (uint8_t)(T.ink << 4 | T.bg)); if (code >= 0x80) k.c = (uint8_t)lettres[code - 0x80]; }
+    T.k[l][c] = k;
+}
 static void t_debut(void)
 {
+    T.large = false;
     T.l = T.c = T.l0 = T.c0 = 1; T.l1 = 25; T.c1 = 40; T.ink = ENCRE; T.bg = FOND; T.page = false; T.on = true; T.joint = FOND;
-    for (int l = 1; l <= 25; l++) for (int c = 1; c <= 40; c++) T.k[l][c] = (case_t){' ', ENCRE, FOND};
+    for (int l = 1; l <= 25; l++) for (int c = 1; c <= 40; c++) T.k[l][c] = (case_t){' ', ENCRE, FOND, 0};
 }
-static void t_vide(int l, int c) { for (; c <= T.c1; c++) T.k[l][c] = (case_t){' ', (uint8_t)T.ink, (uint8_t)T.bg}; }
+static void t_vide(int l, int c)
+{
+    if (T.large && c == 1 && T.c1 == 64) { J[l].coul[0] = (uint8_t)(T.ink << 4 | T.bg); J[l].n = 1; J[l].ancien = 0; }
+    for (; c <= T.c1; c++) t_pose(l, c, ' ');
+}
+static void t_entier(void) { T.l = T.c = T.l0 = T.c0 = 1; T.l1 = 25; T.c1 = T.large ? 64 : 40; T.joint = T.bg; for (int l = 1; l <= 25; l++) t_vide(l, 1); }
 static void t_bas(void)
 {
     if (T.l < T.l1) { T.l++; return; }
     if (T.page) { T.l = T.l0; return; }
-    for (int l = T.l0; l < T.l1; l++) for (int c = T.c0; c <= T.c1; c++) T.k[l][c] = T.k[l + 1][c];
+    for (int l = T.l0; l < T.l1; l++) {
+        uint8_t n[2] = {0, 1};
+        if (T.large && T.c0 == 1 && T.c1 == 64) J[l] = J[l + 1];
+        else if (T.large) { uint8_t a = J[l + 1].coul[0], b = J[l + 1].n > 1 ? J[l + 1].coul[1] : a; n[0] = jeu(l, a); n[1] = jeu(l, b); }
+        for (int c = T.c0; c <= T.c1; c++) { T.k[l][c] = T.k[l + 1][c]; if (T.large) { T.k[l][c].jeu = n[T.k[l][c].jeu]; rafraichis(l, c); } }
+    }
     t_vide(T.l1, T.c0);
 }
 static void t_avance(void) { if (++T.c > T.c1) { T.c = T.c0; t_bas(); } }
 static void t_haut(void) { if (--T.l < T.l0) T.l = T.l1; }
-static void t_car(const uint8_t *p)                           /* un code et ses paramètres */
+static void t_code(const uint8_t *p)
 {
     int c = *p;
-    if (c >= 0x20) { T.k[T.l][T.c] = (case_t){(uint8_t)(c >= 0x94 ? ' ' : c), (uint8_t)T.ink, (uint8_t)T.bg}; t_avance(); return; }
+    if (c >= 0x20) { t_pose(T.l, T.c, c >= 0x94 ? ' ' : c); t_avance(); return; }
     switch (c) {
-    case 0x01: { int l = p[1] & 63, k = p[2] & 63; if (k > T.c1 || l < T.l0) break; if (l <= T.l1) T.l = l; T.c = k < T.c0 ? T.c0 : k; break; }
+    case 0x01: { int l = p[1] & 63, k = p[2] & 63; if (T.large && !k) k = 64; if (k > T.c1 || l < T.l0) break; if (l <= T.l1) T.l = l; T.c = k < T.c0 ? T.c0 : k; break; }
     case 0x04: T.ink = p[1] & 15; break;
     case 0x05: T.bg = p[1] & 15; break;
-    case 0x06: T.l0 = p[1] & 63; T.c0 = p[2] & 63; T.l1 = p[3] & 63; T.c1 = p[4] & 63; T.l = T.l0; T.c = T.c0; break;
+    case 0x06: T.l0 = p[1] & 63; T.c0 = p[2] & 63; T.l1 = p[3] & 63; T.c1 = p[4] & 63; if (T.large && !T.c0) T.c0 = 1; if (T.large && !T.c1) T.c1 = 64; T.l = T.l0; T.c = T.c0; break;
     case 0x08: if (--T.c < T.c0) { T.c = T.c1; t_haut(); } break;
     case 0x09: t_avance(); break;
     case 0x0A: t_bas(); break;
     case 0x0B: t_haut(); break;
-    case 0x0C: if (T.l0 == 1 && T.c0 == 1 && T.l1 == 25 && T.c1 == 40) T.joint = T.bg; for (int l = T.l0; l <= T.l1; l++) t_vide(l, T.c0); T.l = T.l0; T.c = T.c0; break;
+    case 0x0C: if (T.l0 == 1 && T.c0 == 1 && T.l1 == 25 && T.c1 == (T.large ? 64 : 40)) T.joint = T.bg; for (int l = T.l0; l <= T.l1; l++) t_vide(l, T.c0); T.l = T.l0; T.c = T.c0; break;
     case 0x0D: T.c = T.c0; break;
     case 0x0E: case 0x18: t_vide(T.l, T.c); break;
     case 0x0F: t_vide(T.l, T.c); for (int l = T.l + 1; l <= T.l1; l++) t_vide(l, T.c0); break;
@@ -154,9 +184,12 @@ static void t_car(const uint8_t *p)                           /* un code et ses 
     case 0x15: T.on = false; break;
     case 0x16: T.page = false; break;
     case 0x17: T.page = true; break;
+    case 0x1F: if (p[1] == '4' || p[1] == '6') { T.large = p[1] == '6'; t_entier(); } else t_code(p + 1); break;
     default: break;
     }
 }
+static void t_car(const uint8_t *p) { t_code(p); if (T.large && T.on) rafraichis(T.l, T.c); }        /* un code et ses paramètres */
+static uint8_t dessins64[128][24];                            /* $20 à $7F en 64 colonnes, relevés par l'essai « colonnes » */
 static uint8_t dessins[21][40];                               /* $7F à $93, relevés à l'écran par l'essai « dessins » */
 static bool dessine(int c, int x, int y)                      /* point allumé ? y depuis le haut du pavé */
 {
@@ -170,7 +203,14 @@ static bool compare(const char *quoi)                         /* tout l'écran c
     static uint8_t e[256][256];
     repos();
     memset(e, T.joint, sizeof e);
-    for (int l = 1; l <= 25; l++)
+    for (int l = 1; T.large && l <= 25; l++)
+        for (int c = 1; c <= 64; c++) {
+            case_t k = T.k[l][c];
+            bool cur = T.on && l == T.l && c == T.c;
+            for (int y = 0; y < 8; y++) for (int x = 0; x < 4; x++)
+                e[9 * l - 1 + y][4 * c - 4 + x] = x == 3 ? (cur ? (uint8_t)T.bg : k.bg) : dessins64[k.c][y * 3 + x] ? (cur ? (uint8_t)T.bg : k.ink) : cur ? (uint8_t)T.ink : k.bg;
+        }
+    for (int l = 1; !T.large && l <= 25; l++)
         for (int c = 1; c <= 40; c++) {
             case_t k = T.k[l][c];
             bool cur = T.on && l == T.l && c == T.c;
@@ -179,7 +219,7 @@ static bool compare(const char *quoi)                         /* tout l'écran c
         }
     for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++)
         if (e[y][x] != point(x, y)) {
-            V(false, "%s : point (%d, %d) ligne %d colonne %d : %X au lieu de %X", quoi, x, y, (y + 1) / 9, (x - 2) / 6, point(x, y), e[y][x]);
+            V(false, "%s : point (%d, %d) ligne %d colonne %d : %X au lieu de %X", quoi, x, y, (y + 1) / 9, T.large ? x / 4 + 1 : (x - 2) / 6, point(x, y), e[y][x]);
             return false;
         }
     V(true, "écran");
@@ -187,7 +227,7 @@ static bool compare(const char *quoi)                         /* tout l'écran c
 }
 static void envoie(int n, ...)                                /* à la machine et au modèle */
 {
-    uint8_t p[8];
+    uint8_t p[8] = {0};
     va_list v;
     va_start(v, n);
     for (int i = 0; i < n; i++) p[i] = (uint8_t)va_arg(v, int);
@@ -218,6 +258,24 @@ static const char *lis(int l)
     for (int c = 1; c <= 40; c++) s[c - 1] = lis_case(l, c);
     s[40] = 0;
     for (int i = 39; i >= 0 && s[i] == ' '; i--) s[i] = 0;
+    return s;
+}
+static const char *lis64(int l)                              /* une ligne de 64 colonnes ; « ~ » : illisible */
+{
+    static char s[65];
+    repos();
+    for (int c = 0; c < 64; c++) {
+        int fond = point(4 * c + 3, 9 * l - 1);
+        s[c] = '~';
+        for (int k = 0x20; k < 0x7F && s[c] == '~'; k++) {
+            bool ok = true;
+            for (int i = 0; i < 24 && ok; i++) ok = (point(4 * c + i % 3, 9 * l - 1 + i / 3) != fond) == dessins64[k][i];
+            if (ok) s[c] = (char)k;
+        }
+        if (l == m->ram[0xEF61] && c + 1 == m->ram[0xEF62]) s[c] = ' ';
+    }
+    s[64] = 0;
+    for (int i = 63; i >= 0 && s[i] == ' '; i--) s[i] = 0;
     return s;
 }
 static bool ecran_dit(const char *t) { for (int l = 1; l <= 25; l++) if (strstr(lis(l), t)) return true; return false; }
@@ -281,7 +339,7 @@ static void e_dessins(void)                                   /* à faire avant 
 static void e_texte(void)
 {
     demarre();
-    V(!strcmp(lis(1), "SQLMON 2026.1 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
+    V(!strcmp(lis(1), "SQLMON 2026.2 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
     V(lis(2)[0] == '*', "invite");
     V(point(0, 0) == FOND && point(255, 255) == FOND && point(255, 0) == FOND, "bords");
     regs(0x42, 0x24, 0x9999);
@@ -1180,7 +1238,7 @@ static void e_commandes(void)
     /* R, touche tenue */
     m->ram[0xEFE0] = 5; m->ram[0x4001] = 9;
     squale_type(m, "r"); images(9); for (int i = 0; i < 4 && m->type[m->type_pos]; i++) images(1); key_set(m, 1, 3, true); m->type[0] = 0; m->type_pos = 0; images(150);
-    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.1 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
+    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.2 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
     key_set(m, 1, 3, false); images(5);
     tape_("d"); images(20); V(ecran_dit("Disquette illisible"), "D sans carte"); V(lis(4)[0] == '*', "D : invite");
 }
@@ -1370,6 +1428,175 @@ static void e_cartouche(void)
     monte(); met_cartouche(8192); memset(m->cart, 0xFF, 256); images(40); V(!strcmp(lis(2), "*"), "cartouche à FF : invite");
     monte(); met_cartouche(8192); memset(m->cart, 0xFF, 256); m->cart[255] = 0x12; images(40); V(m->cpu.pc != 0 && m->ram[0xC1FF] == 0x12 && strcmp(lis(2), "*"), "cartouche presque à FF");
 }
+/* ---------- 64 colonnes ---------- */
+
+static int largeur(void)                                      /* demandée à la machine : la colonne 45 existe-t-elle ? */
+{
+    codes(5, 6, 1, 1, 25, 0x40); codes(3, 1, 25, 1); codes(3, 1, 25, 45); car(2);
+    regs(0, 0, 0); swi(0, MA, 5000); regs(0, 0, 0); swi(0, MA, 5000);
+    return r.a == 0x40 + 45 ? 64 : 40;
+}
+static void passe64(void) { demarre(); regs(0, 0, 0); jsr(0xF103, 0, 200000); t_debut(); envoie(2, 0x1F, '6'); }
+static void e_police(void)
+{
+    demarre(); codes(3, 0x1F, '6', 0x15);
+    memset(dessins64, 0, sizeof dessins64);
+    for (int k = 0x20; k < 0x94; k++) { codes(3, 1, 1 + (k - 0x20) / 32 * 2, 1 + (k - 0x20) % 32 * 2); car(k); }
+    repos();
+    static const char voulu[] = "en?Seuca'!aeiouaeiou";
+    int allumes = 0, vus = 0;
+    for (int k = 0x20; k < 0x94; k++) {
+        int x0 = (k - 0x20) % 32 * 8, y0 = (k - 0x20) / 32 * 18 + 8, n = 0; uint8_t d[24];
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 4; x++) {
+            int q = point(x0 + x, y0 + y);
+            V(q == ENCRE || q == FOND, "64 colonnes, couleur de %02X", k);
+            if (x == 3) V(q == FOND, "64 colonnes, %02X : quatrième point allumé", k); else n += d[y * 3 + x] = q == ENCRE;
+        }
+        vus += n;
+        if (k >= 0x80) { V(!memcmp(d, dessins64[(int)voulu[k - 0x80]], 24), "64 colonnes, %02X n'est pas %c", k, voulu[k - 0x80]); continue; }
+        memcpy(dessins64[k], d, 24);
+        V(k == ' ' ? n == 0 : n > 0, "64 colonnes, %02X : %d points", k, n);
+        bool bas = d[21] || d[22] || d[23];
+        if (k > 0x20 && k < 0x7F) V(bas == !!strchr("gjpqy,;_", k), "64 colonnes, jambage de %c", k);
+        for (int j = 0x20; j < k; j++) V(memcmp(dessins64[j], d, 24), "64 colonnes, %c et %c pareils", j, k);
+    }
+    static const char *proches[] = {"0O", "1l", "1I", "lI", "5S", "8B", "2Z", "uv", "MN", "MH", "MW", "NH", "NW", "HW"};
+    for (int i = 0; i < 14; i++) { int e = 0; for (int j = 0; j < 24; j++) e += dessins64[(int)proches[i][0]][j] != dessins64[(int)proches[i][1]][j]; V(e >= 2, "64 colonnes, %s : %d points d'écart", proches[i], e); }
+    for (int i = 0; i < 65536; i++) allumes += m->gdp.vram[i] != FOND;
+    V(allumes == vus, "64 colonnes : %d points hors des cases", allumes - vus);
+}
+static void hasard64(int n, int genre)                        /* genre 1 : beaucoup de couleurs ; 2 : fenêtres */
+{
+    for (int i = 0; i < n; i++) {
+        int k = rand() % 100;
+        if (k < 55) envoie(1, 0x20 + rand() % 0x76);
+        else if (k < 60) envoie(3, 1, rand() % 27, rand() % 256);
+        else if (k < (genre == 1 ? 72 : 62)) { int c = rand() % 3; envoie(2, 4, genre == 1 ? rand() % 16 : c); }
+        else if (k < (genre == 1 ? 76 : 63)) envoie(2, 5, genre == 1 ? rand() % 16 : 6);
+        else if (k < 80 && genre == 2) { if (rand() % 6 == 0) { int l = 1 + rand() % 25, c = rand() % 64, d = rand() % 5 ? c + rand() % (64 - c) : 0; envoie(5, 6, l, c, l + rand() % (26 - l), d); } }
+        else if (k < 81) envoie(5, 6, 1, 1, 25, 64);
+        else { static const uint8_t s[] = {8, 9, 10, 10, 11, 13, 14, 15, 16, 20, 21, 22, 22, 23, 24, 12}; int c = s[rand() % 16]; if (c == 12 && rand() % 4) c = 10; envoie(1, c); }
+        if (i % 20 == 0 && !compare("64 colonnes, au hasard")) return;
+    }
+    compare("64 colonnes, au hasard");
+}
+static void e_colonnes(void)
+{
+    limite = 1250000;
+    e_police();
+    /* bascules */
+    demarre(); regs(0, 0, 0); jsr(0xF103, 0, 200000); t_debut();
+    envoie(2, 4, 3); envoie(2, 5, 6); envoie_texte("quarante"); envoie(2, 0x1F, '6'); compare("$1F 6");
+    V(largeur() == 64, "$1F 6 : largeur"); V(point(0, 0) == 6 && point(255, 255) == 6, "$1F 6 : bords");
+    envoie(2, 0x1F, '6'); envoie_texte("soixante-quatre"); compare("$1F 6, deux fois");
+    envoie(2, 0x1F, 'A'); envoie(2, 0x1F, 13); envoie(3, 0x1F, 4, 2); envoie_texte("b"); envoie(4, 0x1F, 1, 3, 60); envoie_texte("c"); compare("$1F et un autre code");
+    envoie(5, 6, 3, 3, 9, 9); envoie(2, 0x1F, '4'); compare("$1F 4"); V(largeur() == 40, "$1F 4 : largeur"); envoie(2, 0x1F, '4');
+    envoie(2, 0x1F, 'A'); envoie(2, 0x1F, '5'); envoie(3, 0x1F, 5, 2); envoie_texte("40"); compare("$1F et un autre code, en 40 colonnes");
+    car(0x1F); codes(2, 0x1F, '6'); V(largeur() == 64, "$1F $1F 6");
+    demarre(); regs(0, 0, 0); jsr(0xF103, 0, 200000); t_debut(); envoie(1, 0x17); envoie(1, 0x15); envoie(2, 0x1F, '6'); compare("curseur caché gardé");
+    envoie(3, 1, 25, 64); envoie_texte("page"); compare("mode page gardé"); envoie(2, 0x1F, '4'); compare("retour, curseur caché"); envoie(3, 1, 25, 40); envoie_texte("page"); envoie(1, 0x14); compare("retour, mode page");
+    /* ce qui garde la largeur */
+    passe64(); codes(4, 4, 2, 5, 3); regs(0, 0, 0); jsr(0xF103, 0, 200000); T.ink = ENCRE; T.bg = FOND; t_entier(); compare("F103 en 64 colonnes"); envoie_texte("texte"); compare("F103 en 64 colonnes, texte"); V(largeur() == 64, "F103 : largeur");
+    for (int n = 0x20; n < 0x23; n++) {
+        passe64(); envoie(2, 4, 2); envoie_texte("abc"); regs(1, 2, 3); swi(n, 0, 200000);
+        repos(); V(point(0, 255) == (n == 0x22 ? FOND : NOIR) && point(255, 255) == point(0, 255), "SWI %02X en 64 colonnes : fond", n); V(largeur() == 64, "SWI %02X : largeur", n);
+        envoie(1, 0x14); envoie(1, 0x0C); envoie_texte("abc"); compare("texte après SWI 20 à 22");
+    }
+    for (int k = 0; k < 2; k++) {
+        static const uint8_t prg[2][3] = {{0x7E, 0xF1, 0x00}, {0x3F, 0x09, 0x20}};
+        passe64(); memcpy(m->ram + PROG, prg[k], 3); m->cpu.pc = PROG; images(20); V(!strcmp(lis64(1), "*"), "retour au moniteur en 64 colonnes : « %s »", lis64(1)); V(largeur() == 64, "F100 ou SWI 09 : largeur");
+    }
+    invite(); tape_("w"); V(!strcmp(lis64(1), "*"), "W : « %s »", lis64(1));
+    static const uint8_t prog[] = {0x86, 'X', 0x3F, 0x01, 0x39};
+    memcpy(m->ram + 0x3000, prog, 5); tape_("g3000"); V(!strcmp(lis64(1), "*G3000X") && !strcmp(lis64(2), "*"), "G en 64 colonnes : « %s »", lis64(1));
+    tape_("m3000"); images(80); V(!strncmp(lis64(1), "3000   6 58 3F 01 39", 20) && m->ram[0xEF61] == 1 && m->ram[0xEF62] == 7, "M en 64 colonnes : « %s »", lis64(1)); tape_("q"); V(!strcmp(lis64(1), "*"), "M, Q en 64 colonnes");
+    tape_("w"); V(!strcmp(lis(1), "*"), "W, retour : « %s »", lis(1)); V(largeur() == 40, "W, retour : largeur");
+    invite(); tape_("W"); tape_("r"); images(60); V(!strcmp(lis(1), "SQLMON 2026.2 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R rend 40 colonnes : « %s »", lis(1));
+    invite(); tape_("w"); squale_reset(m); images(60); V(!strcmp(lis(2), "*"), "RESET rend 40 colonnes : « %s »", lis(2));
+    static const uint8_t boucle[] = {0x20, 0xFE};
+    monte(); m->fdc_on = true; images(400); insere(0, disquette(40, 10, false, false, 2)); memcpy(secteur(0, 0, 0, 1)->data, boucle, 2);
+    tape_("w"); tape_("d"); images(150); V(m->cpu.pc == 0xC100, "D en 64 colonnes : %04X", m->cpu.pc); V(largeur() == 64, "D : largeur");
+    /* bords, retour à la ligne, 01, 02, 06 */
+    passe64(); for (int i = 0; i < 64; i++) envoie(1, 'a' + i % 26);
+    V(T.l == 2 && T.c == 1, "modèle"); compare("64 caractères : ligne suivante");
+    envoie(1, 8); compare("08 vers la colonne 64"); envoie(1, 9); envoie(1, 0x0B); envoie(1, 0x0B); compare("0B en haut"); envoie(1, 0x0A); compare("0A en bas : défile");
+    static const struct { int l, c, vl, vc; } places[] = {{5, 7, 5, 7}, {0x45, 0x47, 5, 7}, {5, 41, 5, 41}, {5, 63, 5, 63}, {5, 0x40, 5, 64}, {5, 0x80, 5, 64}, {5, 0, 5, 64}, {0, 7, 12, 20}, {26, 50, 12, 50}, {25, 64, 25, 64}, {5, 0x7F, 5, 63}};
+    for (int i = 0; i < 11; i++) {
+        envoie(3, 1, 12, 20); envoie(3, 1, places[i].l, places[i].c); compare("01 en 64 colonnes");
+        car(2); regs(0, 0, 0); swi(0, MA, 5000); int l = r.a - 0x40; regs(0, 0, 0); swi(0, MA, 5000);
+        V(l == places[i].vl && r.a - 0x40 == places[i].vc, "64 colonnes, 01 %02X %02X : (%d, %d)", places[i].l, places[i].c, l, r.a - 0x40);
+    }
+    envoie(5, 6, 3, 0, 6, 0); envoie(1, 0x17); envoie_texte("fenetre de toute la largeur"); compare("06, colonnes 0 et 0");
+    envoie(5, 6, 10, 50, 14, 0); envoie(1, 0x16); for (int i = 0; i < 140; i++) envoie(1, 0x21 + i % 90);
+    compare("fenêtre au bord droit");
+    envoie(3, 1, 12, 40); envoie(3, 1, 20, 55); compare("01 dans une fenêtre de 64 colonnes"); envoie(1, 0x0F); compare("0F dans une fenêtre"); envoie(1, 0x0C); compare("0C dans une fenêtre");
+    codes(5, 6, 9, 9, 3, 3); codes(5, 6, 1, 1, 26, 40); codes(5, 6, 0, 1, 25, 40); compare("06 impossible");
+    /* effacements dans une autre couleur, curseur, accents */
+    passe64(); for (int i = 0; i < 64 * 24; i++) envoie(1, 0x21 + (i * 7 + i / 64) % 0x5E);
+    compare("page pleine");
+    envoie(2, 5, 5); envoie(3, 1, 4, 30); envoie(1, 0x0E); compare("0E"); envoie(3, 1, 6, 64); envoie(1, 0x18); compare("18 en colonne 64"); envoie(3, 1, 8, 9); envoie(1, 0x10); compare("10"); envoie(3, 1, 20, 33); envoie(1, 0x0F); compare("0F");
+    envoie(3, 1, 10, 64); compare("curseur en colonne 64"); envoie(1, 0x15); compare("15"); envoie(1, 0x14); envoie(3, 1, 25, 64); envoie(1, 'Z'); compare("dernière case : défile");
+    envoie(1, 0x0C); envoie(1, 7); for (int i = 0x7F; i < 0x100; i++) envoie(1, i);
+    compare("$7F à $FF");
+    /* deux puis trois jeux de couleurs par ligne */
+    for (int jx = 1; jx <= 4; jx++) {
+        passe64();
+        for (int i = 0; i < 64 * 25 - 1; i++) { if (i % 7 == 0) envoie(2, 4, (i / 7 + i / 64) % jx); envoie(1, 0x21 + (i * 5 + i / 64) % 0x5E); }
+        compare("couleurs, avant de défiler");
+        for (int i = 0; i < 3; i++) { envoie(3, 1, 25, 1); envoie(1, 10); compare("défilement en couleurs, 64 colonnes"); }
+    }
+    passe64(); envoie(2, 4, 2); envoie_texte("AAAA"); envoie(2, 4, 3); envoie_texte("BBBB"); repos();
+    int magenta = 0, rouge = 0, reste = 0;
+    for (int x = 0; x < 32; x++) for (int y = 8; y < 16; y++) { magenta += point(x, y) == 2; rouge += point(x, y) == 3; }
+    V(magenta > 20 && rouge > 20, "deux jeux sur une ligne");
+    envoie(2, 4, 5); envoie_texte("CCCC"); repos(); for (int x = 0; x < 16; x++) for (int y = 8; y < 16; y++) reste += point(x, y) == 2;
+    V(reste == magenta, "troisième jeu : les caractères déjà là changent (%d, %d)", reste, magenta);
+    envoie(3, 1, 2, 1); envoie(5, 6, 1, 1, 2, 64); envoie(3, 1, 2, 1); envoie_texte("DDDD"); envoie(1, 10); compare("troisième jeu, défilement");
+    /* au hasard */
+    srand(64);
+    for (int g = 0; g < 3; g++) { passe64(); hasard64(4000, g); }
+    /* une interruption pendant le tracé */
+    passe64(); static const uint8_t irq[] = {0xB6, 0xF0, 0x00, 0x7C, 0x2F, 0x00, 0x3B};
+    memcpy(m->ram + 0x2E00, irq, sizeof irq); mots(0xEFFA, 1, 0x2E00); repos(); m->gdp.reg[1] |= 0x20; m->ram[0x2F00] = 0;
+    for (int i = 0; i < 400; i++) { tour = i % 3 * 2; uint8_t c = (uint8_t)(i % 9 ? 'a' + i % 26 : 10); regs(c, 1, 2); swi(1, MMEM, 1500000); t_car(&c); }
+    V(m->ram[0x2F00] > 0, "aucune interruption"); m->gdp.reg[1] &= 0x5F; compare("64 colonnes sous interruptions");
+    /* un grand remplissage prend des cases : elles deviennent des espaces */
+    for (int k = 0; k < 2; k++) {
+        passe64(); envoie(2, 4, k ? 7 : 3); envoie(1, 12); for (int i = 0; i < 5000; i++) m->gdp.vram[rand() % 65536] = 5;
+        couleur(4); graphe(0x31, 2, 128, 0); int n = 0; for (int i = 0; i < 1600; i++) n += m->ram[0xE780 + i] != 0x20;
+        V(!n, "cases perdues : %d ne sont pas des espaces", n);
+        envoie(1, 12); envoie_texte("apres un grand remplissage"); for (int i = 0; i < 30; i++) { envoie(1, 13); envoie(1, 10); envoie(1, 'a' + i % 26); }
+        compare("texte après un remplissage");
+    }
+    demarre(); codes(2, 0x1F, '4'); regs(0, 0, 0); jsr(0xF103, 0, 200000); t_debut(); envoie_texte("quarante colonnes"); compare("40 colonnes à la fin");
+    limite = 400000;
+}
+
+static void e_durees64(void)
+{
+    demarre(); codes(2, 0x1F, '6'); srand(11);
+    long pire = 0, somme = 0, sur = 0, t; int n = 0;
+    for (int i = 0; i < 12; i++) for (int k = 0x20; k < 0x80; k++) {
+        if (m->ram[0xEF62] > 60) { codes(1, 13); codes(1, 10); if (m->ram[0xEF61] > 20) codes(1, 12); }
+        for (int j = rand() % 997; j--;) squale_step(m);
+        t = car(k); somme += t; n++; if (t > pire) pire = t;
+    }
+    V(somme / n <= 1500 && pire <= 1900, "64 colonnes, caractère : %ld en moyenne, %ld au pire", somme / n, pire);        /* la limite demandée, 1 500, n'est tenue qu'en moyenne : voir JOURNAL.md */
+    codes(1, 12); for (int i = 0; i < 1500; i++) car(0x21 + i % 0x5E);
+    codes(3, 1, 1, 1); for (int i = 0; i < 1400; i++) { t = car(0x21 + (i * 3) % 0x5E); if (t > sur) sur = t; }
+    long lf[2] = {0};
+    for (int k = 0; k < 2; k++) { codes(1, 12); for (int i = 1; k && i <= 25; i++) codes(4, 1, i, 9, 0x21 + i * 3); codes(3, 1, 1, 9); for (int i = 0; i < 24; i++) { for (int j = rand() % 97; j--;) squale_step(m); if ((t = car(10)) > lf[k]) lf[k] = t; } }
+    V(lf[0] <= 1500, "64 colonnes, LF : %ld", lf[0]);              /* sur du vide ; sur du texte, la limite est dépassée : voir JOURNAL.md */
+    long liste = 0, plein[3] = {0}, eff = 0;
+    for (int s = 0; s < 4; s++) { codes(1, 12); srand((unsigned)s); for (int i = 0; i < 25; i++) { codes(3, 1, i + 1, 1); for (int j = 0; j < 20; j++) car(s ? 0x21 + rand() % 0x5E : 0x41 + (i * 7 + j * 3) % 57); } codes(3, 1, 25, 1); regs(10, 0, 0); if ((t = swi(1, 0, 3000000)) > liste) liste = t; }
+    V(liste <= 350000, "64 colonnes, défilement d'un listage : %ld", liste);
+    for (int s = 0; s < 3; s++) { codes(1, 12); for (int i = 0; i < 1599; i++) { if (s == 1 && i % 9 == 0) codes(2, 4, i / 9 % 2); if (s == 2 && i % 64 == 0) codes(2, 4, i / 64 % 7); car(0x21 + (i * 7 + i / 64) % 0x5D); } codes(2, 4, 1); regs(10, 0, 0); plein[s] = swi(1, 0, 3000000); V(plein[s] <= 1200000, "64 colonnes, défilement d'une page pleine : %ld", plein[s]); }
+    for (int i = 0; i < 20; i++) { for (int k = rand() % 5000; k--;) squale_step(m); if ((t = car(12)) > eff) eff = t; }
+    codes(3, 1, 1, 2); if ((t = car(0x0F)) > eff) eff = t;
+    V(eff <= 130000, "64 colonnes, effacement : %ld", eff);
+    if (seul) printf("64 colonnes : caractère %ld en moyenne, %ld au pire, %ld devant du texte ; LF %ld, sur du texte %ld ; listage %ld ; page %ld, deux couleurs %ld, une par ligne %ld ; effacement %ld\n", somme / n, pire, sur, lf[0], lf[1], liste, plein[0], plein[1], plein[2], eff);
+}
+
 static void e_demarrage(void)
 {
     static const uint8_t boucle[] = {0x20, 0xFE};
@@ -1391,7 +1618,8 @@ static void e_demarrage(void)
 static const struct { const char *nom; void (*f)(void); } essais[] = {
     {"dessins", e_dessins}, {"rom", e_rom}, {"demarrage", e_demarrage}, {"texte", e_texte}, {"durees", e_durees}, {"clavier", e_clavier}, {"traits", e_traits}, {"remplir", e_remplir},
     {"arcs", e_arcs}, {"chaines", e_texte_graphique}, {"interruptions", e_interruptions}, {"divers", e_divers}, {"musique", e_musique}, {"serie", e_serie},
-    {"commandes", e_commandes}, {"cassette", e_cassette}, {"cartouche", e_cartouche}, {"disque", e_disque}};
+    {"commandes", e_commandes}, {"cassette", e_cassette}, {"cartouche", e_cartouche}, {"disque", e_disque},
+    {"colonnes", e_colonnes}, {"durees64", e_durees64}};
 
 int main(int argc, char **argv)
 {

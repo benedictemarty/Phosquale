@@ -16,11 +16,14 @@ glieu   ldd     px
 * SWI 2A : point
 gpoint  bsr     gdepl
 * SWI 2C : segment depuis le point courant
-gsuite  ldd     px
+gsuite  bsr     depart
+        bra     garrive
+* Le départ du prochain segment est le point courant
+depart  ldd     px
         std     x0
         ldd     py
         std     y0
-        bra     garrive
+        rts
 * SWI 2B : segment
 gsegm   ldd     ,x++
         std     x0
@@ -87,9 +90,7 @@ trace   lda     crayon
         ldd     mj
         tst     sm
         bmi     .baisse
-        coma
-        comb
-        addd    #1
+        jsr     oppose
         bmi     .zero
         bra     .rang
 .baisse tsta
@@ -156,9 +157,7 @@ trace   lda     crayon
         subd    ,x
         bge     .fin2
         ldy     #-1
-        coma
-        comb
-        addd    #1
+        jsr     oppose
         rts
 blancs  fcb     0,2,4,$0A       ; rang & masque = masque : point laissé blanc
 
@@ -174,9 +173,7 @@ vise    jsr     attend
 saute   ldd     kk
         tst     sm
         bpl     .plus
-        coma
-        comb
-        addd    #1
+        jsr     oppose
 .plus   addd    mj
         std     mj
         ldd     kk
@@ -205,9 +202,7 @@ saute   ldd     kk
         ldd     qq
         tst     sn
         bpl     .ajoute
-        coma
-        comb
-        addd    #1
+        jsr     oppose
 .ajoute addd    mn
         std     mn
         rts
@@ -227,10 +222,8 @@ saute   ldd     kk
 .fait   rts
 
 * SWI 2F : couleur du point ; celle du fond hors de l'écran
-gcoul   ldd     ,x
-        tsta
-        bne     .dehors
-        lda     2,x
+gcoul   lda     ,x
+        ora     2,x
         bne     .dehors
         lda     1,x
         ldb     3,x
@@ -364,7 +357,18 @@ grempll clra
         lda     droite
         sta     avantd
         bra     .graine
-.termine jsr    attend
+.termine lda    large           ; en 64 colonnes, les graines reprises laissent des espaces
+        beq     .texte
+        ldx     #GRAINES
+.case   ldd     ,--x
+        subb    couleurs
+        bne     .texte
+        tsta
+        bne     .texte
+        ldd     #$2020
+        std     ,x
+        bra     .case
+.texte  jsr     attend
         lda     trait
         sta     EFCTRL2
 .rend   leas    2,s
@@ -521,10 +525,9 @@ parcour sta     voulu
 PASARC  equ     30
 
 * SWI 33 : arc depuis un point donné
-garc    ldd     6,x
-        std     px
-        ldd     8,x
-        std     py
+garc    leax    6,x
+        jsr     gdepl
+        leax    -6,x
 * SWI 34 : arc depuis le point courant
 garcs   ldd     ,x
         std     centrex
@@ -533,13 +536,11 @@ garcs   ldd     ,x
         ldd     4,x
         sta     sens
         bpl     .plus
-        coma
-        comb
-        addd    #1
+        bsr     oppose
 .plus   std     angle
         ldd     px
         subd    centrex
-        jsr     borne
+        bsr     borne
         std     arcx
         ldd     py
         subd    centrey
@@ -551,47 +552,26 @@ garcs   ldd     ,x
         bls     .calcule
         ldd     angle
 .calcule std    fait            ; en fraction de tour : 65536 pour 3600 ; $1234 / 256 = 18,2
-        lda     #$34
-        mul
-        sta     acc
-        lda     fait+1
-        ldb     #$12
-        mul
-        addb    acc
-        adca    #0
-        std     acc
-        lda     fait
-        ldb     #$34
-        mul
-        addd    acc
-        std     acc
-        lda     fait
-        ldb     #$12
-        mul
-        addb    acc
-        tfr     b,a
-        ldb     acc+1
+        ldx     #0
+        stx     acc
+        stx     acc+2
+        ldx     #$1234
+        jsr     cumule
+        ldd     acc+1
         pshs    d
         jsr     sinus
         tst     sens
         bpl     .direct
-        coma
-        comb
-        addd    #1
+        bsr     oppose
 .direct std     sinu
         puls    d
         adda    #$40            ; un quart de tour de plus : le cosinus
         jsr     sinus
         std     cosin
-        ldx     px
-        stx     x0
-        ldx     py
-        stx     y0
+        jsr     depart
         ldx     cosin
         ldd     sinu            ; x = cx + dx cos - dy sin
-        coma
-        comb
-        addd    #1
+        bsr     oppose
         tfr     d,y
         ldd     centrex
         bsr     tourne
@@ -605,6 +585,12 @@ garcs   ldd     ,x
         ldd     fait
         cmpd    angle
         blo     .pas
+        rts
+
+* D = -D
+oppose  nega
+        negb
+        sbca    #0
         rts
 
 * Après une addition ou une soustraction : ramène D à +-32767 s'il y a eu dépassement
@@ -705,9 +691,7 @@ sinus   pshs    a
         leas    3,s
         tst     ,s+
         bpl     .fin
-        coma
-        comb
-        addd    #1
+        jsr     oppose
 .fin    rts
 * Sinus d'un quart de tour en 32 pas
 sinusq
@@ -741,11 +725,11 @@ gtexte  lda     crayon
         lda     EFCTRL1
         anda    #$77
         sta     EFCTRL1
-        lda     4,x
+        lda     4,x             ; 0 vaut 16
+        deca
         anda    #15
-        bne     .large
-        lda     #16
-.large  ldb     #6
+        inca
+        ldb     #6
         mul
         std     tgpas
         ldd     ,x
@@ -813,10 +797,7 @@ gmotif  ldd     px
         ldx     6,x
 .trait  cmpx    #3
         blo     .fin
-        ldd     px
-        std     x0
-        ldd     py
-        std     y0
+        jsr     depart
         ldb     ,u
         decb                    ; A = $41 : direction 0
         andb    #7
@@ -860,12 +841,11 @@ gmotif  ldd     px
 directions fcb  $40,$50,$10,$D0,$30,$70,$C0,$F0
 
 * SWI 30 : crayon
-gcrayon tsta
-        beq     .attend
-        bsr     .mesure
-        bra     .rend
-.attend bsr     .mesure
-        bcc     .attend
+gcrayon bsr     .mesure
+        bcs     .rend
+        lda     1,u
+        beq     gcrayon
+        tfr     y,d
 .rend   ldx     4,u
         std     ,x
         sty     2,x

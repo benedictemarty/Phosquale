@@ -12,8 +12,7 @@ bloc    cmpa    #3
         ldb     #5
         mul
         addd    #unites
-        tfr     d,y
-        andcc   #$FE
+        tfr     d,y             ; retenue à 0
         rts
 .non    orcc    #1
         rts
@@ -80,19 +79,16 @@ dinfo   bsr     bloc
 
 * SWI 12 : choisit l'unité A. C = 0, Z = 1 et B = 0, ou C = 1, Z = 0 et B = $0F
 dchoix  bsr     choisit
-        tfr     cc,a
-        clrb
-        anda    #1
-        beq     .bon
-        ldb     #ERRSEL
-        fcb     $8C
-.bon    lda     #4
-        stb     2,u
-        pshs    a
         lda     ,u
-        anda    #$FA
-        ora     ,s+
+        anda    #$FA            ; garde la retenue
+        bcs     .mal
+        adda    #3
+        clrb
+        fcb     $8C             ; saute l'instruction suivante
+.mal    ldb     #ERRSEL
+        inca
         sta     ,u
+        stb     2,u
         rts
 
 * Choisit l'unité A ; C = 1 si c'est impossible. Y = son bloc. Perd D, X.

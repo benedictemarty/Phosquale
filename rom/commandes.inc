@@ -48,6 +48,8 @@ commande fcb    'C'
         fdb     cmdd
         fcb     'R'
         fdb     C0.froid
+        fcb     'W'
+        fdb     cmdw
         fcb     0
 
 * Attend une touche, la rend en majuscule dans A
@@ -109,6 +111,18 @@ nombre  lda     #4
 cmdg    bsr     nombre
 executer jsr    ,x
         jmp     $F100
+
+* W : 40 ou 64 colonnes
+cmdw    lda     #$1F
+        swi
+        fcb     $01
+        lda     #'6'
+        ldb     large
+        beq     .ok
+        lda     #'4'
+.ok     swi
+        fcb     $01
+        rts
 
 * D : démarre sur la disquette
 cmdd    clra
@@ -221,9 +235,6 @@ mtout   lda     #12
         bne     .ligne
         ldx     #maide
         bsr     dire
-        lda     #$14
-        swi
-        fcb     $01
 mcurs   ldd     madr
         subd    mpage
         tfr     b,a
@@ -271,21 +282,21 @@ mcurs   ldd     madr
         swi
         fcb     $01
         rts
-.change stb     hexa
-        ldx     madr
+.change ldx     madr
         jsr     octet
         tst     mdemi
         bne     .bas
         anda    #$0F
-        asl     hexa
-        asl     hexa
-        asl     hexa
-        asl     hexa
+        aslb
+        aslb
+        aslb
+        aslb
         inc     mdemi
         bra     .range
 .bas    anda    #$F0
         clr     mdemi
-.range  ora     hexa
+.range  pshs    b
+        ora     ,s+
         sta     ,x
         ldd     madr
         subd    mpage
@@ -383,4 +394,4 @@ octet   cmpx    #$F000
 mbien   fcb     " OK",4
 merreur fcb     13,10,"Erreur",4
 mdisque fcb     13,10,"Disquette illisible",4
-maide   fcb     "Fl",$84,"ches, 0-F, N, P, Q",4
+maide   fcb     "Fl",$84,"ches, 0-F, N, P, Q",$14,4
