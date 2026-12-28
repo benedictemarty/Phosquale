@@ -261,16 +261,52 @@ programme qui s'égare, un `RTS` manque ou un `PSHS` n'a pas son `PULS`.
 
 Multiplier par deux pour une octave plus grave, diviser par deux pour une plus aiguë.
 
-**Mémoire** (adresses en base 16) :
+### Cartographie de la mémoire
 
-| Adresses | Usage |
+Adresses en base 16. 64 Ko en tout : la mémoire libre, puis les circuits, puis le moniteur.
+
+| Adresses | Taille | Contenu |
+|---|---|---|
+| 0000-E5FF | 57,5 Ko | mémoire libre pour les programmes ; les cases 0000 à 00FF sont les plus rapides |
+| E600-EFFF | 2,5 Ko | mémoire réservée au moniteur |
+| F000-F0FF | 256 octets | les circuits |
+| F100-FFFF | 3,75 Ko | le moniteur, en mémoire morte : deux pages qui se remplacent |
+
+**Les circuits**
+
+| Adresses | Circuit | Noms dans `depart.inc` |
+|---|---|---|
+| F000-F00F | écran EF9365 | `EF`, `CTRL1`, `CTRL2`, `CSIZE`, `DELTAX`, `DELTAY`, `XH`, `XL`, `YH`, `YL` |
+| F010 | couleur, voyant du clavier, page du moniteur | `REG1` |
+| F020, F030 | relecture des points de l'écran | |
+| F044-F047 | clavier | `CLAVA`, `CLAVAC`, `CLAVB`, `CLAVBC` |
+| F048-F04B | cartouche et imprimante | `CARTE`, `CARTEC` |
+| F050-F051 | cassette et modem | |
+| F060-F061 | son, manettes, touches Shift, Ctrl et Lock | `AYREG`, `AYVAL` |
+| F080-F08F | lecteur de disquettes, si la carte est présente | |
+
+Deux choses sont hors de ces 64 Ko : **l'image de l'écran**, que l'on ne change qu'en donnant des ordres à l'EF9365, et **la cartouche**, lue octet par octet par F048 ; le programme
+doit donc être recopié en mémoire avant de tourner, ce que fait `depart.inc`.
+
+**Un programme fait avec `depart.inc`**
+
+| Adresses | Contenu |
 |---|---|
-| 0000-BEFF | libre ; les cases 0000 à 00FF sont les plus rapides |
-| BF00 et en dessous | pile des exemples : garder quelques centaines d'octets |
-| C100-DFFF | le programme des exemples, 7936 octets |
-| E600-EFFF | réservé au moniteur |
-| F000-F061 | les circuits : écran, clavier, son, cartouche |
-| F100-FFFF | le moniteur |
+| 0000-BEFF | libre ; garder quelques centaines d'octets sous BF00 |
+| sous BF00 | la pile, qui descend |
+| C100-DFFF | le programme et ses variables `RMB`, 7936 octets au plus |
+| E000-E5FF | libre |
+
+**Le jeu Invasion** (version 0.21)
+
+| Adresses | Contenu |
+|---|---|
+| 0000-03FF | variables : score, vies, ennemis, abris, meilleurs scores |
+| 4000-6C09 | les images du titre et des crédits, 11 Ko |
+| sous BF00 | la pile |
+| C100-E230 | le programme, ses dessins et sa musique, 8,3 Ko |
+
+La place prise s'affiche à chaque construction : `invasion   C100-E5FF  pris 8497  libre  975`. Détail du matériel : [materiel.md](../squale/materiel.md).
 
 **Services du moniteur** : `SWI` suivi de `FCB` et du numéro. `$00` attend une touche dans A, `$01` affiche A, `$40` affiche le message X fini par `$04`, `$42` affiche A en base 16,
 `$09` rend la main. Les autres sont dans [moniteur.md](../squale/moniteur.md). Ne pas les mélanger avec `prepare` : ce sont deux façons différentes d'utiliser l'écran et le clavier.
