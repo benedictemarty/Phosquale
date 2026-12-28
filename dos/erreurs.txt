@@ -1,5 +1,5 @@
 # Messages d'erreur : numéro, puis le texte, 63 caractères au plus. Les numéros absents restent vides.
-1 Fonction inconnue ou pas encore disponible
+1 Fonction inconnue
 2 Ce fichier est déjà ouvert
 3 Ce fichier existe déjà
 4 Fichier introuvable

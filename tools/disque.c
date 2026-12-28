@@ -410,6 +410,33 @@ static void amorcer(const char *fichier, const char *nom)
 
 /* ---------- catalogue et contrôle ---------- */
 
+/* Une ligne par fichier, pour comparer à un modèle : nom, secteurs, somme CRC-32 des données (remplissage compris), protections, carte, mois/jour/année */
+static void sommes(void)
+{
+    adr_t a = {0, 5};
+    for (int borne = 0; !nulle(a) && borne < PISTES * SECTEURS; borne++) {
+        const uint8_t *d = a_l_adresse(a);
+        if (!d) break;
+        for (int k = 16; k < 256; k += 24) {
+            const uint8_t *e = d + k;
+            char n[16];
+            if (!e[0]) return;
+            if (e[0] & 0x80) continue;
+            uint32_t s = 0xFFFFFFFF;
+            adr_t b = lien(e + 13);
+            for (int i = 0, total = mot(e + 17); i < total; i++) {
+                const uint8_t *p = a_l_adresse(b);
+                if (!p) break;
+                for (int j = 4; j < 256 && i >= (e[19] ? 2 : 0); j++) { s ^= p[j]; for (int z = 0; z < 8; z++) s = s >> 1 ^ (s & 1 ? 0xEDB88320 : 0); }
+                b = lien(p);
+            }
+            nom_clair(e, n);
+            printf("%s %d %08X %02X %d %d/%d/%d\n", n, mot(e + 17), (unsigned)~s, e[11], e[19] != 0, e[21], e[22], e[23]);
+        }
+        a = lien(d);
+    }
+}
+
 static void lister(void)
 {
     const uint8_t *i = sir();
@@ -446,7 +473,7 @@ static void faute(const char *f, ...)
     fautes++;
 }
 
-/* Suit une chaîne ; les « nuls » premiers secteurs, ou tous sans numeros, portent le numéro 0. Rend sa longueur, ou -1 */
+/* Suit une chaîne ; les « nuls » premiers secteurs portent le numéro 0 ; sans numeros, ils ne sont pas regardés. Rend sa longueur, ou -1 */
 static int suivre(const char *quoi, adr_t a, adr_t fin, int nuls, bool numeros, uint8_t vu[PISTES][SECTEURS + 1])
 {
     int n = 0;
@@ -456,8 +483,8 @@ static int suivre(const char *quoi, adr_t a, adr_t fin, int nuls, bool numeros, 
         if (!d) { faute("%s : adresse impossible %d,%d", quoi, a.p, a.s); return -1; }
         if (vu[a.p][a.s]++) { faute("%s : %d,%d déjà utilisé, ou chaîne qui boucle", quoi, a.p, a.s); return -1; }
         if (sect[a.p][a.s].mauvais) faute("%s : %d,%d illisible", quoi, a.p, a.s);
-        int voulu = numeros && n >= nuls ? n - nuls + 1 : 0;
-        if (mot(d + 2) != voulu) faute("%s : %d,%d porte le numéro %d au lieu de %d", quoi, a.p, a.s, mot(d + 2), voulu);
+        int voulu = n >= nuls ? n - nuls + 1 : 0;             /* effacer un fichier laisse ses numéros dans la place libre */
+        if (numeros && mot(d + 2) != voulu) faute("%s : %d,%d porte le numéro %d au lieu de %d", quoi, a.p, a.s, mot(d + 2), voulu);
         avant = a;
         a = lien(d);
     }
@@ -487,13 +514,24 @@ static void controler_carte(const char *nom, const uint8_t *e)
     if (n != mot(e + 17) - 2) faute("%s : la carte compte %d enregistrements, le fichier %d", nom, n, mot(e + 17) - 2);
 }
 
-static int controler(void)
+/* coupure : disquette d'une machine arrêtée en route. Des secteurs perdus sont permis, et une place libre qui continue après son dernier secteur ;
+ * des chaînes brisées, ou un secteur à la fois libre et dans un fichier, jamais */
+static int controler(bool coupure)
 {
     static uint8_t vu[PISTES][SECTEURS + 1];
     const uint8_t *i = sir();
     if (i[38] != pistes - 1) faute("SIR : dernière piste %d, trouvée %d", i[38], pistes - 1);
     for (int c = 1; c < pistes; c++) if (piste[c].faces * piste[c].par_face != i[39]) faute("Piste %d : %d secteurs, %d dans le SIR", c, piste[c].faces * piste[c].par_face, i[39]);
-    int libres = suivre("Place libre", lien(i + 29), lien(i + 31), 0, false, vu);
+    int libres = 0;
+    if (coupure) {
+        adr_t b = lien(i + 29), fin = {0, 0};
+        for (; libres < mot(i + 33); libres++, b = lien(a_l_adresse(b))) {
+            if (!a_l_adresse(b) || !b.p) { faute("Place libre : brisée après %d secteurs", libres); break; }
+            if (vu[b.p][b.s]++) { faute("Place libre : boucle en %d,%d", b.p, b.s); break; }
+            fin = b;
+        }
+        if (fin.p != i[31] || fin.s != i[32]) faute("Place libre : finit en %d,%d et non en %d,%d", fin.p, fin.s, i[31], i[32]);
+    } else libres = suivre("Place libre", lien(i + 29), lien(i + 31), 0, false, vu);
     if (libres != mot(i + 33)) faute("Place libre : %d secteurs, %d dans le SIR", libres, mot(i + 33));
     adr_t a = {0, 5};
     bool fini = false;
@@ -515,7 +553,7 @@ static int controler(void)
         }
         a = lien(d);
     }
-    for (int c = 1; c < pistes; c++) for (int s = 1; s <= i[39] && s <= SECTEURS; s++) if (!vu[c][s]) faute("%d,%d : ni libre, ni dans un fichier", c, s);
+    for (int c = 1; c < pistes; c++) for (int s = 1; s <= i[39] && s <= SECTEURS; s++) if (!vu[c][s] && !coupure) faute("%d,%d : ni libre, ni dans un fichier", c, s);
     puts(fautes ? "Disquette abîmée" : "Disquette bonne");
     return fautes != 0;
 }
@@ -534,7 +572,12 @@ static void defaut(int argc, char **argv)
         relie(a_l_adresse(lien(e + 15)), lien(e + 13));
     } else if (!strcmp(q, "boucle-rep") && argc == 4) relie(sect[0][8].d, (adr_t){0, 6});
     else if (!strcmp(q, "numero") && argc == 5) met(a_l_adresse(lien(trouve(argv[4]) + 15)) + 2, 999);
-    else if (!strcmp(q, "coupe") && argc == 5) relie(a_l_adresse(lien(trouve(argv[4]) + 13)), (adr_t){0, 0});
+    else if (!strncmp(q, "libre-", 6) && argc == 5) {         /* place libre abîmée après N secteurs, ou nombre faux */
+        adr_t a = lien(sir() + 29);
+        if (!strcmp(q, "libre-compte")) { met(sir() + 33, x); return; }
+        for (int n = 1; n < x; n++) a = lien(a_l_adresse(a));
+        relie(a_l_adresse(a), !strcmp(q, "libre-boucle") ? lien(sir() + 29) : !strcmp(q, "libre-hors") ? (adr_t){0, 5} : (adr_t){0, 0});
+    } else if (!strcmp(q, "coupe") && argc == 5) relie(a_l_adresse(lien(trouve(argv[4]) + 13)), (adr_t){0, 0});
     else fatal("Défaut inconnu : %s", q);
 }
 
@@ -549,8 +592,10 @@ static void aide(void)
          "disque effacer F.imd NOM.EXT\n"
          "disque proteger F.imd NOM.EXT [WDRC]        écriture, effacement, lecture, catalogue ; rien : lève tout\n"
          "disque lister F.imd\n"
-         "disque controler F.imd                      rend 1 si la disquette est abîmée\n"
-         "disque defaut F.imd illisible P S | boucle NOM | boucle-rep | numero NOM | coupe NOM");
+         "disque sommes F.imd                         contenu de chaque fichier, pour les essais\n"
+         "disque controler F.imd [-c]                 rend 1 si la disquette est abîmée ; -c : après une coupure, des secteurs perdus sont permis\n"
+         "disque defaut F.imd illisible P S | boucle NOM | boucle-rep | numero NOM | coupe NOM\n"
+         "                    | libre-boucle N | libre-hors N | libre-coupe N | libre-compte N");
 }
 
 int main(int argc, char **argv)
@@ -560,7 +605,8 @@ int main(int argc, char **argv)
     if (!strcmp(c, "creer")) { creer(argc, argv); sauver(image); return 0; }
     charger(image);
     if (!strcmp(c, "lister") && argc == 3) { lister(); return 0; }
-    if (!strcmp(c, "controler") && argc == 3) return controler();
+    if (!strcmp(c, "sommes") && argc == 3) { sommes(); return 0; }
+    if (!strcmp(c, "controler") && (argc == 3 || (argc == 4 && !strcmp(argv[3], "-c")))) return controler(argc == 4);
     if (!strcmp(c, "extraire") && (argc == 5 || (argc == 6 && !strcmp(argv[5], "-t")))) { extraire(argv[3], argv[4], argc == 6); return 0; }
     if (!strcmp(c, "ajouter") && argc == 6 && argv[3][0] == '-' && argv[3][1] && strchr("tbde", argv[3][1]) && !argv[3][2]) ranger(argv[3][1], argv[4], argv[5]);
     else if (!strcmp(c, "amorce") && argc == 5) amorcer(argv[3], argv[4]);

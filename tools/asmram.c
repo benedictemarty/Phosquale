@@ -4,6 +4,7 @@
  *   -l ADR            sortie en blocs FLEX ($02, adresse, nombre, données), lancement en ADR ($16)
  *   -r DEBUT FIN      sortie brute de DEBUT à FIN comprise, complétée par des zéros
  *   -z NOM DEBUT FIN  affiche la place prise et libre d'une zone (répétable)
+ *   -f ADR            dernière adresse permise, réservations (RMB) comprises
  *   -L FICHIER        liste d'assemblage
  *   -s FICHIER        symboles : « NOM valeur »
  * asm6809 ne sait écrire que des images de ROM, de $F000 à $FFFF. Son source est inclus ici sans être modifié : l'analyse des
@@ -14,6 +15,7 @@
 #undef main
 
 static uint8_t image[0x10000], pris[0x10000];
+static long haut = 0xFFFF;                                    /* option -f */
 static int avant[SYMS];
 static FILE *liste;
 
@@ -63,6 +65,7 @@ static void lire(const char *nom, int prof)
         if (inclusion(s, autre, sizeof autre)) { lire(autre, prof + 1); continue; }
         ncode = 0;
         one(s, 0);
+        if (pass == 3 && pc - 1 > haut) { err("dépasse $%lX", (unsigned long)haut); break; }
         if (pass == 3) range(s);
     }
     fclose(f);
@@ -94,10 +97,11 @@ int main(int argc, char **argv)
 {
     long lance = -1, debut = -1, fin = -1;
     const char *symboles = NULL;
-    if (argc < 4) { fprintf(stderr, "asmram source.asm sortie -l ADR | -r DEBUT FIN [-z NOM DEBUT FIN]... [-L liste] [-s symboles]\n"); return 2; }
+    if (argc < 4) { fprintf(stderr, "asmram source.asm sortie -l ADR | -r DEBUT FIN [-f ADR] [-z NOM DEBUT FIN]... [-L liste] [-s symboles]\n"); return 2; }
     for (int i = 3; i < argc; i++) {
         if (!strcmp(argv[i], "-l") && i + 1 < argc) lance = hexa(argv[++i]);
         else if (!strcmp(argv[i], "-r") && i + 2 < argc) { debut = hexa(argv[++i]); fin = hexa(argv[++i]); }
+        else if (!strcmp(argv[i], "-f") && i + 1 < argc) haut = hexa(argv[++i]);
         else if (!strcmp(argv[i], "-z") && i + 3 < argc) i += 3;
         else if (!strcmp(argv[i], "-L") && i + 1 < argc) { if (!(liste = fopen(argv[++i], "w"))) { perror(argv[i]); return 1; } }
         else if (!strcmp(argv[i], "-s") && i + 1 < argc) symboles = argv[++i];

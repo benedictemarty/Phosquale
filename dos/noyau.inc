@@ -86,6 +86,8 @@ PRENDS  PSHS B,X
 
 ; Affiche A en comptant les colonnes
 MONTREA PSHS A,B,X
+        LDX FCBSOR      ; ni largeur ni arrêt dans un fichier
+        BNE .sort
         TST SANSLIM
         BNE .sort
         CMPA #$20
@@ -169,6 +171,8 @@ CRLF    PSHS B
         BSR EMET
         LDA #LF
         BSR EMET
+        LDX FCBSOR
+        BNE .r
         LDB NULS
 .b      BEQ .r
         CLRA

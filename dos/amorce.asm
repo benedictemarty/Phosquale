@@ -7,35 +7,27 @@ TAMPON  EQU $BE00       ; secteur en cours, dans la mémoire des programmes
 
         ORG $C100
         BRA DEPART
-        FCB 1,0,0       ; version, réserve
-PREMSEC FCB 0,0         ; octets 5 et 6 : piste, secteur
+        FCB 1           ; version
+        FCC "SQ"        ; octets 3 et 4 : amorçage de SQDOS, pour LINK
+PREMSEC FCB 0,0         ; octets 5 et 6 : piste, secteur ; nuls : pas de système
 
-; Densité d'après le SIR, comme le système
-DEPART  CLRA
+; La densité en cours n'est pas connue, et tous les moniteurs ne la disent pas : si le système ne se lit pas, prend l'autre
+DEPART  LDX #MSANS
+        LDD PREMSEC
+        LBEQ DIT
+        CLRA
         SWI
         FCB MCHOIX
         LDX #TAMPON
-        LDD #3
+        LDD PREMSEC
         SWI
         FCB MSECT
-        LBNE ECHOUE
-        LDB TAMPON+39
-        CMPB #11
-        BLO .simple
-        CMPB #20
-        BEQ .simple
-        CLRA
-        CLRB
-        SWI
-        FCB MUNITE
-        TFR X,D
-        BITB #$08
-        BNE .simple     ; déjà en double densité
+        BEQ .lu
         CLRA
         LDB #1
         SWI
         FCB MUNITE
-.simple LDD PREMSEC
+.lu     LDD PREMSEC
         STD TAMPON
         LDY #0          ; Y = numéro d'enregistrement
         LDU #TAMPON+256
@@ -90,9 +82,11 @@ OCT     CMPU #TAMPON+256
 LANCEM  FDB 0
 
 ECHOUE  LDX #MESS
-        SWI
+DIT     SWI
         FCB MTEXTE
         SWI
         FCB MRETOUR
+MSANS   FCB CR,LF
+        FCC "PAS DE SYSTEME",CR,LF,FIN
 MESS    FCB CR,LF
         FCC "SYSTEME ILLISIBLE OU ABSENT",CR,LF,FIN

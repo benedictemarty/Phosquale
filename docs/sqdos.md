@@ -1,0 +1,49 @@
+# SQDOS, mode d'emploi
+
+SQDOS range des fichiers sur des disquettes : des textes, des programmes, des jeux. Il est compatible avec FLEX, le système d'époque.
+
+## Commencer
+
+```sh
+make travail      # SQDOS, avec une disquette à soi dans le lecteur 1 (disquettes/travail.imd, créée la première fois)
+```
+
+À la question de la date, taper par exemple `28/12/26`, ou seulement Ret. SQDOS attend un ordre après `+++` ; chaque ordre se termine par Ret.
+Le lecteur **0** contient SQDOS et les programmes, le lecteur **1** la disquette à soi. Un nom de fichier s'écrit `1.LETTRE.TXT` : lecteur, nom de 8 lettres au plus, sorte de fichier.
+Les disquettes sont enregistrées sur le PC quand on **quitte Phosquale** (F10). Dans le menu F1, « Protéger les disquettes » doit être sur non.
+
+## Ordres courants
+
+| Pour | Taper |
+|---|---|
+| voir les fichiers | `CAT 0` ou `CAT 1` |
+| écrire un texte | `BUILD 1.LETTRE`, puis les lignes ; `#` seul sur une ligne termine |
+| lire un texte | `LIST 1.LETTRE` |
+| copier un fichier sur l'autre disquette | `COPY LISEZMOI.TXT,1` |
+| copier sous un autre nom | `COPY 1.LETTRE.TXT,1.DOUBLE.TXT` |
+| copier toute une disquette | `COPY 0,1` |
+| changer un nom | `RENAME 1.LETTRE.TXT,COURRIER` |
+| effacer | `DELETE 1.LETTRE.TXT`, puis la touche O pour oui |
+| lancer un programme | son nom, par exemple `XBASIC` |
+| l'aide-mémoire complet | `LIST LISEZMOI` |
+
+À une question (O/N), appuyer sur **O seulement, sans Ret**.
+
+Dans XBASIC : `SAVE "1.PROG"` enregistre le programme sur sa disquette, `LOAD "1.PROG"` le reprend, `FLEX` revient à SQDOS.
+
+## Préparer une disquette neuve
+
+**FORMAT efface tout ce que contient la disquette.** Il refuse celle d'où vient la commande.
+
+1. `FORMAT 1,NOM`, puis O, sans Ret.
+2. Taper `FORMAT` en entier, puis Ret. Toute autre réponse abandonne. Compter deux minutes.
+3. Pour qu'elle démarre seule : `COPY 0,1`, puis `LINK 1.SQDOS`.
+
+## Limites connues
+
+- Essayé dans l'émulateur seulement, avec le moniteur libre et celui d'origine ; **jamais sur un vrai Squale**.
+- Une coupure de courant pendant une écriture peut perdre un peu de place, ou le fichier en cours. Les autres fichiers sont restés intacts dans les 122 coupures essayées.
+- Avec le moniteur d'origine, le démarrage prend environ quatre secondes de plus. Copier une centaine de secteurs prend une bonne minute.
+- FORMAT, si la première piste après le répertoire est abîmée, peut laisser une disquette utilisable que l'outil de contrôle déclare pourtant mauvaise.
+
+Détails techniques : [`dos/SPEC.md`](../dos/SPEC.md) et [`dos/JOURNAL.md`](../dos/JOURNAL.md).

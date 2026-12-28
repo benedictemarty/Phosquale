@@ -1,6 +1,6 @@
 ; SPDX-License-Identifier: EUPL-1.2
 ; Auteur : bmarty
-; Gestion des fichiers. Dans toute cette partie, U = FCB ; une fonction rend C = 0, ou C = 1 et B = erreur.
+; Gestion des fichiers : lecture, ouverture, fermeture. Dans toute cette partie, U = FCB ; une fonction rend C = 0, ou C = 1 et B = erreur.
 
         ORG $D400
         JMP FINIT
@@ -10,9 +10,10 @@ PREMIER FDB 0           ; D409 : octets 28-29 du premier FCB ouvert
 DERNIER FDB 0           ; D40B : dernier FCB traité
 CELLULE FDB 0           ; adresse cherchée dans la chaîne
 PARPIST FCB 255,255,255,255   ; secteurs par piste, par lecteur, relevés dans le SIR
+DERPIST FCB 0,0,0,0     ; dernière piste, de même
 
-        ORG $D435
-VERIF   FCB $FF         ; vérification après écriture, étape 2
+        ORG VERIF
+        FCB $FF
 
 FINIT   CLRA
         CLRB
@@ -61,12 +62,10 @@ FONCT   PSHS B,X,Y,U
         ORCC #1
         BRA .err
 
-TABFONC FDB OCTET,OUVRE,ABSENTE,ABSENTE,FERME,REMBOB,OUVREP,ENTREE
-        FDB ABSENTE,LITSEC,ABSENTE,INCONNU,ABSENTE,ABSENTE,INCONNU,SAUTE
-        FDB LITSIR,RANG,ABSENTE,INCONNU,LECTSUI,ALLER,RECULE
+TABFONC FDB OCTET,OUVRE,OUVECR,OUVRE,FERME,REMBOB,OUVREP,ENTREE
+        FDB ECRENT,LITSEC,ECRSEC,INCONNU,EFFACE,RENOMME,INCONNU,SAUTE
+        FDB LITSIR,RANG,METRANG,INCONNU,LECTSUI,ALLER,RECULE
 
-; Fonctions 2, 3, 8, 10, 12, 13 et 18 : étape 2. Elles rendent l'erreur 1 sans toucher à la disquette
-ABSENTE
 INCONNU LDB #1
         ORCC #1
         RTS
@@ -77,8 +76,10 @@ MALOUV  LDB #18
 ; ---------- 0 : octet suivant ----------
 
 OCTET   LDB FMODE,U
-        CMPB #1
-        BNE .non
+        CMPB #2
+        LBEQ ECROCT
+        BSR LECTURE
+        BCS .r
         LDB FCOMP,U
         BEQ .texte
         CMPB #$FF
@@ -104,9 +105,15 @@ OCTET   LDB FMODE,U
         BRA .esp
 .bon    ANDCC #$FE
 .r      RTS
-.non    CMPB #2
-        BEQ ABSENTE
-        BRA MALOUV
+
+; C = 0 si le fichier est ouvert en lecture ou en mise à jour ; garde A
+LECTURE LDB FMODE,U
+        CMPB #1
+        BEQ .oui
+        CMPB #3
+        BNE MALOUV
+.oui    ANDCC #$FE
+        RTS
 
 BRUT    LDB FPLACE,U
         BNE .la
@@ -127,7 +134,10 @@ SUIVANT LDD FTAMP,U
         LDB #8
         ORCC #1
         RTS
-.lit    STD FPS,U
+.lit    BSR VIDANGE
+        BCS NUMERO.r
+        LDD FTAMP,U
+        STD FPS,U
         LDX FENR,U
         LEAX 1,X
         STX FENR,U
@@ -142,16 +152,53 @@ NUMERO  LDD FTAMP+2,U
 .bon    ANDCC #$FE
 .r      RTS
 
-; ---------- 9 : secteur désigné par FPS ----------
+; Mise à jour : récrit le secteur du tampon s'il a été changé
+VIDANGE LDA FMODE,U
+        CMPA #3
+        BNE .bon
+        LDA FMODIF,U
+        BEQ .bon
+        JSR SIGNE
+        BCS .r
+        BSR ECRSEC
+        BCS .r
+        CLR FMODIF,U
+.bon    ANDCC #$FE
+.r      RTS
 
-; Trois essais, deux si le secteur est introuvable (l'accès au disque a déjà essayé l'autre densité)
-LITSEC  TFR U,X
+; ---------- 9 et 10 : secteur désigné par FPS ----------
+
+LITSEC  LDD FPS,U
+        LEAX FTAMP,U
+        BSR LIRED
+        BCS .err
+        LDA #4
+        STA FPLACE,U
+        RTS
+.err    LDX #$FFFF      ; numéro impossible : ce tampon ne sera pas pris pour un secteur du fichier
+        STX FTAMP+2,U
+        RTS
+
+ECRSEC  LDD FPS,U
+        LEAX FTAMP,U
+
+; Écrit le secteur D depuis X, et le vérifie ; LIRED : le lit. D et X gardés si C = 0
+ECRID   CLR SENS
+        INC SENS
+        BRA ACCES
+LIRED   CLR SENS
+
+; Trois essais. Secteur introuvable : l'accès au disque a déjà essayé l'autre densité, deux en lecture, un seul en écriture
+ACCES   PSHS A,B,X
+        TFR U,X
         JSR DCHOIX
         BNE .abs
         LDA #3
         PSHS A
-.b      LDD FPS,U
-        LEAX FTAMP,U
+.b      LDD 1,S
+        LDX 3,S
+        TST SENS
+        BNE .ecr
         JSR DLIRE
         BEQ .ok
         BCS .abs1
@@ -164,24 +211,44 @@ LITSEC  TFR U,X
         JSR DRETOUR
         BRA .b
 .ok     LEAS 1,S
-        LDA #4
-        STA FPLACE,U
         ANDCC #$FE
-        RTS
-.err    LEAS 1,S
-        LDB #9
+        PULS A,B,X,PC
+.ecr    TSTB
+        BEQ .err
+        JSR DECRIRE
+        BNE .rate
+        LDB VERIF
+        BEQ .ok
+        JSR DVERIF
+        BNE .c
+        BRA .ok
+.rate   BITB #$40
+        BNE .prot
+        BITB #$10
+        BEQ .c
+.err    LDB #9
+        ADDB SENS       ; 9 lecture, 10 écriture
+        BRA .faute
+.prot   LDB #11
+        BRA .faute
+.abs    LEAS -1,S
+.abs1   LDB #16
+.faute  LEAS 3,S
         ORCC #1
-        RTS
-.abs1   LEAS 1,S
-.abs    LDB #16
-        ORCC #1
-        RTS
+        PULS X,PC
 
 ; ---------- 16 : SIR ; règle aussi la densité du lecteur ----------
 
-LITSIR  LDD #3
+LITSIR  JSR ECRIVAI
+        BNE .lit
+        JSR ETAT        ; personne n'écrit sur ce lecteur : oublier ce qu'on savait de sa place libre
+        CLRA
+        CLRB
+        STD ESOM,Y
+        STD ELIB,Y
+.lit    LDD #3
         STD FPS,U
-        BSR LITSEC
+        JSR LITSEC
         BCS .r
         LDD FTAMP+38,U
         CMPD #$FFFF     ; cartouche absente : que des $FF
@@ -191,8 +258,23 @@ LITSIR  LDD #3
         DECB
 .p      LDA FLECT,U
         LDX #PARPIST
-        STB A,X
-        TFR U,X
+        LEAX A,X
+        STB ,X
+        LDB FTAMP+38,U
+        STB 4,X         ; DERPIST
+        JSR ECRIVAI
+        BNE .dens
+        LEAX FTAMP,U
+        JSR ETAT
+        JSR SOMME
+        STD ESOM,Y
+        LDD 29,X
+        STD ETETE,Y
+        LDD 31,X
+        STD EQUEUE,Y
+        LDD 33,X
+        STD ELIB,Y
+.dens   TFR U,X
         JSR DENSITE
         ANDCC #$FE
 .r      RTS
@@ -275,15 +357,24 @@ COPIE   LEAY FNOM,U
         ANDCC #$FE
 .r      RTS
 
-; Cherche le nom du FCB sur son lecteur ; trouvé : entrée copiée
-CHERCHE JSR OUVREP
+; Cherche le nom du FCB sur son lecteur ; trouvé : entrée copiée. Sinon, erreur 4 : FEFF désigne la première entrée effacée
+; et FREP la première jamais servie ; leur secteur est nul s'il n'y en a pas
+CHERCHE CLR FEFF+1,U
+        JSR OUVREP
         BCS .r
 .b      BSR POINTE
         BCS .fin
         LDA ,X
         BEQ .abs
-        BMI .b
-        PSHS X
+        BPL .nom
+        LDA FEFF+1,U
+        BNE .b
+        LDD FREP,U
+        STD FEFF,U
+        LDA FREP+2,U
+        STA FEFF+2,U
+        BRA .b
+.nom    PSHS X
         LEAY FNOM,U
         LDB #11
 .c      LDA ,X+
@@ -297,55 +388,77 @@ CHERCHE JSR OUVREP
         BRA .b
 .fin    CMPB #8
         BNE .err
+        CLR FREP+1,U
 .abs    LDB #4
 .err    ORCC #1
 .r      RTS
 
-; ---------- 1, 4, 5 : ouvrir, fermer, revenir au début ----------
+        ORG $D754
+        FCB 0           ; des programmes y écrivent : sans effet
+
+; ---------- 1 et 3 : ouvrir en lecture, en mise à jour ----------
 
 OUVRE   JSR DANSCH
-        BCS .libre
         LDB #2
-        ORCC #1
-        RTS
-.libre  CLR FMODE,U
-        LDB #21
-        LDA FNOM,U
-        BEQ .err
-        LDA FLECT,U
-        CMPA #$FF
-        BEQ .tous
-        BSR CHERCHE
+        BCC .err
+        CLR FMODE,U
+        BSR TROUVE
         BCS .r
-.trouve JSR DEBUT
+        LDA FFCT,U
+        CMPA #3
+        BNE .deb
+        LDB #11
+        LDA FPROT,U
+        BMI .err
+        JSR AILLEURS
         BCS .r
+.deb    JSR DEBUT
+        BCS .r
+        LDA FFCT,U      ; la fonction donne le mode : 1 lecture, 3 mise à jour
+        BRA ENCHAIN
+.err    ORCC #1
+.r      RTS
+
+; Entre dans la chaîne avec le mode A
+ENCHAIN STA FMODE,U
         CLR FCOMP,U
         CLR FFCT,U
-        LDA #1
-        STA FMODE,U
+        CLR FMODIF,U
+        TFR U,D
+        COMA
+        COMB
+        STD FSIGNE,U
         LDD PREMIER
         STD FLIEN,U
         LEAX FLIEN,U
         STX PREMIER
         ANDCC #$FE
-.r      RTS
-.tous   CLR FLECT,U
-        BSR CHERCHE
-        BCC .trouve
+        RTS
+
+; Cherche le fichier nommé, sur tous les lecteurs si le sien vaut $FF
+TROUVE  LDB #21
+        LDA FNOM,U
+        BEQ .err
+        LDA FLECT,U
+        CMPA #$FF
+        LBNE CHERCHE
+        CLR FLECT,U
+        JSR CHERCHE
+        BCC .r
         BSR .passe
         BNE .faute
         PSHS B
         INC FLECT,U
-        BSR CHERCHE
+        JSR CHERCHE
         PULS A
-        BCC .trouve
+        BCC .r
         CMPB #16        ; lecteur 1 vide : seul le lecteur 0 compte
         BNE .faute
         TFR A,B
 .faute  LDA #$FF
         STA FLECT,U
 .err    ORCC #1
-        RTS
+.r      RTS
 .passe  CMPB #4         ; Z = 1 : absent de ce lecteur, voir l'autre
         BEQ .q
         CMPB #16
@@ -374,9 +487,12 @@ DEBUT   LDD FDEB,U
         ORCC #1
         RTS
 
-REMBOB  LDA FMODE,U
-        CMPA #1
-        LBNE MALOUV
+; ---------- 5 : revenir au début ----------
+
+REMBOB  JSR LECTURE
+        BCS NETTOIE.r
+        JSR VIDANGE
+        BCS NETTOIE.r
         BSR DEBUT
         BCS NETTOIE.r
         CLR FFCT,U
@@ -389,19 +505,36 @@ NETTOIE LDA FCOMP,U
 .bin    ANDCC #$FE
 .r      RTS
 
-FERME   BSR DANSCH
+; ---------- 4 : fermer ----------
+
+; Le FCB sort de la chaîne même si l'écriture échoue : sinon le retour à chaud le fermerait sans fin
+FERME   JSR DANSCH
         BCS .faux
+        LDA FMODE,U
+        CMPA #2
+        BLO .lu
+        JSR SIGNE
+        BCS .perdu
+        LDA FMODE,U
+        CMPA #2
+        BNE .maj
+        JSR FINIR
+        BRA .fin
+.maj    JSR VIDANGE
+        BRA .fin
+.lu     ANDCC #$FE
+.fin    PSHS CC,B
+        JSR DANSCH
         LDD FLIEN,U
         STD ,X
         CLR FMODE,U
-        ANDCC #$FE
-        RTS
+        PULS CC,B,PC
+.perdu  CLR FMODE,U     ; FCB recouvert : son lien ne vaut plus rien, la chaîne est abandonnée
+        LDX #0
+        STX PREMIER
 .faux   LDB #13
         ORCC #1
         RTS
-
-        ORG $D754
-        FCB 0           ; des programmes y écrivent : sans effet
 
 ; Cherche le FCB dans la chaîne ; C = 0 : X = cellule qui le désigne
 DANSCH  LEAX FLIEN,U
@@ -420,24 +553,56 @@ DANSCH  LEAX FLIEN,U
 .oui    ANDCC #$FE
         RTS
 
-; ---------- 15, 17, 20 ----------
+; ---------- 15, 17, 18, 20 ----------
 
 SAUTE   LDA FMODE,U
         CMPA #2
-        LBEQ ABSENTE
-        CMPA #1
-        LBNE MALOUV
+        BNE .lu
+        JSR VIDESP      ; en écriture : le tampon est déjà complété par des zéros
+        BCS .r
+        CLR FPLACE,U
+.r      RTS
+.lu     JSR LECTURE
+        BCS .r
         LDB FPLACE,U
         CMPB #5
         BLO NETTOIE.bin
         CLR FPLACE,U
-        BRA NETTOIE
+        JMP NETTOIE
 
 RANG    LDB FRANG,U
         LEAX FTAMP,U
         ABX
         LDA ,X
         ANDCC #$FE
+        RTS
+
+; Écrit A au rang demandé, si le tampon contient bien l'enregistrement en cours. Les rangs 0 à 3 tiennent la chaîne : refusés
+METRANG LDB FMODE,U
+        CMPB #3
+        LBNE MALOUV
+        LDB FRANG,U
+        CMPB #4
+        BLO .rang
+        LDX FENR,U
+        BNE .num
+        LDB FPLACE,U
+        BEQ .rien
+.num    CMPX FTAMP+2,U
+        BNE .rien
+        LDB FRANG,U
+        LEAX FTAMP,U
+        ABX
+        STA ,X
+        LDA #1
+        STA FMODIF,U
+        ANDCC #$FE
+        RTS
+.rang   LDB #19
+        ORCC #1
+        RTS
+.rien   LDB #24
+        ORCC #1
         RTS
 
 LECTSUI LDA FLECT,U
@@ -454,11 +619,12 @@ LECTSUI LDA FLECT,U
 
 ; ---------- 21 et 22 : accès direct ----------
 
-ALLER   LDA FMODE,U
-        CMPA #1
-        LBNE MALOUV
+ALLER   JSR LECTURE
+        BCS .r0
         LDA FCARTE,U
         LBEQ MALOUV
+        JSR VIDANGE
+        BCS .r0
         LDX FENR,U
         PSHS X          ; enregistrements qui restent à passer
         LDD FDEB,U
@@ -494,7 +660,7 @@ ALLER   LDA FMODE,U
         BCC .grp
 .r      LEAS 2,S
         ORCC #1
-        RTS
+.r0     RTS
 .trop   LDB #24
         BRA .r
 .la     LDA FLECT,U     ; secteur + reste - 1, en passant de piste en piste
@@ -525,9 +691,10 @@ ALLER   LDA FMODE,U
         JMP NETTOIE
 
 ; Enregistrement précédent. Un fichier séquentiel n'a pas de lien arrière : on repart du début
-RECULE  LDA FMODE,U
-        CMPA #1
-        LBNE MALOUV
+RECULE  JSR LECTURE
+        BCS ALLER.r0
+        JSR VIDANGE     ; avant de changer le numéro
+        BCS ALLER.r0
         LDX FENR,U
         CMPX #2
         BLO .trop
@@ -551,9 +718,3 @@ RECULE  LDA FMODE,U
 .trop   LDB #24
         ORCC #1
         RTS
-
-        ORG $DDA2
-        FCB 0           ; des programmes y écrivent : sans effet
-
-        ORG $DDFD
-        RTS             ; appelé par des programmes, rôle inconnu

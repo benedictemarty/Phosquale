@@ -63,8 +63,13 @@ epreuve boucle-repertoire defauts fms.inc 's/CMPD FREPERE,U/CMPD #$FFFF/' &
 epreuve lecteur-vide defauts disques.inc '/^\.vide/,/PULS/s/ORCC #1/ANDCC #$FE/' &
 wait
 epreuve hors-disquette defauts disques.inc 's/^        BHI \.hors/        BRN .hors/;s/^        BLO \.hors/        BRN .hors/' &
-epreuve ecriture defauts disques.inc 's/^DINTERD LDB #\$40/DINTERD SWI\n        FCB $15\n        LDB #$40/' &
 epreuve choix-lecteur deux disques.inc 's/^DUNITE  LDA FLECT,X/DUNITE  CLRA/' &
+# ancien usage de X, que la fonction 11 du moniteur ne rend pas toujours
+epreuve amorce-lit-X densite amorce.asm '/^        LDX #TAMPON$/,/^\.lu/{s/LDD PREMSEC$/LDD #3/;s/^        BEQ \.lu$/        LBNE ECHOUE\n        LDB TAMPON+39\n        CMPB #11\n        BLO .lu\n        CMPB #20\n        BEQ .lu\n        CLRA\n        CLRB\n        SWI\n        FCB MUNITE\n        TFR X,D\n        BITB #$08\n        BNE .lu/;s/^\.lu .*/.lu     LDD PREMSEC/}' &
+epreuve systeme-lit-X densite disques.inc 's/^        LDA ,X$/        PSHS B\n        LDA UNITE\n        CLRB\n        SWI\n        FCB MUNITE\n        TFR X,D\n        ANDB #$08\n        TFR B,A\n        PULS B\n        LDX #DENS/' &
+epreuve format-lit-X densite format.asm 's/^PISTES  JSR UNEPISTE/        LDA LECT\n        CLRB\n        SWI\n        FCB MUNITE\n        TFR X,D\n        BITB #$08\n        BNE PISTES\n        LDA LECT\n        LDB #1\n        SWI\n        FCB MUNITE\nPISTES  JSR UNEPISTE/;/^        LBEQ ZERO0/,/^        BEQ \.reussie/{/ZERO0/!d}' &
+epreuve format-B-1 densite format.asm 's/^        JSR FAITIMAGE\.numero.*/        CLRB/' &
+wait
 epreuve touche-breve pages noyau.inc 's/^        JSR TESTE/        NOP/' &
 wait
 epreuve effacement-saisie saisie noyau.inc 's/^        LDA #\$08        ; pour \$7F/        LDA #$7F/' &
@@ -76,6 +81,63 @@ epreuve mot-D3E5 entrees noyau.inc 's/FDB MUETTE /FDB TOUCHE /' &
 epreuve mot-D3FB entrees noyau.inc 's/FDB TOUCHE /FDB MUETTE /' &
 epreuve inch-sans-effacement entrees noyau.inc 's/^TOUCHE  BSR MUETTE/TOUCHE  SWI\n        FCB MLIRE/' &
 epreuve fichier-7F entrees noyau.inc '/^\.fich   JSR FMS/,/BNE/s/BNE \.fin/BNE .fin\n        CMPA #$7F\n        BNE *+4\n        LDA #$08/' &
+wait
+# étape 2 : gestion des fichiers
+epreuve boucle-libre limites ecriture.inc 's/^\.deja   ORCC #1/.deja   ANDCC #$FE/' &
+epreuve adresse-libre limites ecriture.inc '/^VALIDE/,/^MARQUE/s/^\.non    ORCC #1/.non    ANDCC #$FE/' &
+epreuve disquette-changee limites ecriture.inc 's/^        BNE \.autre/        BRN .autre/' &
+epreuve protegee limites fms.inc 's/^\.rate   BITB #\$40/.rate   BITB #0/' &
+epreuve verification limites fms.inc 's/^        LDB VERIF/        CLRB/' &
+epreuve entree-reprise limites ecriture.inc 's/^\.rep    LDA FEFF+1,U/.rep    CLRA/' &
+wait
+epreuve bouts-du-fichier limites effacer.inc 's/^        BSR BOUTS/        ANDCC #$FE/' &
+epreuve densite-ecriture limites disques.inc '/^DECR /,/^DVER/s/BSR INVERSE/NOP/' &
+epreuve etat-relu ecriture fms.inc 's/^        BNE \.dens/        BRN .dens/' &
+epreuve espaces-127 ecriture ecriture.inc 's/CMPB #127/CMPB #128/' &
+epreuve taille ecriture ecriture.inc 's/^        STX FTAIL,U/        NOP/' &
+epreuve protection-w ecriture effacer.inc 's/ANDA #\$C0/ANDA #$40/' &
+wait
+epreuve ouvert-ailleurs ecriture effacer.inc 's/JSR AILLEURS/ANDCC #$FE/' &
+epreuve nom-existant ecriture effacer.inc 's/^        BCC \.existe/        NOP/' &
+epreuve place-rendue ecriture effacer.inc 's/^        STD ELIB,Y/        NOP/' &
+epreuve sortie-largeur ecriture noyau.inc '/ni largeur ni arr/{n;s/BNE/BRN/}' &
+epreuve fcb-perdu ecriture ecriture.inc 's/^        BNE \.non$/        BRN .non/' &
+epreuve jamais-ecrit ecriture fermer.inc 's/^\.efface LDA #\$80/.efface CLRA/' &
+wait
+epreuve groupe-255 directs ecriture.inc 's/^        BEQ \.non        ; 255/        NOP ;/' &
+epreuve carte-pleine directs ecriture.inc 's/CMPA #167/CMPA #200/' &
+epreuve maj-recrite directs fms.inc 's/^        LDA FMODIF,U/        CLRA/' &
+epreuve rang-chaine directs fms.inc '/^METRANG/,/^LECTSUI/s/CMPB #4/CMPB #0/' &
+epreuve piste-du-groupe hasard ecriture.inc '/^SUIT /,/^ECRGRP/s/LDB #1$/LDB #2/' &
+epreuve suite-hasard hasard ecriture.inc 's/^        CMPB #2$/        CMPB #99/;s/^        CMPD EQUEUE,Y/        CMPD #0/' &
+wait
+epreuve ordre-fermeture coupures fermer.inc 's/^\.sir    JSR ECRISIR/.sir    ANDCC #$FE/;s/^        BSR MEMENT$/        JSR ECRISIR\n        JSR MEMENT/' &
+epreuve ordre-effacement coupures effacer.inc 's/^\.marque JSR MEMENT.efface/.marque ANDCC #$FE/;s/^        JMP ECRISIR/        JSR ECRISIR\n        JMP MEMENT.efface/' &
+epreuve ordre-repertoire coupures ecriture.inc '/^AGRANDI /,/^ECROCT/s/JSR ECRISIR/ANDCC #$FE/' &
+epreuve ordre-deux coupures ecriture.inc 's/^        CMPB #2$/        CMPB #99/' &
+epreuve ordre-remplacement coupures remplace.inc '/^        LDX ,S$/{n;s/BSR NOMTRAV/NOP/}' &
+wait
+# étape 2 : commandes
+epreuve copy-date ecrire copy.asm 's/^        STD FDATE,X/        NOP/' &
+epreuve copy-protections ecrire copy.asm 's/^        LDA FCBSYS+FPROT/        CLRA/' &
+epreuve copy-incomplet ecrire remplace.inc 's/^\.eff    LDA #12/.eff    LDA #20/' &
+epreuve question ecrire nomme.inc "s/CMPA #'O/CMPA #'N/" &
+epreuve save-zone ecrire save.asm 's/CMPX #\$C6FF/CMPX #$BFFF/' &
+epreuve delete-relu ecrire delete.asm 's/^        BNE \.lire/        BRN .lire/' &
+wait
+epreuve append-trois ecrire append.asm 's/CMPA #3/CMPA #2/' &
+epreuve prot-x ecrire prot.asm 's/^\.x      CLR GARDER/.x      NOP/' &
+epreuve verify-off ecrire verify.asm 's/^        STB VERIF/        NOP/' &
+epreuve ttyset-faute ecrire ttyset.asm 's/LDY #VALEURS$/LDY #EFFAR/' &
+epreuve rename-lecteur ecrire rename.asm 's/^        CMPA FLECT,X/        CMPA NOUV+FLECT/' &
+epreuve build-suite ecrire build.asm 's/^        LDA GSEP/        CLRA/' &
+wait
+epreuve format-face neuves format.asm 's/ADDB #16$/ADDB #0/' &
+epreuve format-piste neuves format.asm 's/^\.relie  INCB/.relie  LDB PIST/' &
+epreuve format-lecteur neuves format.asm 's/CMPA ORIGINE/CMPA #9/' &
+epreuve format-mot neuves format.asm 's/^        INC ,S/        NOP/' &
+epreuve link-etranger neuves link.asm 's/CMPD #\$5351/CMPD FTAMP+3,X/' &
+epreuve sans-systeme neuves amorce.asm 's/^        LBEQ DIT/        LBRN DIT/;s/^        BEQ DIT/        BRN DIT/' &
 wait
 } | sort >$M/bilan
 cat $M/bilan

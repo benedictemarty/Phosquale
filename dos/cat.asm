@@ -2,6 +2,7 @@
 ; Auteur : bmarty
 ; CAT [lecteurs][,débuts de nom ou .extension] : catalogue, deux fichiers par ligne de 39 caractères.
         INCLUDE "equ.inc"
+
 MAXFILT EQU 8
 
         ORG $C100
@@ -44,40 +45,9 @@ DEPART  LDX PTR
         JSR PSTRNG
         JMP WARMS
 
-; Filtre : début de nom (8) et début d'extension (3), complétés par des zéros
-.filtre LDB NBFILT
-        CMPB #MAXFILT
-        BHS .faux
-        INC NBFILT
-        PSHS A
-        LDA #11
-        MUL
-        LDX #FILTRES
-        ABX
-        LDB #11
-.z      CLR ,X+
-        DECB
-        BNE .z
-        LEAX -11,X
-        TFR X,Y
-        PULS A
-        LDB #8
-        BSR MOTIF
-        CMPA #'.
-        BNE .sep
-        LEAX 8,Y
-        LDB #3
-        JSR NXTCH
-        BSR MOTIF
-.sep    CMPA #',
-        BEQ DEPART
-        CMPA #$20
-        LBEQ DEPART
-        CMPA #CR
-        LBEQ DEPART
-        CMPA SEPAR
-        LBEQ DEPART
-        BRA .faux
+.filtre JSR FILTRE
+        BCS .faux
+        BRA DEPART
 
 .lus    LDA NBLECT
         BNE .un
@@ -96,25 +66,6 @@ DEPART  LDX PTR
         DEC NBLECT
         BNE .l
         JMP WARMS
-
-; Copie vers X au plus B caractères de nom, en majuscules ; A = premier caractère, puis celui qui suit le mot
-MOTIF   CMPA #'-
-        BEQ .met
-        CMPA #'_
-        BEQ .met
-        JSR CLASS
-        BCS .r
-        CMPA #'a
-        BLO .met
-        SUBA #$20
-.met    TSTB
-        BEQ .trop
-        STA ,X+
-        DECB
-        JSR NXTCH
-        BRA MOTIF
-.trop   LDA #'?         ; trop long : refusé par l'appelant
-.r      RTS
 
 ; Catalogue du lecteur A
 UNLECT  LDX #FCBSYS
@@ -273,37 +224,8 @@ QUATRE  LDX #MILLE
         RTS
 MILLE   FDB 1000,100,10,1
 
-; C = 0 si l'entrée répond à un filtre, ou s'il n'y en a pas
-VOULU   LDB NBFILT
-        BEQ .oui
-        LDY #FILTRES
-.f      PSHS B,Y
-        LDX #FCBSYS+FNOM
-        LDB #8
-        BSR .debut
-        BNE .non
-        LDX #FCBSYS+FEXT
-        LDY 1,S
-        LEAY 8,Y
-        LDB #3
-        BSR .debut
-        BNE .non
-        LEAS 3,S
-.oui    ANDCC #$FE
-        RTS
-.non    PULS B,Y
-        LEAY 11,Y
-        DECB
-        BNE .f
-        ORCC #1
-        RTS
-.debut  LDA ,Y+         ; Z = 1 si X commence par Y
-        BEQ .r
-        CMPA ,X+
-        BNE .r
-        DECB
-        BNE .debut
-.r      RTS
+        INCLUDE "filtres.inc"
+        INCLUDE "voulu.inc"
 
 MFAUX   FCC "CAT : PARAMETRE INCORRECT",FIN
 MLECT   FCC "LECTEUR ",FIN

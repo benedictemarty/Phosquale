@@ -2,7 +2,20 @@
 ; Auteur : bmarty
 ; Variables du DOS, avec leurs valeurs de départ, puis zone privée et imprimante.
 
-FCBMES  EQU $C980       ; FCB du système pour ERRORS.SYS et STARTUP.TXT ; CAC0-CBFF reste libre pour l'étape 2
+FCBMES  EQU $C980       ; FCB du système pour ERRORS.SYS et STARTUP.TXT
+TEMP    EQU $CAC0       ; secteur de passage : SIR, répertoire, carte, secteur libre
+; État des quatre lecteurs, huit octets chacun : somme du SIR, premier et dernier secteurs libres, nombre
+ETATS   EQU $CBC0
+ESOM    EQU 0
+ETETE   EQU 2
+EQUEUE  EQU 4
+ELIB    EQU 6
+NOMS    EQU $CBE0       ; renommer : nouveau nom, ancien
+VIEUX   EQU $CBEB
+SENS    EQU $CBF6       ; accès en cours : 0 lire, 1 écrire
+; Secteurs pris dans la place libre, un bit chacun, lecteurs 0 et 1
+CARTES  EQU $E000
+LCARTE  EQU 352
 
         ORG $CC00
         FCB $08         ; CC00 effacement arrière

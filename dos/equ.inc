@@ -78,6 +78,7 @@ STAT    EQU $CD4E
 FMSINI  EQU $D400
 FMSCLS  EQU $D403
 FMS     EQU $D406
+VERIF   EQU $D435       ; non nul : vérifier après chaque écriture
 DLIRE   EQU $DE00
 DECRIRE EQU $DE03
 DVERIF  EQU $DE06
@@ -97,13 +98,23 @@ FDEB    EQU 17
 FFIN    EQU 19
 FTAIL   EQU 21
 FCARTE  EQU 23
+FDATE   EQU 25          ; mois, jour, année
 FLIEN   EQU 28          ; FCB ouvert suivant
 FPS     EQU 30          ; piste et secteur du tampon
 FENR    EQU 32          ; numéro d'enregistrement
 FPLACE  EQU 34          ; prochain octet du tampon
 FRANG   EQU 35          ; accès direct
-FREPERE EQU 36          ; repère contre les répertoires qui bouclent
+FREPERE EQU 36          ; répertoire : repère contre ceux qui bouclent
+FSIGNE  EQU 36          ; fichier ouvert : marque de l'ouverture
+FMODIF  EQU 38          ; mise à jour : non nul si le tampon est à récrire
+FCAR2   EQU 38          ; fichier direct neuf : second secteur de la carte,
+FGRANG  EQU 40          ;   rang du groupe en cours,
+FGPS    EQU 41          ;   son premier secteur,
+FGN     EQU 43          ;   nombre de secteurs,
+FDERS   EQU 44          ;   dernier secteur
 FREP    EQU 47          ; entrée courante : piste, secteur, place
+FEFF    EQU 50          ; première entrée effacée : piste, secteur, place
+FNOUV   EQU 53          ; nouveau nom, pour renommer
 FCOMP   EQU 59          ; compression
 FTAMP   EQU 64          ; tampon
 
@@ -117,6 +128,9 @@ MUNITE  EQU $11
 MCHOIX  EQU $12
 MPISTE0 EQU $13
 MSECT   EQU $14
+MECRIT  EQU $15
+MRELIT  EQU $16
+MPISTE  EQU $17
 MDATE   EQU $3A
 MTEXTE  EQU $40
 MREMET  EQU $43

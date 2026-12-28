@@ -4,6 +4,33 @@ CAT 0       fichiers du lecteur 0
 CAT 0,.CMD  commandes seulement
 LIST LISEZMOI,1-5,+N
             lignes 1 à 5
+BUILD NOTE  écrit un texte ; une
+            ligne # le termine
+COPY A.TXT,1
+            copie sur le lecteur 1
+COPY A.TXT,B.TXT
+COPY 0,1    tout copier
+COPY 0,1,.CMD,LI
+            selon le début du nom
+            ou l'extension
+DELETE A.TXT,B.TXT
+RENAME A.TXT,B
+APPEND A,B,TOUT
+            bout à bout
+PROT A.TXT,DW
+            D effacement
+            W écriture, C catalogue
+            X lève tout
+SAVE PROG,1000,1FFF,1000
+            mémoire vers PROG.BIN
+FORMAT 1,NOM,5
+            disquette neuve
+LINK 1.SQDOS
+            pour qu'elle démarre,
+            SQDOS.SYS copié dessus
+VERIFY OFF  sans vérification
+TTYSET WD=40,DP=24,PS=Y
+            largeur, page, attente
 DATE 12,28,26
             mois, jour, année
 ASN W=1     lecteur de travail
@@ -12,6 +39,16 @@ JUMP F100   saute à une adresse
 GET FICHIER charge sans lancer
 MON         retour au moniteur ;
             GCD03 en revient
+
+Disquette système neuve :
+FORMAT 1 puis COPY 0,1
+puis LINK 1.SQDOS
+Après une nouvelle copie de
+SQDOS.SYS, refaire LINK.
+
+SQTEMP.TMP est un nom réservé :
+c'est la copie en cours quand un
+fichier est remplacé.
 
 Échap suspend l'affichage en fin
 de ligne ; Échap continue, Ret

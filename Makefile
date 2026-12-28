@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_rom_libre
 
-.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
+.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos travail test_sqdos test-sqdos-long test-sqdos-origine contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -93,7 +93,7 @@ build/INVASION.CMD: jeux/invasion/disquette.asm build/invasion.jeu build/dos/asm
 	build/dos/asmram $< $@ -l 1000 -z programme 1000 3FFF -z image 4000 BDFF
 disquettes/invasion.imd: build/INVASION.CMD | dos
 	@mkdir -p disquettes
-	build/dos/disque creer $@ -n INVASION -v 1 -s   # simple densité : l'amorce double densité échoue avec le moniteur d'origine
+	build/dos/disque creer $@ -n INVASION -v 1 -s   # simple densité : démarre plus vite avec le moniteur d'origine
 	build/dos/disque ajouter $@ -b $< INVASION.CMD
 	build/dos/disque amorce $@ build/dos/amorce.bin INVASION.CMD
 	build/dos/disque controler $@
@@ -176,10 +176,18 @@ dos:
 	@$(MAKE) --no-print-directory -C dos B=../build/dos
 sqdos: phosquale dos
 	./phosquale --rom libre --disk build/dos/systeme.imd $(ARGS)
-test_sqdos: $(B)/test_sqdos dos
+# test_sqdos : tout sauf les coupures et la suite au hasard, que test-sqdos-long ajoute (six minutes en tout)
+# SQDOS et une disquette à soi, disquettes/travail.imd, créée la première fois et jamais refaite
+travail: phosquale dos
+	@mkdir -p disquettes
+	@[ -f disquettes/travail.imd ] || build/dos/disque creer disquettes/travail.imd -n TRAVAIL -v 1 -d $$(date +%d/%m/%y)
+	./phosquale --rom libre --disk $(firstword $(wildcard roms/jeux.imd) build/dos/systeme.imd) --disk2 disquettes/travail.imd $(ARGS)
+test_sqdos test-sqdos-long: $(B)/test_sqdos dos
 	@mkdir -p $(B)/dos
-	cp build/dos/systeme.imd build/dos/disque build/dos/*.CMD build/dos/*.SYS build/dos/amorce.bin build/dos/dos.sym rom/moniteur.bin dos/erreurs.txt $(B)/dos/
-	$(B)/test_sqdos $(B)/dos
+	cp build/dos/systeme.imd build/dos/disque build/dos/*.CMD build/dos/*.SYS build/dos/amorce.bin build/dos/dos.sym rom/moniteur.bin dos/erreurs.txt dos/lisezmoi.txt $(B)/dos/
+	$(B)/test_sqdos $(B)/dos $(if $(filter test_sqdos,$@),rapide)
+test-sqdos-origine: phosquale dos
+	sh tests/test_sqdos_origine.sh ./phosquale build/dos
 contre-dos: test_sqdos
 	sh dos/contre.sh $(B)/test_sqdos
 test-cli: $(B)/phosquale
@@ -192,7 +200,7 @@ test-sbasic: $(B)/phosquale
 	sh tests/test_sbasic.sh $<
 test-libre: $(B)/phosquale
 	sh tests/test_libre.sh $<
-tests: $(TESTS) $(PADS) test_exemples test_cassette test_invasion test_sqdos test-cli test-rom test-flex test-sbasic test-libre
+tests: $(TESTS) $(PADS) test_exemples test_cassette test_invasion test_sqdos test-sqdos-origine test-cli test-rom test-flex test-sbasic test-libre
 clean:
 	rm -rf build phosquale rom/moniteur.bin
 -include $(shell find build -name '*.d' 2>/dev/null)

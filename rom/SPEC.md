@@ -86,7 +86,7 @@ Type 0 : unité non configurée.
 | 14 | A piste, B secteur, X | lit 256 octets vers X, sur l'unité courante |
 | 15 | A piste, B secteur, X | écrit 256 octets depuis X |
 | 16 | | relit le dernier secteur utilisé, sans rien ranger |
-| 17 | A piste, X | formate la piste A : X désigne l'image complète de la piste, envoyée au WD1770 (commande d'écriture de piste) |
+| 17 | A piste, B premier secteur de la face (moniteur d'origine), X | formate la piste A : X désigne l'image complète de la piste, envoyée au WD1770 (commande d'écriture de piste) |
 | 18 | A piste, B secteur | place la tête |
 | 1F | X | lit le secteur courant vers X |
 

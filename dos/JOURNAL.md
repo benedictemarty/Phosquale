@@ -1,18 +1,21 @@
-# SQDOS : journal de l'étape 1 (lire)
+# SQDOS : journal des étapes 1 (lire) et 2 (écrire)
 
-Dans Phosquale : `essai_dos.c` est `tests/test_sqdos.c`, `asmram.c` et `disque.c` sont dans `tools/`, la disquette est `build/dos/systeme.imd`.
+Dans Phosquale : `essai_dos.c` est `tests/test_sqdos.c`, `asmram.c` et `disque.c` sont dans `tools/`, la disquette est `build/dos/systeme.imd`. `make essai` y est `make test-sqdos-long`, `make contre` est `make contre-dos`.
+Le vrai moniteur 2R1 et FLEX sont essayés par `make test-sqdos-origine` : démarrage des quatre sortes de disquettes, FORMAT, COPY, LINK, échanges de fichiers.
 
 Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et MATERIEL.md seulement, sans source ni désassemblage de FLEX.
 
 ## Construire et essayer
 
-`make` construit `systeme.imd` ; `make essai` lance les essais ; `make contre` introduit 36 défauts, un par un, et vérifie que chacun est vu. Le titre n'est écrit que dans `titre.inc`.
+`make` construit `systeme.imd` ; `make essai` lance les essais ; `make contre` introduit 86 défauts, un par un, et vérifie que chacun est vu (plusieurs minutes). Le titre n'est écrit que dans `titre.inc`.
 
 | Fichier | Contenu |
 |---|---|
-| dos.asm | assemble le système : equ, variables, noyau, fms, disques, froid, titre et date (.inc) |
+| dos.asm | assemble le système : equ, variables, noyau, fms, ecriture, disques, fermer, effacer, froid, titre et date (.inc) |
 | amorce.asm | secteur d'amorçage, un seul secteur |
-| cat, list, jump, date, asn, version (.asm) | commandes |
+| cat, list, jump, date, asn, version (.asm) | commandes de l'étape 1 |
+| copy, format, delete, rename, build, append, save, prot, link, verify, ttyset (.asm) | commandes de l'étape 2 |
+| commun, nomme, remplace, filtres, voulu (.inc) | parties partagées par les commandes |
 | asmram.c | assemble pour la RAM, voir « Assembleur » |
 | disque.c | disquettes : création, fichiers, amorçage, contrôle, défauts volontaires |
 | essai_dos.c, contre.sh | essais et contre-épreuves |
@@ -24,26 +27,55 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 |---|---|---|---|
 | Démarrage à froid | C200-C6FF | 419 | 861 |
 | Variables privées et tables | CC50-CCBF | 70 | 42 |
-| DOS | CD00-D3FF | 1682 | 110 |
-| Gestion des fichiers | D400-DDFF | 1104 | 1456 |
-| Accès aux disques | DE00-DFFF | 211 | 301 |
-| Amorce | C100-C1FF | 191 | 65 |
-| Commandes, C100-C6FF (1536) | CAT 723, LIST 284, JUMP 59, DATE 430, ASN 257, VERSION 174 | | |
+| DOS | CD00-D3FF | 1692 | 100 |
+| Gestion des fichiers | D400-DDFF | 2454 | 106 |
+| Accès aux disques, fin d'un fichier neuf, entrées du répertoire | DE00-DFFF | 482 | 30 |
+| Effacer, renommer | E2C0-E5FF | 365 | 467 |
+| Amorce | C100-C1FF | 197 | 59 |
 
-- C980-CABF : FCB du système pour ERRORS.SYS et STARTUP.TXT. CAC0-CBFF, 320 octets, reste libre pour le tampon du SIR à l'étape 2.
-- $E000-$E5FF n'est pas utilisé.
+- **E000-E5FF est employé.** L'écriture ne tenait pas dans D400-DFFF : il manquait environ 300 octets. E000-E2BF porte les marques des secteurs pris (deux fois 352 octets), E2C0-E5FF le code qui efface et renomme. Un programme qui écrit dans cette zone casse ces deux fonctions jusqu'au prochain démarrage.
+- C980-CABF : FCB du système. CAC0-CBBF : secteur de passage. CBC0-CBF6 : état de la place libre, noms à renommer. CBF7-CBFF : libre.
 - Le démarrage à froid loge dans la zone des commandes, qui le recouvre ensuite. Il change alors CD00 en départ à chaud : un programme qui saute en CD00 plus tard retrouve l'invite, sans titre ni date.
-- L'écriture (étape 2) a sa place dans D400-DDFF et DE00-DFFF. Le DOS n'a plus que 110 octets, dont 109 d'un seul tenant avant D3E5 : c'est la zone à surveiller.
+- Commandes, C100-C6FF, 1536 octets, réservations comprises : FORMAT en prend 1523 (13 libres) et COPY 1439 (97 libres) ; CAT en a 714 de libres, les autres plus de 800. Dans COPY, le tampon du second FCB recouvre la lecture de la ligne, qui ne sert qu'une fois. L'assemblage échoue si une commande dépasse C6FF.
+
+## Étape 2 : comment SQDOS écrit
+
+- **Ouvrir** (2) prend tout de suite l'entrée du répertoire, avec une taille nulle ; elle disparaît à la fermeture si rien n'a été écrit. Une coupure laisse donc au pire un fichier vide, et la fermeture ne peut pas manquer de place au répertoire.
+- **La place libre** est tenue en mémoire tant qu'un fichier est ouvert en écriture sur le lecteur. Chaque secteur est lu avant d'être pris, son lien et son adresse contrôlés. Sur la disquette, la chaîne libre reste entière jusqu'à la fermeture.
+- **Fermer** : carte d'un fichier direct, SIR, dernier secteur, entrée.
+- **Effacer** : entrée, lien de la dernière place libre, SIR.
+- **Répertoire agrandi** : SIR, secteur mis à zéro, lien du dernier secteur.
+- **Remplacer** (COPY, SAVE) : le nouveau fichier est écrit sous le nom SQTEMP.TMP, puis l'ancien effacé, puis le nouveau renommé. L'un des deux est toujours entier.
+
+## Densité, avec tous les moniteurs
+
+**Cause.** La fonction 11 appelée avec B nul doit rendre les octets 0 à 3 de l'unité dans X et Y ; le moniteur d'origine laisse X et Y inchangés (mesure donnée par SPEC.md, section 11). Trois endroits lisaient la densité dans X : l'amorce, DENSITE (disques.inc) et FORMAT. Aucun ne se servait de Y. LINK ne lit que des secteurs de la piste 0 et du système, par le FMS : rien à y changer.
+
+**Choix.** Le code ne demande plus la densité en cours ; il la trouve en essayant, et l'inversion (B non nul) est le seul changement employé.
+
+- **Amorce** : lit le premier secteur du système ; en cas d'échec, inverse la densité, puis charge. Un échec qui a une autre cause finit par « SYSTEME ILLISIBLE » et laisse la densité inversée ; le démarrage suivant s'en remet.
+- **Système** : DENS garde, pour chaque lecteur, la densité du dernier SIR lu ($FF : aucun). DENSITE n'inverse que si le nouveau SIR en demande une autre. La supposition peut être fausse (premier accès, FORMAT, programme qui a changé la densité) : DE00 et DE03 inversent alors sans toucher à DENS, et les deux s'accordent de nouveau.
+- **FORMAT** : tant qu'aucune piste n'est bonne, une piste ratée est formatée une seconde fois dans l'autre densité. Une piste relue sans faute prouve la double densité : 32 secteurs ne tiennent pas en simple.
+- FORMAT appelle encore la fonction 11 avec B nul, mais n'y lit que A, le type de l'unité.
+- **Face, fonction 17** : le moniteur d'origine choisit la face d'après B, un numéro de secteur, et non d'après l'image (mesure donnée par SPEC.md) ; B restait à 1, les deux faces s'écrivaient l'une sur l'autre et FORMAT répondait « PISTE 0 MAUVAISE ». FORMAT donne maintenant dans B le premier secteur de la face : 1, puis 11 en piste 0 ou 17 ailleurs. C'est le seul appel de cette fonction. Le moniteur libre ignore B.
+
+**Coût.** Démarrer une disquette en double densité à l'allumage prend 4,4 s de plus (7,8 s au lieu de 3,4 s jusqu'à l'invite) : c'est la lecture ratée en simple densité. Rien de plus en simple densité. Changer de disquette ne coûte rien de plus, sauf au premier accès après une supposition fausse, environ 4,3 s.
+
+**Limite.** Si la piste 1 est mauvaise et que la double densité était déjà en cours, FORMAT la laisse formatée en simple densité. Elle est retirée de la place libre, donc sans effet pour SQDOS, mais un programme qui lit toute la disquette n'y trouve aucun secteur.
+
+**Essais.** Le groupe « densite » passe les mêmes cas avec le moniteur fourni, puis en remettant X et Y à leur valeur d'avant l'appel, puis à $FFFF, puis à 0 : démarrage à l'allumage et par D, à une et deux faces, dans les deux densités et d'une densité à l'autre ; CAT ; copies entre lecteurs de densités différentes ; FORMAT, les deux densités étant en cours, COPY, LINK et redémarrage ; piste 1 mauvaise. Il compte aussi les inversions : pas une de trop.
+Le délai permis après un changement de disquette, dans « formats », passe de 6 à 3 s, pour que l'oubli de la densité du SIR se voie encore. Trois contre-épreuves remettent l'ancien usage de X, une par endroit.
+Dans les trois modes qui imitent le moniteur d'origine, la face formatée est aussi choisie d'après B : face 1 au-delà de 10 en piste 0, de 16 ailleurs ; la disquette passe le contrôle complet de `disque.c`. Une contre-épreuve remet B à 1.
 
 ## Points de la spécification manquants ou contradictoires, et choix
 
 1. **Lecteur vide.** Le moniteur rend le même état ($10) pour un lecteur vide et pour un secteur introuvable. Après un échec, DE00 lit le SIR pour les départager. Vide : B = $10 et C = 1 (C = 0 pour les autres erreurs) ; FMS en fait l'erreur 16. Coût : deux attentes de 2,7 s du moniteur ; les essais contrôlent moins de 10 s.
-2. **DE09, disquette protégée ($0B).** SWI 13 rend Z = 1 et B = 0 même si la disquette est protégée, et rien d'autre ne le dit sans écrire. La réponse $0B est programmée mais ne peut pas arriver avec ce moniteur. À revoir à l'étape 2.
+2. **DE09, disquette protégée ($0B).** SWI 13 rend Z = 1 et B = 0 même si la disquette est protégée, et rien d'autre ne le dit sans écrire. La réponse $0B est programmée mais ne peut pas arriver avec ce moniteur. FMS rend bien l'erreur 11, à la première écriture.
 3. **Boucles.** La spécification demande de compter les secteurs. Pour un fichier, le contrôle du numéro d'enregistrement suffit : erreur 25 dès le premier secteur revu. Pour le répertoire, dont les numéros sont nuls, on compare à un repère déplacé aux rangs 1, 2, 4, 8... ; compter jusqu'à la capacité prendrait des minutes. Erreur 25 aussi.
-4. **Densité.** Elle est déduite du SIR à chaque ouverture (10 secteurs par face : simple ; plus : double), ce qui évite une attente de 4,5 s. L'essai de l'autre densité demandé reste en place dans DE00.
+4. **Densité.** Elle est déduite du SIR à chaque ouverture (10 secteurs par face : simple ; plus : double) et comparée à celle du SIR précédent du même lecteur, gardée par SQDOS ; voir « Densité, avec tous les moniteurs ». DE00 et DE03 essaient l'autre densité si le secteur est introuvable.
 5. **Protection contre la lecture** (octet 15, bit 5) : aucune erreur n'est prévue pour elle. Elle n'est pas appliquée.
-6. **Erreur 19**, rang trop grand : l'octet 35 ne peut pas dépasser le tampon ; elle n'est jamais rendue.
-7. **Fonctions de l'étape 2** (2, 3, 8, 10, 12, 13, 18, octet écrit) : erreur 1. DE03 et DE06 : Z = 0 et B = $40, « protégée ». Aucune ne touche à la disquette. Un FCB de sortie (CC24) mène donc à l'erreur 1 et à l'invite.
+6. **Erreur 19**, rang trop grand : l'octet 35 ne peut pas dépasser le tampon ; à la lecture, elle n'est jamais rendue (à l'écriture, voir 28).
+7. **DE03 et DE06** : DE03 essaie l'autre densité si le secteur est introuvable, comme DE00. Il ne peut pas lire le SIR pour reconnaître un lecteur vide, X portant les données : B = $10 dans les deux cas. DE06 contrôle la somme du secteur, pas son contenu.
 8. **Fonction 9** : place remise à 4. **Fonction 22** : valable aussi pour un fichier séquentiel, relu depuis le début ; avant le premier enregistrement, erreur 24. **Fonction 21** sur un fichier séquentiel : erreur 18. **Fonction 4** sur un FCB qui n'est pas ouvert : erreur 13.
 9. **FCB, octets 36-46** : contiennent le repère contre les boucles, pas le nom.
 10. **Décalage CC1B** : ajouté aux adresses de chargement, pas à l'adresse de lancement. Remis à zéro avant chaque commande.
@@ -60,14 +92,39 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 20. **CC00 à $7F** : si un programme choisit $7F comme caractère d'effacement, INBUFF n'efface plus, puisque les entrées ne rendent jamais $7F. La spécification n'en parle pas ; non traité.
 21. **Mots de la console**, D3E5 à D3FB : D3F3 contient $F100, l'entrée à chaud du moniteur. D3E7 mène à un RTI ; D3E9 à D3F1 et D3F5, à un RTS.
 
+Étape 2 :
+
+22. **Relire le SIR avant chaque prise de place** : il est relu à l'ouverture et avant chaque réécriture, pas à chaque secteur. Le relire à chaque secteur ajouterait deux déplacements de tête par secteur. Avant de récrire le SIR, SQDOS contrôle que c'est toujours celui qu'il connaît (somme des octets 16 à 39) ; sinon erreur 10, sans toucher au SIR ni au répertoire.
+23. **Ordre à la fermeture** : la spécification demande données, SIR, entrée. Le SIR passe ici avant le tout dernier secteur : son lien nul couperait la chaîne libre tant que le SIR y mène encore.
+24. **Deux fichiers écrits en même temps sur la même disquette** : le SIR est récrit à chaque secteur pris. C'est plus lent.
+25. **Place libre abîmée** (adresse impossible, lien manquant, boucle, nombre faux) : erreur 25, puis 7. Le reste de la place libre est abandonné ; si le fichier a déjà des secteurs, le SIR est récrit avec zéro secteur libre. Une boucle est reconnue sur les lecteurs 0 et 1, jusqu'à 2815 secteurs. Un secteur libre illisible donne l'erreur 10.
+26. **Numéros des secteurs libres** : la section 2 les dit nuls, l'ordre d'effacement de la section 11 ne les remet pas à zéro. SQDOS ne les récrit pas et ne s'y fie pas ; `disque.c` ne les contrôle plus.
+27. **Effacer un fichier abîmé** : refusé, erreur 25, si son premier ou son dernier secteur ne sont pas ce que dit l'entrée. Relier une telle chaîne abîmerait la place libre. Un défaut au milieu n'est pas vu.
+28. **Fonction 18** : rangs 0 à 3 refusés, erreur 19, car ils tiennent la chaîne ; erreur 24 si aucun enregistrement n'est dans le tampon. **Fonction 17** : tous les rangs.
+29. **FCB sorti de la chaîne ou recouvert** : l'écriture est refusée (18), et la fermeture n'écrit rien (13). Le fichier reste vide.
+30. **Espaces en attente** quand la disquette est pleine : la fermeture garde ce qui est écrit et rend l'erreur 7.
+31. **Lecteur $FF** à l'écriture : lecteur 0.
+32. **PUTCHR vers un fichier** : ni largeur, ni arrêt, ni zéros après CR LF.
+33. **Fichiers vides** : COPY ne les copie pas, puisqu'un fichier jamais écrit disparaît ; il le dit.
+34. **Extensions** : COPY et RENAME reprennent celle du premier fichier ; APPEND prend TXT ; LINK, SYS ; PROT n'en suppose pas.
+35. **PROT** ajoute ses lettres à celles qui y sont ; X lève ce qui précède.
+36. **Virgule en trop en fin de ligne** : acceptée, GETFIL et GETHEX la passent.
+37. **Après une erreur** d'une commande, le reste de la ligne est abandonné, pour qu'un DELETE ne suive pas un COPY raté.
+38. **COPY d'un disque à l'autre** : continue après un fichier source abîmé ou une copie protégée, s'arrête si la copie ne peut plus s'écrire.
+39. **LINK** reconnaît un amorçage de SQDOS aux octets 3 et 4, « SQ ». Une disquette faite avec l'étape 1 ne les a pas : LINK la refuse.
+40. **FORMAT** emploie la mémoire des programmes de 0100 à 1BFF : un programme qui y était est perdu. Une disquette vierge et un lecteur vide ne se distinguent pas avant d'écrire.
+
 ## Défauts constatés dans les fichiers fournis
 
 - **asm6809** n'écrit que des images de ROM, de $F000 à $FFFF, et sa liste coupe les données à cinq octets. Il n'a pas été modifié : `asmram.c` inclut son source tel quel et range le code ailleurs.
-- **moniteur.bin** n'a pas le mode 64 colonnes de MONITEUR.md, 6.1 : $1F $36 affiche « 6 », et la commande W n'a pas d'effet visible.
 - **SWI 12** répond « bon » pour l'unité 2 sans cartouche ; ses secteurs sont alors pleins de $FF. SQDOS en fait l'erreur 16.
 
 ## Limites
 
+- Changer de disquette pendant qu'un fichier s'écrit : SQDOS le voit avant de toucher au SIR ou au répertoire, mais un secteur de données a pu être écrit entre-temps sur la mauvaise disquette.
+- Une coupure perd des secteurs (ni libres, ni dans un fichier). Aucune commande ne les récupère.
+- Les coupures sont essayées entre deux écritures, jamais au milieu d'un secteur.
+- Durées mesurées dans l'émulateur, 102 secteurs : COPY 73 s vers l'autre lecteur, 89 s sur la même disquette, 53 s sans vérification. FORMAT : 129 s, dont l'essai de la piste 1 dans la mauvaise densité.
 - Le moniteur ne voit une touche que si on l'interroge. PUTCHR le fait tous les quatre caractères, mais un appui bref pendant une lecture de disquette, une relance du moteur ou un défilement est perdu ; il faut insister. De même, ce qui est tapé pendant un chargement se perd.
 - Une adresse hors de la disquette coûte environ 20 s avant l'erreur 9 : deux essais complets du moniteur.
 - Un accès direct relit la carte à chaque fois : deux ou trois lectures par enregistrement.
@@ -77,4 +134,6 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 
 Vérifié sur l'émulateur, avec des disquettes faites par `disque.c` : tous les groupes de `essai_dos.c`. La plupart des contrôles comptés sont les registres gardés, revus à chaque appel ; le nombre total ne mesure donc pas la couverture. La touche d'effacement et la flèche gauche sont essayées par la matrice du clavier, à l'invite et à la date, en comparant l'écran point par point avant et après. Vu aussi à l'écran, avec le programme `phosquale`, en 40 colonnes.
 
-Non vérifié : une vraie machine ; une vraie disquette FLEX ; un vrai programme FLEX ; l'affichage en 64 colonnes (seule la longueur des lignes de CAT, 39 au plus, est contrôlée) ; DE09 sur une disquette protégée ; l'usage réel des adresses DDFD et D82B.
+Étape 2, chaque fois avec le contrôle complet de `disque.c` : 671 opérations au hasard sur deux disquettes, comparées à un modèle ; 122 coupures, une avant chaque écriture de huit opérations, puis redémarrage et remplissage de la disquette ; disquettes pleine, protégée, à une face, en simple densité, de 80 pistes, répertoire plein, place libre abîmée de six façons, changée entre deux commandes et pendant une écriture. Une disquette de FORMAT vaut celle de `disque.c` secteur par secteur, et démarre après COPY et LINK. L'affichage en 64 colonnes, avec la ROM 2026.2, a été regardé (CAT, COPY, DELETE) et est essayé par le vrai clavier.
+
+Non vérifié : le moniteur d'origine lui-même, dont les essais n'imitent que les deux écarts décrits ; il démarre les quatre sortes de disquettes d'après une mesure faite hors de ces essais, mais FORMAT n'y a pas été repassé depuis la correction de B (on suppose qu'il rend le type dans A, qu'il inverse la densité si B n'est pas nul, que la fonction 17 passe à la face 1 au-delà de 16 hors de la piste 0, où seule la limite de 10 est mesurée, et qu'il signale une lecture dans la mauvaise densité comme un secteur introuvable) ; une vraie machine, donc le formatage par un vrai WD1770 et la tenue de ses intervalles ; une disquette écrite par SQDOS et relue par FLEX ; DE09 sur une disquette protégée ; l'usage réel des adresses DDFD et D82B ; une cartouche présente ; les lecteurs 2 et 3 configurés en disquettes.

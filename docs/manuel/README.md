@@ -295,7 +295,7 @@ doit donc être recopié en mémoire avant de tourner, ce que fait `depart.inc`.
 | 0000-BEFF | libre ; garder quelques centaines d'octets sous BF00 |
 | sous BF00 | la pile, qui descend |
 | C100-DFFF | le programme et ses variables `RMB`, 7936 octets au plus |
-| E000-E5FF | libre |
+| E000-E5FF | libre ; ne pas y écrire si le programme se sert encore de SQDOS, qui y range de quoi écrire et effacer |
 
 **Le jeu Invasion** (version 0.24)
 

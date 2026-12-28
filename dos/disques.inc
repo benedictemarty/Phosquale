@@ -4,18 +4,14 @@
 
         ORG $DE00
         JMP DLIT
-        JMP DINTERD
-        JMP DINTERD
+        JMP DECR
+        JMP DVER
         JMP DPIST0
         JMP DUNITE
         JMP DPRETE
         JMP DPRETE
 UNITE   FCB 0           ; lecteur choisi
-
-; Écriture et vérification : étape 2. État « protégée », sans toucher à la disquette
-DINTERD LDB #$40
-        ANDCC #$FE
-        RTS
+DENS    FCB $FF,$FF,$FF,$FF ; densité du dernier SIR lu sur chaque lecteur : 0 simple, 8 double, $FF aucun
 
 ; Lit piste A, secteur B vers X. Le moniteur rend le même état pour un lecteur vide et pour un secteur introuvable :
 ; la lecture du SIR les départage. C = 1 : pas de disquette
@@ -66,6 +62,36 @@ DLIT    PSHS A,B,X,Y
         ORCC #1
         PULS X,Y,PC
 
+; Écrit X en piste A, secteur B. Introuvable : essaie l'autre densité, sauf en piste 0. X ne sert pas à lire le SIR, contrairement à DLIT :
+; un lecteur vide rend donc le même état qu'un secteur introuvable
+DECR    PSHS A,B,X,Y
+        SWI
+        FCB MECRIT
+        BEQ DLIT.bon
+        BITB #$10
+        BEQ DLIT.err
+        TST ,S
+        BEQ DLIT.err
+        BSR INVERSE
+        LDD ,S
+        SWI
+        FCB MECRIT
+        BEQ DLIT.bon
+        PSHS B
+        BSR INVERSE
+        PULS B
+        BRA DLIT.err
+
+; Relit le secteur qui vient d'être écrit
+DVER    SWI
+        FCB MRELIT
+        BNE .faux
+        CLRB
+        RTS
+.faux   ANDCC #$FE
+        TSTB
+        RTS
+
 ; Change la densité courante du lecteur choisi ; garde X, Y
 INVERSE LDA UNITE
         LDB #1
@@ -74,7 +100,8 @@ INVERSE LDA UNITE
         RTS
 
 ; Densité d'après le SIR, dans le tampon du FCB en X : une face a 10 secteurs en simple densité, 16 à 18 en double
-DENSITE PSHS X,Y
+; On ne la compare qu'à celle du SIR d'avant : tous les moniteurs ne disent pas la leur. DLIT et DECR rattrapent une supposition fausse
+DENSITE PSHS X
         LDB FTAMP+39,X
         CMPB #11
         BLO .simple
@@ -83,20 +110,17 @@ DENSITE PSHS X,Y
         LDB #$08
         BRA .voir
 .simple CLRB
-.voir   PSHS B
-        LDA UNITE
-        CLRB
-        SWI
-        FCB MUNITE
-        CMPA #1         ; une cartouche n'a pas de densité
-        BNE .r
-        TFR X,D
-        ANDB #$08
-        CMPB ,S
+.voir   LDA UNITE
+        LDX #DENS
+        LEAX A,X
+        LDA ,X
+        STB ,X
+        TSTA
+        BMI .r          ; premier SIR de ce lecteur
+        CMPA ,X
         BEQ .r
-        BSR INVERSE
-.r      LEAS 1,S
-        PULS X,Y,PC
+        BSR INVERSE     ; sans effet sur une cartouche
+.r      PULS X,PC
 
 DUNITE  LDA FLECT,X
         CMPA #3

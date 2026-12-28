@@ -292,8 +292,14 @@ fichier du système est libre, extension SYS.
 
 ## 11. Étape 2 : écrire
 
-À corriger : avec le moniteur d'origine 2R1, la fonction 11 appelée avec B nul laisse X et Y inchangés [mesuré le 2026-12-28]. L'amorce y lit la densité : une disquette en double densité
-ne démarre donc pas. L'amorce et le système doivent trouver la densité sans X ni Y, par exemple en essayant une lecture dans chaque densité.
+### Densité, avec tous les moniteurs
+
+Mesuré le 2026-12-28 : avec le moniteur d'origine 2R1, la fonction 11 appelée avec B nul laisse X et Y inchangés. L'amorce y lit la densité : une disquette en double densité ne démarre donc pas avec ce moniteur.
+L'amorce et le système ne doivent plus rien attendre de X ni de Y au retour de cette fonction ; ils trouvent la densité autrement, par exemple en essayant une lecture dans chaque densité. Les deux moniteurs doivent
+démarrer les disquettes en simple et en double densité, à une et à deux faces, à l'allumage comme par la commande D.
+
+Mesuré le 2026-12-28, moniteur d'origine : la fonction 17 choisit la face d'après B, et non d'après l'image. B est un numéro de secteur : jusqu'à 10, face 0 ; à partir de 11, face 1, en piste 0. FORMAT doit donc
+toujours donner dans B le numéro du premier secteur de la face à formater ; le moniteur libre ignore B et regarde l'image, les deux s'accordent alors.
 
 ### Règles de sûreté [C]
 
@@ -337,7 +343,7 @@ Même cadre qu'à la section 7. Extension par défaut et questions en français.
 | FORMAT lecteur[,nom][,numéro] | disquette neuve, format de la section 2 ; deux confirmations, la seconde en tapant FORMAT ; montre le nom du volume qui va disparaître s'il y en a un. Refuser le lecteur dont la commande a été chargée. Vérifier chaque secteur ; piste mauvaise : retirer ses secteurs de la place libre ; piste 0 mauvaise : abandon. Écrit un amorçage de SQDOS sans système, qui dit « PAS DE SYSTEME » |
 | TTYSET [XX=valeur...] | BS, DL, EL, DP, WD, NL, TB, BE, EJ, PS, ES pour CC00 à CC0A dans cet ordre ; sans paramètre : montre tout. PS=Y ou N ; DP et WD en décimal ; caractères en hexadécimal |
 
-SWI 17 choisit la face d'après le premier numéro de secteur trouvé dans l'image de piste : au-delà du nombre de secteurs par face, c'est la face 1. Une image par face, donc deux appels par piste ; image de 6 Kio environ en double densité.
+Avec le moniteur libre, SWI 17 choisit la face d'après le premier numéro de secteur trouvé dans l'image de piste : au-delà du nombre de secteurs par face, c'est la face 1. Une image par face, donc deux appels par piste ; image de 6 Kio environ en double densité.
 
 Place : si D400-DDFF ne suffit pas, E000-E5FF est permis pour du code du système.
 
