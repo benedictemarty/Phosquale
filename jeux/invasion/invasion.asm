@@ -58,8 +58,9 @@ images  RMB 2                   ; images affichées
 etat    RMB 1                   ; 0 en jeu, 1 manche gagnée, 2 fini, 3 abandon
 cmde    RMB 1                   ; bit 0 gauche, 1 droite, 2 tir, 3 Échap
 relache RMB 1                   ; non nul : le bouton de tir a été relâché
-score   RMB 2                   ; décimal codé
 record  RMB 2
+; propre à chaque joueur, de score à bonus_t : echange les permute
+score   RMB 2                   ; décimal codé
 vies    RMB 1
 extra   RMB 1                   ; vie supplémentaire déjà donnée
 manche  RMB 1
@@ -70,6 +71,13 @@ dy      RMB 1
 bord    RMB 1
 refx    RMB 1                   ; colonne de gauche et rangée du bas, à peu près
 refy    RMB 1
+ntirs   RMB 1                   ; tirs de la manche, fait le prix du bonus
+note    RMB 1
+marche_t RMB 1
+bonus_t RMB 2                   ; pas avant le prochain bonus
+fin_j
+joueurs RMB 1                   ; 0 : un seul, 1 : deux, chacun son tour
+qui     RMB 1                   ; 0 ou 1, celui qui joue
 eclat_t RMB 1                   ; durée de l'éclat, flotte arrêtée
 eclat_p RMB 2
 jx      RMB 1
@@ -78,14 +86,10 @@ tir     RMB 1                   ; 0 rien, 1 en vol, sinon durée de l'éclat au 
 tirx    RMB 1
 tiry    RMB 1
 tirv    RMB 1                   ; hauteur où le missile est peint
-ntirs   RMB 1                   ; tirs de la manche, fait le prix du bonus
 fente   RMB 1                   ; tir ennemi du pas : 0 à 2
 bonus   RMB 1                   ; 0 absent, 1 en route, sinon durée d'affichage des points
 bonusx  RMB 1
 bonusd  RMB 1
-bonus_t RMB 2                   ; pas avant le prochain
-note    RMB 1
-marche_t RMB 1
 hasard  RMB 2
 masque  RMB 3
 mptr    RMB 2
@@ -135,6 +139,8 @@ abris   RMB 192                 ; quatre abris de 16 lignes de 3 octets
 
 tabsc   RMB 50                  ; cinq meilleurs scores : deux octets, puis huit lettres
 bas_ram
+        ORG $0400
+autre   RMB 460                 ; l'autre joueur : de score à fin_j, puis env et abris
 
 ; ---------- chargement : le moniteur n'a lu que 256 octets ----------
         ORG $C100
@@ -210,7 +216,8 @@ debut   ORCC #$50
         STD record
 
 ; ---------- page de titre ----------
-titre   JSR silence
+titre   CLR qui
+        JSR silence
         JSR debut_m
         CLR relache
         CLR relesc
@@ -252,6 +259,8 @@ pages
         CLR duree+1
         LDX #ttitre
         JSR textes
+        LDD #BLANC*256+24
+        JSR invite2
         LDB #74
         JSR listek
         LDX #ltitre
@@ -306,6 +315,9 @@ pages
 choix   LDA #C_R
         JSR testk
         LBNE reglages
+        LDA #C_2
+        JSR testk
+        LBNE partie_a2
         LDA vue
         CMPA #3
         BEQ .ent
@@ -411,24 +423,37 @@ affiche PSHS X
         RTS
 
 ; l'invite clignote, selon B
-invite  LDX #tinvite
+invite  LDA #BLANC
         BITB #32
         BEQ .c
-        LDX #tinvite2
-.c      JMP textes
+        INCA                    ; JAUNE
+.c      LDB #17
+; en couleur A, à la hauteur B
+invite2 JSR attente
+        STA REG1
+        STB YL
+        LDA #2
+        STA XL
+        LDA #$11
+        STA CSIZE
+        LDX #tinvite
+        JMP textes2
 
 ; ---------- partie ----------
-partie  CLR demo
+partie_a2 LDB #1
+        BRA parties
+partie  CLRB
+parties STB joueurs
+        CLR demo
 partie2 LDS #$BF00              ; appelée depuis le titre, à toute profondeur
         LDA #1
         STA enjeu
         JSR silence
-        LDD #0
-        STD score
-        STA extra
-        STA manche
-        LDA #3
-        STA vies
+        CLR qui
+        JSR vierge
+        JSR echange
+        BSR vierge
+        CLR qui
 nouvelle JSR annonce
         JSR prepare
         TST demo
@@ -462,12 +487,59 @@ sortie  JSR silence
         BEQ .titre
         TST demo
         BNE .titre
+        CMPA #4                 ; à deux, une vie perdue : au tour de l'autre
+        BEQ .tour
         LDX #tfin
         JSR textes
         LDB #200
         JSR pause
-        JSR classe
+        CLR vies                ; ils sont peut-être arrivés en bas
+        TST joueurs
+        BEQ .seul
+.tour   TST nenv                ; le dernier ennemi est parti avec lui
+        BNE .e
+        INC manche
+.e      JSR echange
+        TST vies
+        BNE nouvelle
+        JSR echange
+        TST vies
+        BNE nouvelle
+        JSR classe              ; finis tous les deux
+        JSR echange
+.seul   JSR classe
 .titre  JMP titre
+
+vierge  LDD #0
+        STD score
+        STA extra
+        STA manche
+        STA nenv
+        LDA #3
+        STA vies
+        RTS
+
+; l'autre joueur prend la place
+echange LDA qui
+        EORA #1
+        STA qui
+        LDY #autre
+        LDX #score
+        LDB #fin_j-score
+        BSR .s
+        LDX #env                ; env et abris, 412 octets
+        LDB #206
+        BSR .s
+        LDB #206
+.s      LDA ,X
+        PSHS A
+        LDA ,Y
+        STA ,X+
+        PULS A
+        STA ,Y+
+        DECB
+        BNE .s
+        RTS
 
 pause   PSHS B
 .a      JSR trame
@@ -511,6 +583,7 @@ pas     LDD tictac
 ; ---------- démonstration ----------
 demontre LDA #1
         STA demo
+        CLR joueurs
         LDD #2700               ; 45 secondes au plus
         STD demo_t
         LDD #env
@@ -644,12 +717,19 @@ tableau LDA manche
 ; le paysage, le numéro et le nom, une seconde et demie ; tirer passe
 annonce LDA #2
         STA enjeu
-        CLR nenv
         CLR relache
         BSR tableau
         PSHS U
         LDX ,U
         JSR affiche
+        TST joueurs
+        BEQ .seul
+        LDX #tjou2
+        JSR textes
+        LDB qui
+        INCB
+        BSR chiffre
+.seul
         LDX #tmanche
         JSR textes
         LDB manche              ; à partir de 1, sur un ou deux chiffres
@@ -665,12 +745,11 @@ annonce LDA #2
         BRA .d
 .u      TSTA
         BEQ .un
-        ADDA #'0
-        JSR attente
-        STA EF
-.un     ADDB #'0
-        JSR attente
-        STB EF
+        PSHS B
+        TFR A,B
+        BSR chiffre
+        PULS B
+.un     BSR chiffre
         PULS U
         LDX 4,U
         JSR textes
@@ -699,7 +778,23 @@ annonce LDA #2
         STA enjeu
         JMP silence
 
-; ---------- mise en place d'une manche ----------
+; B, un chiffre, à la suite du texte
+chiffre ADDB #'0
+        JSR attente
+        STB EF
+        RTS
+
+; JOUEUR et son numéro en D, petites lettres
+nomme   STD pos
+        LDA #CYAN
+        STA coul
+        LDX #tjoueur
+        JSR ecrit
+        LDA qui
+        ADDA #'1
+        JMP carac
+
+; ---------- mise en place d'une manche, ou reprise de celle du joueur ----------
 prepare JSR tableau
         LEAX 8,U
         STX pal
@@ -717,12 +812,42 @@ prepare JSR tableau
         CLR tir
         CLR bonus
         CLR eclat_t
+        CLR fente
+        CLR relache
+        LDX #tirs
+        LDB #15
+.t      CLR ,X+
+        DECB
+        BNE .t
+        LDX #ttete
+        JSR textes
+        TST joueurs
+        BEQ .seul
+        LDD #24*256+244         ; à la place de SCORE
+        BSR nomme
+        LDD #116*256+4          ; en bas, le score de l'autre
+        STD pos
+        LDA #SOL
+        STA coul
+        LDA #'J
+        JSR carac
+        LDA #'2
+        SUBA qui
+        JSR carac
+        LDA #32
+        JSR carac
+        LDX #autre
+        LDB #4
+        JSR nombre
+.seul   JSR montre
+        JSR montrec
+        JSR montrev
+        TST nenv
+        BNE .peint
         CLR ntirs
         CLR bord
         CLR dy
         CLR note
-        CLR fente
-        CLR relache
         LDA #40
         STA refx
         STA marche_t
@@ -730,18 +855,8 @@ prepare JSR tableau
         STA dx
         LDD #1536
         STD bonus_t
-        LDX #tirs
-        LDB #15
-.t      CLR ,X+
-        DECB
-        BNE .t
         LDA #NB
         STA nenv
-        LDX #ttete
-        JSR textes
-        JSR montre
-        JSR montrec
-        JSR montrev
 ; abris
         LDX #abris
         LDB #4
@@ -755,17 +870,6 @@ prepare JSR tableau
         PULS B
         DECB
         BNE .ab
-        LDA cabri
-        STA coul
-        LDD #48*256+YABRI
-.ab3    STD pos
-        LDX #abri
-        PSHS D
-        JSR dessin
-        PULS D
-        ADDA #45
-        CMPA #48+180
-        BNE .ab3
 ; flotte
         LDB manche
         CMPB #9
@@ -801,13 +905,55 @@ prepare JSR tableau
         LEAX 1,X
         CMPX #sortes+5
         BNE .rang
-        LDU #env
-.trace  JSR dessenv
-        LEAU 4,U
-        CMPU #env_fin
-        BNE .trace
         LDU #env-4
         STU cur
+; tout montrer
+.peint  LDU #env
+.trace  TST ,U
+        BEQ .mort
+        JSR dessenv
+.mort   LEAU 4,U
+        CMPU #env_fin
+        BNE .trace
+        JSR attente             ; les abris, point par point, avec leurs trous
+        LDA cabri
+        STA REG1
+        LDX #abris
+        LDA #48
+.abri   STA pos
+        LDB #YABRI
+        STB pos+1
+.ligne  LDA pos
+        STA tmp
+        LDB #3
+.octet  PSHS B
+        LDA ,X+
+        LDB #8
+.bit    ASLA
+        BCC .vide
+        PSHS A
+        JSR attente
+        LDA tmp
+        STA XL
+        LDA pos+1
+        STA YL
+        LDA #$80
+        STA EF
+        PULS A
+.vide   INC tmp
+        DECB
+        BNE .bit
+        PULS B
+        DECB
+        BNE .octet
+        INC pos+1
+        LDA pos+1
+        CMPA #YABRI+16
+        BNE .ligne
+        LDA pos
+        ADDA #45
+        CMPA #48+180
+        BNE .abri
 place   LDA #JMIN                ; le vaisseau, à gauche
         STA jx
 dessj   LDA #VERT
@@ -1334,10 +1480,13 @@ mourir  LDA mort
 .r      RTS
 .fini   DEC vies
         JSR montrev
-        TST vies
-        BNE .encore
         LDA #2
-        STA etat
+        TST vies
+        BEQ .etat
+        TST joueurs
+        BEQ .encore
+        LDA #4
+.etat   STA etat
         RTS
 .encore CLR relache
         JMP place
@@ -1741,7 +1890,7 @@ efface  JSR attente
 ; suite de textes : x, y, taille, couleur, caractères, 0 ; $FF termine
 textes  LDA ,X+
         CMPA #$FF
-        BEQ .f
+        LBEQ texte_f
         JSR attente
         STA XL
         LDA ,X+
@@ -1750,12 +1899,12 @@ textes  LDA ,X+
         STA CSIZE
         LDA ,X+
         STA REG1
-.c      LDA ,X+
+textes2      LDA ,X+
         BEQ textes
         JSR attente
         STA EF
-        BRA .c
-.f      RTS
+        BRA textes2
+texte_f RTS
 
 ; B derniers chiffres du nombre décimal codé en X, en pos, couleur coul ; efface dessous
 nombre  STB compte
@@ -2065,11 +2214,19 @@ baton   CLRB
         TST manette
         BEQ .r
         LDA #14
-        STA AYREG
+        BSR .lit
+        TST qui
+        BEQ .r
+        PSHS B
+        INCA
+        BSR .lit
+        ORB ,S+
+.r      RTS
+.lit    STA AYREG
         LDB AYVAL
         COMB
         ANDB #$8F
-.r      RTS
+        RTS
 
 ; touche A = rangée (PB) * 8 + ligne (PA) : Z = 0 si elle est enfoncée
 testk   PSHS X
@@ -2263,6 +2420,7 @@ C_RET   EQU 2*8+7
 C_SUPP  EQU 1*8+6
 C_R     EQU 1*8+3
 C_C     EQU 7*8+3
+C_2     EQU 3*8+2
 kdef    FCB 5*8+7,6*8+7,4*8+4,C_ECHAP,1 ; flèches gauche et droite, espace, manette active
 
 reglages LDS #$BF00
@@ -2318,6 +2476,8 @@ reglages LDS #$BF00
         CMPA #C_R               ; réservées au titre
         BEQ .attk
         CMPA #C_C
+        BEQ .attk
+        CMPA #C_2
         BEQ .attk
         LDX #kcode              ; déjà prise : les deux s'échangent
         LDB rang_n
@@ -2467,7 +2627,11 @@ classe  CLR enjeu
         JSR page_s
         LDX #tnom
         JSR textes
-        JSR clavier
+        TST joueurs
+        BEQ .cl
+        LDD #103*256+24
+        JSR nomme
+.cl     JSR clavier
         STA tprec
 .att    JSR trame
         JSR ligne_s             ; au début de l'image, et seulement si le nom a changé
@@ -2720,6 +2884,9 @@ musique LDU #mus
         INCLUDE "musique.asm"
 
 ; ---------- textes ----------
+tjou2   FCB 80,234,$22,CYAN
+tjoueur FCC "JOUEUR ",0
+        FCB $FF
 tmanche FCB 80,128,$22,BLANC
         FCC "MANCHE ",0
         FCB $FF
@@ -2799,11 +2966,7 @@ tnom    FCB 26,54,$11,BLANC
 tillus  FCB 83,4,$11,SOL
         FCC "2026 - EUPL 1.2",0
         FCB $FF
-tinvite FCB 8,17,$11,BLANC
-        FCC "TIREZ : JOUER  R : REGLAGES  C : CREDITS",0
-        FCB $FF
-tinvite2 FCB 8,17,$11,JAUNE
-        FCC "TIREZ : JOUER  R : REGLAGES  C : CREDITS",0
+tinvite FCC "TIR:JOUER  2:A DEUX  R:REGLAGES  C:CREDITS",0
         FCB $FF
 ttitre  FCB 32,196,$44,CYAN
         FCC "INVASION",0
@@ -2817,8 +2980,6 @@ ttitre  FCB 32,196,$44,CYAN
         FCC "= 20 POINTS",0
         FCB 104,96,$11,CYAN
         FCC "= 10 POINTS",0
-        FCB 8,24,$11,BLANC
-        FCC "TIREZ : JOUER  R : REGLAGES  C : CREDITS",0
         FCB 83,4,$11,SOL
         FCC "2026 - EUPL 1.2",0
         FCB $FF

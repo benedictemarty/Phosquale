@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 /* dessins source.txt sortie.inc : convertit des dessins en traits pour l'EF9365. Chaque trait : x, y depuis le bas, longueur - 1, commande ($18 à $1F) ;
- * $FE, couleur : change de couleur ; $FF termine. Un « # » prend la couleur du moment, un chiffre hexadécimal une couleur fixe de REG1, peinte par-dessus. Un nom précédé de « + » donne aussi ses points, NOM_p : trois octets par ligne, de bas en haut. */
+ * $FE, couleur : change de couleur ; $FF termine. Un « # » prend la couleur du moment, un chiffre hexadécimal une couleur fixe de REG1, peinte par-dessus. Un nom précédé de « + » donne seulement ses points, NOM_p : trois octets par ligne, de bas en haut. */
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -31,9 +31,9 @@ int main(int argc, char **argv)
             if ((int)strlen(pt[y]) != w || strspn(pt[y], ".#0123456789ABCDE") != (size_t)w) { fprintf(stderr, "%s, ligne %d : largeur ou signe incorrect\n", nom, h - y); return 1; }
         }
         bool points = *nom == '+';
-        fprintf(o, "%s\n", nom + points);
+        if (!points) fprintf(o, "%s\n", nom);
         memset(fait, 0, sizeof fait);
-        for (const char *c = "#0123456789ABCDE"; *c; c++) {
+        for (const char *c = "#0123456789ABCDE"; !points && *c; c++) {
         couche = *c;
         bool present = false;
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) present |= pt[y][x] == couche;
@@ -55,8 +55,7 @@ int main(int argc, char **argv)
             fprintf(o, "        FCB %d,%d,%d,$%X\n", mx, my, mn, (unsigned)sens[ms].cmd);
         }
         }
-        fputs("        FCB $FF\n", o);
-        if (!points) continue;
+        if (!points) { fputs("        FCB $FF\n", o); continue; }
         fprintf(o, "%s_p\n", nom + 1);
         for (int y = 0; y < h; y++) {
             uint32_t v = 0;

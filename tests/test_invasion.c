@@ -153,7 +153,7 @@ static int traces(void)
 /* avance jusqu'à ce que le jeu attende l'image suivante, tracés finis */
 static bool attend(void)
 {
-    for (int i = 0; i < 20000; i++) {
+    for (int i = 0; i < 200000; i++) {
         if (m->cpu.pc >= S("trame") && m->cpu.pc < S("trame") + 6 && ef_ready(&m->gdp)) return !o("etat");
         squale_step(m);
     }
@@ -185,6 +185,68 @@ static int joueur(void)
     }
     lache = !(t & TIR);
     return t;
+}
+
+/* attend une partie prête à jouer */
+static void prete(void) { for (int i = 0; i < 700 && (o("enjeu") != 1 || o("etat") || o("mort")); i++) images(1, 0); images(3, 0); CHECK(attend()); CHECK_EQ(o("enjeu"), 1); }
+/* à deux : une vie perdue, puis le tour suivant */
+static void meurt(void) { met("mort", 3); for (int i = 0; i < 30 && o("enjeu") != 2; i++) images(1, 0); prete(); }
+static void a_deux(const char *cart)
+{
+    static uint8_t e1[220], a1[192];
+    demarre(cart); sans_tirs(); tape("2"); prete();
+    CHECK_EQ(o("joueurs"), 1); CHECK_EQ(o("qui"), 0); CHECK_EQ(o("nenv"), 55); CHECK_EQ(o("vies"), 3);
+    /* le premier : 120 points, des morts, un abri troué, la deuxième manche */
+    met("etat", 1); images(100, 0); prete(); CHECK_EQ(o("manche"), 1); CHECK_EQ(o("qui"), 0);
+    met2("score", 0x120); met2("record", 0x1000);
+    for (int i = 0; i < 9; i++) env(i * 5)[0] = 0;
+    met("nenv", 46);
+    for (int i = 0; i < 40; i++) m->ram[S("abris") + (unsigned)i * 3] &= 0x5A;
+    met("mort", 3); images(1, 0);
+    memcpy(e1, env(0), 220); memcpy(a1, m->ram + S("abris"), 192);
+    int cur = o2("cur"), dx = o("dx"), jeton = o("ntirs");
+    for (int i = 0; i < 30 && o("enjeu") != 2; i++) images(1, 0);
+    prete();
+    /* le second commence la sienne, avec sa manette ou celle du premier */
+    CHECK_EQ(o("qui"), 1); CHECK_EQ(o("vies"), 3); CHECK_EQ(o2("score"), 0); CHECK_EQ(o("nenv"), 55); CHECK_EQ(o("manche"), 0);
+    CHECK_EQ(abris(), 0); CHECK_EQ(traces(), 0); CHECK_EQ(sol(), 0);
+    m->joy[1] = JOY_RIGHT; squale_inputs(m); images(50, 0); m->joy[1] = 0; squale_inputs(m); CHECK(o("jx") > 80);
+    met2("score", 0x340);
+    /* le premier retrouve tout, à l'écran aussi */
+    met("mort", 3); for (int i = 0; i < 30 && o("enjeu") != 2; i++) images(1, 0);
+    CHECK_EQ(o("qui"), 0); CHECK(!memcmp(e1, env(0), 220)); CHECK(!memcmp(a1, m->ram + S("abris"), 192));
+    CHECK_EQ(o2("cur"), cur); CHECK_EQ(o("dx"), dx); CHECK_EQ(o("ntirs"), jeton);
+    prete();
+    CHECK_EQ(o("vies"), 2); CHECK_EQ(o2("score"), 0x120); CHECK_EQ(o("nenv"), 46); CHECK_EQ(o("manche"), 1);
+    CHECK_EQ(abris(), 0); CHECK_EQ(traces(), 0); CHECK_EQ(sol(), 0);
+    m->joy[1] = JOY_RIGHT; squale_inputs(m); images(50, 0); m->joy[1] = 0; squale_inputs(m); CHECK_EQ(o("jx"), 32);
+    /* mort en abattant le dernier : manche suivante à son retour */
+    CHECK(attend());
+    for (int i = 0; i < 55; i++) env(i)[0] = 0;
+    met("nenv", 0); meurt(); CHECK_EQ(o("qui"), 1); CHECK_EQ(o2("score"), 0x340); CHECK_EQ(o("vies"), 2);
+    meurt(); CHECK_EQ(o("qui"), 0); CHECK_EQ(o("vies"), 1); CHECK_EQ(o("manche"), 2); CHECK_EQ(o("nenv"), 55);
+    /* le premier finit ; le second continue seul, puis ses envahisseurs arrivent en bas */
+    met2("score", 0x5000); met("mort", 3); for (int i = 0; i < 300 && o("enjeu") != 2; i++) images(1, 0);
+    prete(); CHECK_EQ(o("qui"), 1); CHECK_EQ(o("vies"), 1);
+    met("vies", 2); meurt(); CHECK_EQ(o("qui"), 1); CHECK_EQ(o("vies"), 1); CHECK_EQ(o2("score"), 0x340);
+    met2("score", 0x6000); met("vies", 3); met("etat", 2); images(300, 0);
+    /* les deux pseudos, l'un après l'autre */
+    CHECK_EQ(o("enjeu"), 0); tape("un\r"); images(60, 0); tape("deux\r"); images(60, 0);
+    int n = 0, p = 0;
+    for (int i = 0; i < 5; i++) { n += rang(i, 0x5000, i ? "UN      " : "DEUX    ") || rang(i, 0x5000, i ? "DEUX    " : "UN      "); p += rang(i, 0x6000, "UN      ") || rang(i, 0x6000, "DEUX    "); }
+    CHECK_EQ(n, 1); CHECK_EQ(p, 1);
+    /* ensuite, une partie seule reste seule */
+    images(200, 0); commence(); CHECK_EQ(o("joueurs"), 0); CHECK_EQ(o("vies"), 3); met("mort", 3); images(20, 0); CHECK_EQ(o("enjeu"), 1); CHECK_EQ(o("vies"), 2);
+    /* une partie entière à deux, par le joueur automatique */
+    int tours = 0, avant = 0, faux = 0, vues = 0;
+    demarre(cart); tape("2"); prete();
+    for (int i = 0; i < 60000 && o("enjeu"); i++) {
+        images(1, o("enjeu") == 1 ? joueur() : 0);
+        if (o("qui") != avant) { tours++; avant = o("qui"); }
+        if (i % 25 == 0 && o("enjeu") == 1 && !o("etat") && !o("mort") && o("nenv") && attend() && o("enjeu") == 1) { vues++; faux += abris() + traces() + sol(); }
+    }
+    printf("  à deux : %d changements de joueur, %d contrôles de l'écran\n", tours, vues);
+    CHECK(tours >= 5); CHECK_EQ(o("enjeu"), 0); CHECK(vues > 100); CHECK_EQ(faux, 0);
 }
 
 int main(int argc, char **argv)
@@ -503,6 +565,8 @@ int main(int argc, char **argv)
     }
     met("etat", 1); for (int i = 0; i < 300 && o("enjeu") != 2; i++) images(1, 0);
     images(50, 0); images(4, TIR); images(30, 0); CHECK_EQ(o("enjeu"), 1); CHECK_EQ(o("nenv"), 55); CHECK_EQ(o("ntirs"), 0);
+
+    a_deux(argv[1]);
 
     /* parties entières : l'écran suit la mémoire, aucune image perdue */
     int manche = 0, faux_abris = 0, faux_traces = 0, vues = 0, meilleur = 0, total = 0;
