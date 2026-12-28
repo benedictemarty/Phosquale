@@ -2386,8 +2386,8 @@ tnom    FCB 26,54,$11,BLANC
         FCB 32,40,$11,VERT
         FCC "MANETTE : HAUT ET BAS, PUIS TIR",0
         FCB $FF
-tillus  FCB 50,4,$11,SOL
-        FCC "2026 PAR BMARTY - EUPL 1.2",0
+tillus  FCB 83,4,$11,SOL
+        FCC "2026 - EUPL 1.2",0
         FCB $FF
 tinvite FCB 41,17,$11,BLANC
         FCC "TIREZ : JOUER   R : REGLAGES",0
@@ -2409,8 +2409,8 @@ ttitre  FCB 32,196,$44,CYAN
         FCC "= 10 POINTS",0
         FCB 41,24,$11,BLANC
         FCC "TIREZ : JOUER   R : REGLAGES",0
-        FCB 16,4,$11,SOL
-        FCC "2026 PAR BMARTY - EUPL 1.2",0
+        FCB 83,4,$11,SOL
+        FCC "2026 - EUPL 1.2",0
         FCB $FF
 tfin    FCB 62,176,$22,BLANC
         FCC "TERMINE...",0
