@@ -20,8 +20,8 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_rom_libre
 
-.PHONY: all run demo jeu abysses invader invader-cassette invader-disquette supports test_abysses dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
-all: phosquale cartouches/terminal.rom cartouches/abysses.rom supports
+.PHONY: all run demo jeu invader invader-cassette invader-disquette supports test_invader dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
+all: phosquale cartouches/terminal.rom cartouches/invader.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
 $(B)/phosquale: $(COREO) $(APPO)
@@ -46,61 +46,66 @@ cartouches/terminal.rom: tools/terminal.c
 test_modem: cartouches/terminal.rom
 $(TESTS): %: $(B)/%
 	$<
-# Abysses, jeu sur cartouche : make abysses, ou make invader
+# Invader, jeu sur cartouche : make invader
 build/dessins: tools/dessins.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $<
-build/dessins.inc: jeux/abysses/dessins.txt build/dessins
+build/titre: tools/titre.c
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ $< -lm
+build/titre.inc: build/titre
+	build/titre $@
+build/dessins.inc: jeux/invader/dessins.txt build/dessins
 	build/dessins $< $@
 build/dos/asmram: tools/asmram.c tools/asm6809.c
 	@$(MAKE) --no-print-directory -C dos B=../build/dos ../build/dos/asmram
-cartouches/abysses.rom: jeux/abysses/abysses.asm build/dessins.inc build/dos/asmram
+cartouches/invader.rom: jeux/invader/invader.asm build/dessins.inc build/titre.inc build/dos/asmram
 	@mkdir -p cartouches
-	build/dos/asmram $< $@ -r C100 DFFF -z abysses C100 DFFF -s build/abysses.sym -L build/abysses.lst
-test_abysses: $(B)/test_abysses $(B)/test_supports cartouches/abysses.rom supports
-	$(B)/test_abysses cartouches/abysses.rom build/abysses.sym
-	$(B)/test_supports build/abysses.jeu build/abysses.sym cassettes/abysses.wav disquettes/abysses.imd build/abysses-sqdos.imd
-# les mêmes octets en cassette, et en disquette : elle démarre seule, et ABYSSES.CMD se lance aussi depuis un DOS
-supports: cassettes/abysses.wav disquettes/abysses.imd build/abysses-sqdos.imd
-build/abysses.jeu: cartouches/abysses.rom
-	head -c $$(( 0x$$(awk '$$1 == "fin" { print $$2 }' build/abysses.sym) - 0xC100 )) $< > $@
+	build/dos/asmram $< $@ -r C100 E5FF -z invader C100 E5FF -s build/invader.sym -L build/invader.lst
+test_invader: $(B)/test_invader $(B)/test_supports cartouches/invader.rom supports
+	$(B)/test_invader cartouches/invader.rom build/invader.sym
+	$(B)/test_supports build/invader.jeu build/invader.sym cassettes/invader.wav disquettes/invader.imd build/invader-sqdos.imd
+# les mêmes octets en cassette, et en disquette : elle démarre seule, et INVADER.CMD se lance aussi depuis un DOS
+supports: cassettes/invader.wav disquettes/invader.imd build/invader-sqdos.imd
+build/invader.jeu: cartouches/invader.rom
+	head -c $$(( 0x$$(awk '$$1 == "fin" { print $$2 }' build/invader.sym) - 0xC100 )) $< > $@
 build/cassette: tools/cassette.c src/storage/tape.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $^ -lm
-cassettes/abysses.wav: build/abysses.jeu build/cassette
+cassettes/invader.wav: build/invader.jeu build/cassette
 	@mkdir -p cassettes
-	build/cassette $< C100 $$(awk '$$1 == "debut" { print $$2 }' build/abysses.sym) $@
-build/ABYSSES.CMD: jeux/abysses/disquette.asm build/abysses.jeu build/dos/asmram
-	awk '$$1 == "debut" { print "lance EQU $$" $$2 }' build/abysses.sym > build/abysses.equ
-	od -An -v -tx1 build/abysses.jeu | sed 's/ \(..\)/,$$\1/g; s/^,/        FCB /' > build/abysses.fcb
-	build/dos/asmram $< $@ -l 1000 -z disquette 1000 2FFF
-disquettes/abysses.imd: build/ABYSSES.CMD | dos
+	build/cassette $< C100 $$(awk '$$1 == "debut" { print $$2 }' build/invader.sym) $@
+build/INVADER.CMD: jeux/invader/disquette.asm build/invader.jeu build/dos/asmram
+	awk '$$1 == "debut" { print "lance EQU $$" $$2 }' build/invader.sym > build/invader.equ
+	od -An -v -tx1 build/invader.jeu | sed 's/ \(..\)/,$$\1/g; s/^,/        FCB /' > build/invader.fcb
+	build/dos/asmram $< $@ -l 1000 -z disquette 1000 4FFF
+disquettes/invader.imd: build/INVADER.CMD | dos
 	@mkdir -p disquettes
-	build/dos/disque creer $@ -n ABYSSES -v 1 -s   # simple densité : l'amorce double densité échoue avec le moniteur d'origine
-	build/dos/disque ajouter $@ -b $< ABYSSES.CMD
-	build/dos/disque amorce $@ build/dos/amorce.bin ABYSSES.CMD
+	build/dos/disque creer $@ -n INVADER -v 1 -s   # simple densité : l'amorce double densité échoue avec le moniteur d'origine
+	build/dos/disque ajouter $@ -b $< INVADER.CMD
+	build/dos/disque amorce $@ build/dos/amorce.bin INVADER.CMD
 	build/dos/disque controler $@
-build/abysses-sqdos.imd: build/ABYSSES.CMD | dos
+build/invader-sqdos.imd: build/INVADER.CMD | dos
 	cp build/dos/systeme.imd $@
-	build/dos/disque ajouter $@ -b $< ABYSSES.CMD
+	build/dos/disque ajouter $@ -b $< INVADER.CMD
 # make invader (cartouche), make invader-cassette, make invader-disquette
-ifneq ($(filter abysses invader,$(MAKECMDGOALS)),)
-CART := cartouches/abysses.rom
+ifneq ($(filter invader,$(MAKECMDGOALS)),)
+CART := cartouches/invader.rom
 ROM ?= libre
-run: cartouches/abysses.rom
+run: cartouches/invader.rom
 endif
 ifneq ($(filter invader-cassette,$(MAKECMDGOALS)),)
-TAPE := cassettes/abysses.wav
+TAPE := cassettes/invader.wav
 ROM ?= libre
 ARGS += --turbo-tape --type-keys e
-run: cassettes/abysses.wav
+run: cassettes/invader.wav
 endif
 ifneq ($(filter invader-disquette,$(MAKECMDGOALS)),)
 ROM ?= libre
-ARGS += --disk disquettes/abysses.imd --protect
-run: disquettes/abysses.imd
+ARGS += --disk disquettes/invader.imd --protect
+run: disquettes/invader.imd
 endif
-abysses invader invader-cassette invader-disquette: run
+invader invader-cassette invader-disquette: run
 # make demo, ou make run demo : flocon de __sam__ ; DEMO=intro ou DEMO=technique : cartouches de J.-F. Del Nero
 DEMO ?= flocon
 ifneq ($(filter demo,$(MAKECMDGOALS)),)
@@ -138,7 +143,7 @@ test-sbasic: $(B)/phosquale
 	sh tests/test_sbasic.sh $<
 test-libre: $(B)/phosquale
 	sh tests/test_libre.sh $<
-tests: $(TESTS) test_abysses test_sqdos test-cli test-rom test-flex test-sbasic test-libre
+tests: $(TESTS) test_invader test_sqdos test-cli test-rom test-flex test-sbasic test-libre
 clean:
 	rm -rf build phosquale rom/moniteur.bin
 -include $(shell find build -name '*.d' 2>/dev/null)

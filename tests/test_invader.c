@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Abysses, sur la machine entière : test_abysses CARTOUCHE SYMBOLES. Un joueur automatique lit la mémoire du jeu et tient les flèches et l'espace.
+/* Invader, sur la machine entière : test_invader CARTOUCHE SYMBOLES. Un joueur automatique lit la mémoire du jeu et tient les flèches et l'espace.
  * Règles, vitesses, points, écran comparé à la mémoire, images manquées. */
 #include "check.h"
 #include "squale.h"
 #include <stdlib.h>
 #include <string.h>
 
-enum { GAUCHE = 1, DROITE = 2, TIR = 4, ECHAP = 8, FOND = 14, CORAIL = 3 };
+enum { GAUCHE = 1, DROITE = 2, TIR = 4, ECHAP = 8, FOND = 7, ABRI = 9 };
 static squale_t *m;
 static struct { char nom[32]; unsigned v; } s[1024];
 static int ns, manquees;
@@ -52,7 +52,7 @@ static int abris(void)
         for (int y = 0; y < 16; y++)
             for (int x = 0; x < 22; x++) {
                 bool plein = m->ram[S("abris") + 48u * (unsigned)i + 3u * (unsigned)y + (unsigned)x / 8] & (0x80 >> (x & 7));
-                faux += plein != (point(48 + 45 * i + x, 48 + y) == CORAIL);
+                faux += plein != (point(48 + 45 * i + x, 48 + y) == ABRI);
             }
     return faux;
 }
@@ -124,12 +124,26 @@ int main(int argc, char **argv)
     squale_open_rom(m);
     demarre(argv[1]);
 
+    /* titre : extraterrestres agrandis quatre fois, dans leurs deux poses ; l'illustration et les points alternent */
+    int poses = 0, vues_titre = 0;
+    for (int i = 0; i < 1000; i++) {
+        images(1, 0);
+        int v = o("vue"), rose = 0, jaune = 0;
+        vues_titre |= v ? 2 : 1;
+        if (v || o2("duree") % 32 != 20) continue;
+        for (int y = 130; y < 162; y++) for (int x = 0; x < 48; x++) { rose += point(16 + x, y) == 2; jaune += point(192 + x, y) == 1; }
+        bool une = rose == 16 * 48 && jaune == 16 * 52, deux = rose == 16 * 46 && jaune == 16 * 52;
+        CHECK(une || deux);
+        poses |= (une ? 1 : 0) | (deux ? 2 : 0);
+    }
+    CHECK_EQ(poses, 3); CHECK_EQ(vues_titre, 3);
+
     /* mise en place */
     sans_tirs(); commence();
     CHECK_EQ(o("nenv"), 55); CHECK_EQ(o("vies"), 3); CHECK_EQ(o2("score"), 0); CHECK_EQ(o("jx"), 32);
     CHECK_EQ(env(0)[0], 1); CHECK_EQ(env(54)[0], 3); CHECK_EQ(env(44)[2] - env(0)[2], 64); CHECK_EQ(abris(), 0);
 
-    /* 60 pas par seconde pour 50 images ; un envahisseur par pas ; le requin avance d'un point par pas */
+    /* 60 pas par seconde pour 50 images ; un envahisseur par pas ; le vaisseau avance d'un point par pas */
     int t0 = o2("tictac"), i0 = o2("images"), f0 = (int)m->frames, x0 = o("jx");
     images(100, DROITE);
     CHECK_EQ(o2("tictac") - t0, 120); CHECK_EQ(o2("images") - i0, (int)m->frames - f0); CHECK(abs(o("jx") - x0 - 120) <= 2);
@@ -139,7 +153,13 @@ int main(int argc, char **argv)
     /* un tir à la fois, un appui par tir, quatre points par pas */
     demarre(argv[1]); sans_tirs(); commence();
     images(2, TIR); CHECK_EQ(o("tir"), 1); CHECK_EQ(o("ntirs"), 1);
-    int y0 = o("tiry"); t0 = o2("tictac"); images(5, TIR); CHECK_EQ(o("tiry") - y0, 4 * (o2("tictac") - t0));
+    attend();
+    int y0 = o("tiry"); t0 = o2("tictac"); images(5, TIR);
+    /* le missile se voit à la fin de chaque image, celle que montre la fenêtre */
+    int vu = 0;
+    for (int i = 0; i < 12; i++) { images(1, TIR); int n = 0; for (int y = -3; y < 8; y++) for (int x = -1; x < 2; x++) n += point(o("tirx") + x, o("tirv") + y) == 0; vu += n >= 8; }
+    CHECK(vu >= 10);
+    attend(); CHECK_EQ(o("tiry") - y0, 4 * (o2("tictac") - t0));
     images(100, TIR); CHECK_EQ(o("ntirs"), 1); images(3, 0); images(3, TIR); CHECK_EQ(o("ntirs"), 2);
 
     /* points de chaque sorte ; la flotte s'arrête pendant l'éclat */
@@ -148,7 +168,7 @@ int main(int argc, char **argv)
         demarre(argv[1]); sans_tirs(); commence();
         for (int i = 0; i < 55; i++) if (i != prix[k].i && i != 54 && i != 53) env(i)[0] = 0;
         met("nenv", 3);
-        for (int i = 0; i < 60 && !o2("score"); i++) { met("tir", 1); met("tirx", env(prix[k].i)[1] + 6); met("tiry", env(prix[k].i)[2] - 6); images(1, 0); }
+        for (int i = 0; i < 60 && !o2("score"); i++) { met("tir", 1); met("tirx", env(prix[k].i)[1] + 6); met("tiry", env(prix[k].i)[2] - 6); met("tirv", env(prix[k].i)[2] - 6); images(1, 0); }
         CHECK_EQ(o2("score"), prix[k].points); CHECK_EQ(o("nenv"), 2); CHECK_EQ(env(prix[k].i)[0], 0);
         int x = env(54)[1]; images(8, 0); CHECK_EQ(env(54)[1], x); images(20, 0); CHECK(env(54)[1] != x);
     }
@@ -179,7 +199,7 @@ int main(int argc, char **argv)
     demarre(argv[1]); sans_tirs(); commence(); t0 = o2("tictac");
     CHECK(o2("bonus_t") <= 1536 && o2("bonus_t") > 1500);
     met2("bonus_t", 2); images(10, 0); CHECK_EQ(o("bonus"), 0); met("refy", 112); images(3, 0); CHECK_EQ(o("bonus"), 1);
-    images(60, 0); met("ntirs", 23); met("tir", 1); met("tirx", o("bonusx") + 8); met("tiry", 200);
+    images(60, 0); met("ntirs", 23); met("tir", 1); met("tirx", o("bonusx") + 8); met("tiry", 200); met("tirv", 200);
     images(3, 0); CHECK(o("bonus") > 1); CHECK_EQ(o2("score"), 0x300);
     images(80, 0); CHECK_EQ(o("bonus"), 0);
     for (int x = 20; x < 236; x++) for (int y = 208; y < 216; y++) if (point(x, y) != FOND) { CHECK_EQ(x, -1); x = 300; break; }
@@ -187,7 +207,7 @@ int main(int argc, char **argv)
     /* vie supplémentaire à 1500, une seule fois */
     demarre(argv[1]); sans_tirs(); commence(); met2("score", 0x1490);
     for (int k = 0; k < 2; k++) {
-        for (int i = 0; i < 60 && env(k)[0]; i++) { met("tir", 1); met("tirx", env(k)[1] + 6); met("tiry", env(k)[2] - 6); images(1, 0); }
+        for (int i = 0; i < 60 && env(k)[0]; i++) { met("tir", 1); met("tirx", env(k)[1] + 6); met("tiry", env(k)[2] - 6); met("tirv", env(k)[2] - 6); images(1, 0); }
         CHECK_EQ(o("vies"), 4); images(20, 0);
     }
     CHECK_EQ(o2("record"), o2("score"));
@@ -218,7 +238,7 @@ int main(int argc, char **argv)
 
     /* parties entières : l'écran suit la mémoire, aucune image perdue */
     int manche = 0, faux_abris = 0, faux_traces = 0, vues = 0, meilleur = 0, total = 0;
-    for (int partie = 0; partie < 6; partie++) {
+    for (int partie = 0; partie < 12; partie++) {
         demarre(argv[1]); images(partie * 7, 0); commence();
         i0 = o2("images"); f0 = (int)m->frames;
         for (int i = 0; i < 30000; i++) {
@@ -238,5 +258,5 @@ int main(int argc, char **argv)
     printf("  meilleure partie : manche %d, %04X points ; %d images perdues sur %d ; %d contrôles de l'écran\n", manche + 1, (unsigned)meilleur, manquees, total, vues);
     squale_free(m);
     free(m);
-    return done("Abysses");
+    return done("Invader");
 }

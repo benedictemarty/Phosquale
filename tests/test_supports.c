@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Abysses en cassette, en disquette qui démarre seule et en commande de SQDOS : test_supports JEU SYMBOLES CASSETTE DISQUETTE DISQUETTE_SQDOS.
+/* Invader en cassette, en disquette qui démarre seule et en commande de SQDOS : test_supports JEU SYMBOLES CASSETTE DISQUETTE DISQUETTE_SQDOS.
  * SQDOS ne démarre pas encore avec le moniteur d'origine : essayé avec le moniteur libre seulement. Avec chaque moniteur : le jeu arrive au titre, sa mémoire est celle de la cartouche, une partie commence, Échap rend la main. */
 #include "check.h"
 #include "squale.h"
@@ -34,8 +34,9 @@ static void essai(const char *nom, const char *rom, const char *bande, const cha
     if (texte) CHECK(squale_type(m, texte));
     int i = 0;
     for (; i < 6000 && memcmp(m->ram + 0xC100, jeu, taille); i++) images(m, 1);
-    images(m, 60);
-    bool charge = !memcmp(m->ram + 0xC100, jeu, taille), titre = m->cpu.pc >= S("trame") && m->cpu.pc < S("lance");
+    /* pas pendant un changement de page du titre */
+    for (int k = 0; k < 600; k++) { int d = m->ram[S("duree")] << 8 | m->ram[S("duree") + 1]; if (d > 20 && d < 300) break; images(m, 1); }
+    bool charge = !memcmp(m->ram + 0xC100, jeu, taille), titre = m->ram[S("duree")] < 2 && m->ram[S("duree") + 1];
     CHECK(charge); CHECK(titre);
     touche(m, 4, 4, 5);
     images(m, 60);
@@ -67,7 +68,7 @@ int main(int argc, char **argv)
         const char *rom = k ? origine : NULL;
         essai("cassette", rom, argv[3], NULL, false, "e");
         essai("disquette", rom, NULL, argv[4], false, NULL);
-        if (!rom) essai("SQDOS", rom, NULL, argv[5], true, "ABYSSES\n");
+        if (!rom) essai("SQDOS", rom, NULL, argv[5], true, "INVADER\n");
     }
-    return done("Abysses en cassette et en disquette");
+    return done("Invader en cassette et en disquette");
 }

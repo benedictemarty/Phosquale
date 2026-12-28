@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: EUPL-1.2
-; Abysses, jeu de tir sous-marin pour le Squale, sur cartouche. Règles des jeux d'envahisseurs de 1978 ; code, dessins et sons originaux.
+; Invader, jeu de tir spatial pour le Squale, sur cartouche. Règles des jeux d'envahisseurs de 1978 ; code, dessins et sons originaux.
 ; Écran : le champ de jeu fait 224 points de large, de 16 à 239 ; y vers le haut. Le jeu compte en pas de 60 par seconde : six pas pour cinq images.
 
 EF      EQU $F000               ; EF9365 : état et commande
@@ -30,16 +30,16 @@ ROSE    EQU $42
 ROUGE   EQU $43
 CYAN    EQU $44
 VERT    EQU $45
-FOND    EQU $4E                 ; bleu sombre
-SABLE   EQU $49                 ; jaune sombre
-CORAIL  EQU $43
+FOND    EQU $47                 ; noir
+SOL     EQU $48                 ; gris
+ABRI    EQU $49                 ; jaune sombre
 
 NB      EQU 55
 GAUCHE  EQU 18                  ; demi-tour de la flotte
 DROITE  EQU 226
-JMIN    EQU 32                  ; course du requin
+JMIN    EQU 32                  ; course du vaisseau
 JMAX    EQU 201
-YJ      EQU 32                  ; hauteur du requin
+YJ      EQU 32                  ; hauteur du vaisseau
 YABRI   EQU 48
 YBONUS  EQU 208
 HAUT    EQU 216                 ; plafond du tir
@@ -76,6 +76,7 @@ mort    RMB 1
 tir     RMB 1                   ; 0 rien, 1 en vol, sinon durée de l'éclat au plafond
 tirx    RMB 1
 tiry    RMB 1
+tirv    RMB 1                   ; hauteur où le missile est peint
 ntirs   RMB 1                   ; tirs de la manche, fait le prix du bonus
 fente   RMB 1                   ; tir ennemi du pas : 0 à 2
 bonus   RMB 1                   ; 0 absent, 1 en route, sinon durée d'affichage des points
@@ -92,6 +93,11 @@ compte  RMB 1
 compte2 RMB 1
 son     RMB 12                  ; trois voies : durée, adresse, bruit
 tirs    RMB 15                  ; trois tirs ennemis : actif, x, y, forme, âge
+vue     RMB 1                   ; titre : 0 illustration, sinon points
+duree   RMB 2
+ox      RMB 2                   ; décalage d'une image, x et y
+force   RMB 1                   ; couleur imposée, ou 0
+
 fin_p0
 
         ORG $0200
@@ -153,12 +159,22 @@ debut   ORCC #$50
 
 ; ---------- page de titre ----------
 titre   JSR silence
-        JSR ecran
-        LDX #ttitre
+        CLR relache
+        CLR vue
+.page   JSR ecran
+        LDX #ciel2
+        JSR etoiles
+        CLR duree
+        CLR duree+1
+        TST vue
+        BNE .points
+        JSR affiche
+        BRA .att
+.points LDX #ttitre
         JSR textes
         LDX #ltitre
 .des    LDD ,X++
-        BEQ .prets
+        BEQ .att
         STD pos
         LDA ,X+
         STA coul
@@ -168,7 +184,6 @@ titre   JSR silence
         JSR dessin
         PULS X
         BRA .des
-.prets  CLR relache
 .att    JSR trame
         INC hasard+1
         JSR entrees
@@ -179,16 +194,161 @@ titre   JSR silence
         BNE .tir
         STA relache
         INC relache
-        BRA .att
+        BRA .temps
 .tir    TST relache
-        BEQ .att
-        BRA partie
+        LBNE partie
+.temps  LDD duree
+        ADDD #1
+        STD duree
+        CMPD #450               ; neuf secondes, puis l'autre page
+        BLO .anime
+        COM vue
+        BRA .page
+.anime  TST vue
+        BNE .att
+        BITB #31
+        BNE .att
+        JSR vivants
+        BRA .att
 .sort   JSR silence
 .lache  JSR entrees             ; que le moniteur ne voie pas la touche
         LDA cmde
         BNE .lache
         CLR REG1
         JMP MONIT
+
+; ---------- illustration ----------
+affiche LDA #$4E                ; relief du logo : trois ombres décalées, puis les lettres
+        STA force
+        LDD #$04FC
+.o      STD ox
+        LDX #logo
+        BSR image
+        LDD ox
+        SUBA #1
+        INCB
+        BNE .o
+        CLR force
+        LDD #0
+        STD ox
+        LDX #logo
+        BSR image
+        LDX #decor
+        BSR image
+        LDX #tillus
+        JSR textes
+        LDB #32
+
+; les deux extraterrestres et l'invite, selon B
+vivants PSHS B
+        LDD #16*256+130
+        JSR gomme48
+        LDD #192*256+130
+        JSR gomme48
+        LDA #ROSE
+        STA coul
+        LDX #cyclope1
+        LDA ,S
+        BITA #32
+        BEQ .a
+        LDX #cyclope2
+.a      LDD #16*256+130
+        BSR grand
+        LDA #JAUNE
+        STA coul
+        LDX #robot1
+        LDA ,S
+        BITA #32
+        BEQ .b
+        LDX #robot2
+.b      LDD #192*256+130
+        BSR grand
+        LDX #tinvite
+        PULS B
+        BITB #32
+        BEQ .c
+        LDX #tinvite2
+.c      JMP textes
+
+; image X, voir tools/titre.c, décalée de ox
+image   LDA ,X+
+        CMPA #$FF
+        BEQ .f
+        LDB force
+        BEQ .c
+        TFR B,A
+.c      JSR attente
+        STA REG1
+        LDB ,X+
+        ADDB ox+1
+        STB tmp                 ; y
+.l      LDB ,X+
+        CMPB #$FF
+        BEQ image
+        STB compte
+        BEQ .n
+.t      LDD ,X++
+        ADDA ox
+        JSR attente
+        STA XL
+        STB DELTAX
+        LDA tmp
+        STA YL
+        LDA #$18
+        STA EF
+        DEC compte
+        BNE .t
+.n      DEC tmp
+        BRA .l
+.f      RTS
+
+; dessin X agrandi quatre fois, coin en D
+grand   STD pos
+        JSR attente
+        LDA coul
+        STA REG1
+        LDA #$11
+        STA CSIZE
+.l      LDD ,X++
+        BMI .f
+        ASLA
+        ASLA
+        ASLB
+        ASLB
+        ADDD pos
+        STD tmp
+        LDD ,X++                ; longueur et direction du trait
+        STA compte
+        ANDB #7
+        ASLB
+        LDU #sens
+        LDD B,U
+        STD tmp+2
+.p      JSR attente
+        LDD tmp
+        STA XL
+        STB YL
+        ADDA tmp+2
+        ADDB tmp+3
+        STD tmp
+        LDA #$0B
+        STA EF
+        DEC compte
+        BPL .p
+        BRA .l
+.f      RTS
+
+sens    FCB 4,0,4,4,0,4,0,0,0,0,4,-4
+gomme48 JSR attente
+        STA XL
+        STB YL
+        LDA #$C8
+        STA CSIZE
+        LDA #FOND
+        STA REG1
+        LDA #$0B
+        STA EF
+        RTS
 
 ; ---------- partie ----------
 partie  LDD #0
@@ -310,7 +470,7 @@ prepare JSR ecran
         PULS B
         DECB
         BNE .ab
-        LDA #CORAIL
+        LDA #ABRI
         STA coul
         LDD #48*256+YABRI
 .ab3    STD pos
@@ -363,20 +523,20 @@ prepare JSR ecran
         BNE .trace
         LDU #env-4
         STU cur
-place   LDA #JMIN                ; le requin, à gauche
+place   LDA #JMIN                ; le vaisseau, à gauche
         STA jx
 dessj   LDA #VERT
         STA coul
         LDA jx
         LDB #YJ
         STD pos
-        LDX #requin
+        LDX #vaisseau
         JMP dessin
 
 sortes  FCB 1,1,2,2,3
 hauteurs FCB 120,96,80,72,72,72,64,64,64
 
-; ---------- requin ----------
+; ---------- vaisseau ----------
 joueur  LDA cmde
         BITA #1
         BEQ .dr
@@ -413,34 +573,37 @@ joueur  LDA cmde
         INC ntirs
         LDA jx
         ADDA #7
-        LDB #YJ+8
+        LDB #YJ+11
         STD tirx
         LDX #s_tir
         LDA #1
         JSR lance
-        LDD tirx
         JSR trait
 .r      RTS
 
-; trait de quatre points vers le haut, en D : blanc, ou couleur du fond par gomme
-trait   JSR attente
-        PSHS A
+; le missile : pointe en tiry + 3 ; peint en tiry, ou effacé là où il était, trait par trait
+trait   LDA tiry
+        STA tirv
         LDA #BLANC
-        BRA traita
-gomme   JSR attente
-        PSHS A
-        LDA #FOND
-traita  STA REG1
+        LDB #ROUGE
+        BRA traitb
+gomme   LDA #FOND
+        TFR A,B
+traitb  PSHS B
+        STA coul
+        LDA tirx
+        DECA
+        LDB tirv
+        SUBB #3
+        STD pos
+        LDX #missile
+        JSR dessin
         PULS A
-        STA XL
-        STB YL
-        LDA #3
-        STA DELTAX
-        LDA #$1A
-        STA EF
-        RTS
+        STA coul
+        LDX #reacteur
+        JMP dessin
 
-; ---------- tir du requin ----------
+; ---------- tir du vaisseau ----------
 tirer   LDA tir
         BEQ .r
         CMPA #1
@@ -455,13 +618,13 @@ tirer   LDA tir
         LDB #HAUT
         JMP efface12
 .r      RTS
-.vole   LDD tirx
-        JSR gomme
-        LDD tirx
+; les calculs d'abord : effacé puis repeint aussitôt, le missile ne clignote pas
+.vole   LDB tiry
         ADDB #4
         STB tiry
         CMPB #HAUT
         BLO .plus
+        JSR gomme
         LDA #12
         STA tir
         LDA #ROSE
@@ -477,7 +640,7 @@ tirer   LDA tir
         JSR touche_abri
         BCS .haut
         CLR tir
-        RTS
+        JMP gomme
 .haut   TST bonus
         BEQ .env
         LDA bonus
@@ -490,16 +653,19 @@ tirer   LDA tir
         BHS .env
         LDA tirx
         SUBA bonusx
-        CMPA #16
+        INCA
+        CMPA #18
         BHS .env
         CLR tir
+        JSR gomme
         JMP gagne
 .env    LDU #env
 .b      LDA ,U
         BEQ .n
         LDA tirx
         SUBA 1,U
-        CMPA #12
+        INCA
+        CMPA #14                ; les ailettes touchent aussi
         BHS .n
         LDB tiry
         ADDB #3
@@ -509,9 +675,10 @@ tirer   LDA tir
 .n      LEAU 4,U
         CMPU #env_fin
         BNE .b
-        LDD tirx
+        JSR gomme
         JMP trait
 .mort   CLR tir
+        JSR gomme
         JSR finieclat           ; un éclat encore affiché
         LDA ,U
         CLR ,U
@@ -626,7 +793,7 @@ passe   LDA dx
         RTS
 
 teintes FCB 0,CYAN,JAUNE,ROSE
-poses   FDB poulpe1,poulpe2,crabe1,crabe2,meduse1,meduse2
+poses   FDB drone1,drone2,robot1,robot2,cyclope1,cyclope2
 
 ; ---------- tirs ennemis : un des trois à chaque pas ----------
 ennemi  LDB fente
@@ -657,7 +824,7 @@ ennemi  LDB fente
         BHS .air
         CLR ,U
         JMP trou_sol
-.air    CMPB #YJ+7              ; le requin ?
+.air    CMPB #YJ+7              ; le vaisseau ?
         BHI .abri
         LDA 1,U
         INCA
@@ -690,7 +857,7 @@ ennemi  LDB fente
         INC tmp+2
         DEC compte2
         BNE .trois
-.tir    LDA tir                 ; rencontre avec le tir du requin
+.tir    LDA tir                 ; rencontre avec le tir du vaisseau
         CMPA #1
         BNE .montre
         LDA 1,U
@@ -706,7 +873,6 @@ ennemi  LDB fente
         BHS .montre
         CLR ,U
         CLR tir
-        LDD tirx
         JMP gomme
 .montre LDA #BLANC
         LBRA peint
@@ -818,7 +984,7 @@ cadence LDD score
 .d      LDB #7
         RTS
 
-trou_sol LDA 1,U                ; le sable garde la trace
+trou_sol LDA 1,U                ; le sol garde la trace
         LDB #YSOL
         JSR attente
         STA XL
@@ -841,7 +1007,7 @@ alea    LDD hasard
         EORA tictac+1
         RTS
 
-; ---------- mort du requin ----------
+; ---------- mort du vaisseau ----------
 mourir  LDA mort
         DECA
         STA mort
@@ -860,7 +1026,6 @@ mourir  LDA mort
         CMPA #1
         BNE .m
         CLR tir
-        LDD tirx
         JSR gomme
 .m      LDA mort
 .anime  CMPA #20
@@ -954,7 +1119,7 @@ leurre  LDA bonus
         LDA bonusx
         LDB #YBONUS
         STD pos
-        LDX #nautile
+        LDX #soucoupe
         JMP dessin
 .part2  CLR bonus
         LDA #2
@@ -1055,11 +1220,23 @@ point   CMPB #YABRI
 .non    ORCC #1
         RTS
 
-; tir du requin sur un abri
-touche_abri LDD tirx
+; tir du vaisseau sur un abri
+touche_abri LDD tirx            ; ses trois colonnes, quatre points sous la pointe
+        DECA
         STD tmp+2
-; quelques points à partir de tmp+2, tmp+3 vers le haut : C = 0 si touché, le trou est fait
-        LDA #4
+        LDA #3
+        STA compte2
+.k      LDA #4
+        BSR abrin
+        BCC .r
+        LDA tiry
+        STA tmp+3
+        INC tmp+2
+        DEC compte2
+        BNE .k
+        ORCC #1
+.r      RTS
+; à partir de tmp+2, tmp+3 vers le haut : C = 0 si touché, le trou est fait
 ; A points
 abrin   STA compte
 .p      LDD tmp+2
@@ -1193,7 +1370,7 @@ attente PSHS A
         BEQ .a
         PULS A,PC
 
-ecran   JSR attente             ; tout en couleur de fond, puis le sable
+ecran   JSR attente             ; tout en couleur de fond, puis le sol et les étoiles
         LDA #FOND
         STA REG1
         LDA #$0C
@@ -1203,13 +1380,26 @@ ecran   JSR attente             ; tout en couleur de fond, puis le sable
         STA XL
         LDA #YSOL
         STA YL
-        LDA #SABLE
+        LDA #SOL
         STA REG1
         LDA #223
         STA DELTAX
         LDA #$18
         STA EF
-        JMP attente
+        LDX #ciel
+; étoiles : suite de x, y ; 0, 0 termine. En jeu, seulement là où rien ne passe
+etoiles JSR attente
+        LDA #SOL
+        STA REG1
+.e      LDD ,X++
+        BEQ .f
+        JSR attente
+        STA XL
+        STB YL
+        LDA #$80
+        STA EF
+        BRA .e
+.f      JMP attente
 
 ; dessin X, en pos, couleur coul
 dessin  JSR attente
@@ -1318,7 +1508,7 @@ quatre  STD pos
         LDB #4
         BRA nombre
 
-montrev LDA #16                 ; vies restantes : chiffre, puis un requin par vie en réserve
+montrev LDA #16                 ; vies restantes : chiffre, puis un vaisseau par vie en réserve
         LDB #3
 .e      PSHS D
         JSR efface16
@@ -1574,17 +1764,28 @@ s_gagne FCB 4,12,0,200,4,12,0,150,4,12,0,100,4,12,0,200,4,12,0,150,4,12,0,100,8,
 s_vie   FCB 5,13,0,209,5,13,0,166,5,13,0,139,12,13,0,104,0
 
 ; ---------- textes ----------
+ciel    FCB 4,210,10,171,2,138,12,96,6,61,9,28,247,222,252,187,244,150,250,113,245,74,253,39,98,240,121,228,143,245,160,232,176,226,84,226,0,0
+ciel2   FCB 30,214,61,226,212,206,226,170,33,152,58,118,28,94,70,82,206,140,229,120,198,88,216,72,232,48,24,44,186,30,205,24,128,84,146,160,52,186,218,232,0,0
 ttete   FCB 24,244,$11,CYAN
         FCC "SCORE",0
         FCB 190,244,$11,CYAN
         FCC "RECORD",0
-        FCB 188,4,$11,SABLE
-        FCC "ABYSSES",0
+        FCB 188,4,$11,SOL
+        FCC "INVADER",0
+        FCB $FF
+tillus  FCB 50,6,$11,BLANC
+        FCC "2026 PAR BMARTY - EUPL 1.2",0
+        FCB $FF
+tinvite FCB 68,24,$11,BLANC
+        FCC "TIREZ POUR COMMENCER",0
+        FCB $FF
+tinvite2 FCB 68,24,$11,JAUNE
+        FCC "TIREZ POUR COMMENCER",0
         FCB $FF
 ttitre  FCB 44,196,$44,CYAN
-        FCC "ABYSSES",0
-        FCB 38,172,$11,BLANC
-        FCC "REPOUSSEZ LA VAGUE DES PROFONDS",0
+        FCC "INVADER",0
+        FCB 77,172,$11,BLANC
+        FCC "DEFENDEZ LA TERRE",0
         FCB 104,144,$11,ROUGE
         FCC "= SURPRISE",0
         FCB 104,128,$11,ROSE
@@ -1594,26 +1795,27 @@ ttitre  FCB 44,196,$44,CYAN
         FCB 104,96,$11,CYAN
         FCC "= 10 POINTS",0
         FCB 38,66,$11,VERT
-        FCC "FLECHES OU MANETTE : NAGER",0
+        FCC "FLECHES OU MANETTE : BOUGER",0
         FCB 38,54,$11,VERT
         FCC "ESPACE OU BOUTON   : TIRER",0
         FCB 38,34,$11,BLANC
         FCC "TIREZ POUR COMMENCER",0
-        FCB 16,4,$11,SABLE
+        FCB 16,4,$11,SOL
         FCC "2026 PAR BMARTY - EUPL 1.2",0
         FCB $FF
 tfin    FCB 62,176,$22,BLANC
         FCC "TERMINE...",0
         FCB $FF
 ltitre  FCB 80,144,ROUGE
-        FDB nautile
+        FDB soucoupe
         FCB 82,128,ROSE
-        FDB meduse1
+        FDB cyclope1
         FCB 82,112,JAUNE
-        FDB crabe1
+        FDB robot1
         FCB 82,96,CYAN
-        FDB poulpe1
+        FDB drone1
         FDB 0
 
         INCLUDE "../../build/dessins.inc"
+        INCLUDE "../../build/titre.inc"
 fin
