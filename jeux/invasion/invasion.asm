@@ -1687,7 +1687,7 @@ quatre  STD pos
         LDB #4
         LBRA nombre
 
-montrev LDA #16                 ; vies restantes : chiffre, puis un vaisseau par vie en réserve
+montrev LDA #16                 ; vies restantes : chiffre, puis un vaisseau par vie
         LDB #3
 .e      PSHS D
         JSR efface16
@@ -1713,7 +1713,6 @@ montrev LDA #16                 ; vies restantes : chiffre, puis un vaisseau par
         STB compte
         LDD #30*256+5
 .p      DEC compte
-        BEQ .r
         BMI .r
         STD pos
         PSHS D

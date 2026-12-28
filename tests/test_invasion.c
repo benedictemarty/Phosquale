@@ -26,6 +26,8 @@ static int point(int x, int y) { return m->gdp.vram[(255 - y) << 8 | x]; }
 
 /* points verts du vaisseau, à l'écran ou en mémoire */
 static int verts(const uint8_t *im) { int n = 0; for (int y = 28; y < 46; y++) for (int x = 16; x < 240; x++) n += im[(255 - y) << 8 | x] == 5; return n; }
+/* points verts des petits vaisseaux, en bas à gauche */
+static int petits(void) { int n = 0; for (int y = 2; y < 14; y++) for (int x = 28; x < 110; x++) n += point(x, y) == 5; return n; }
 /* points manquants du trait du sol */
 static int sol(void) { int n = 0; for (int x = 16; x < 240; x++) n += point(x, 15) != 8; return n; }
 
@@ -395,8 +397,11 @@ int main(int argc, char **argv)
 
     demarre(argv[1]); commence();
     /* sans bouger : trois morts, fin, retour au titre ; le record reste */
-    int fin = 0;
-    for (int i = 0; i < 40000 && !fin; i++) { images(1, 0); fin = o("etat") == 2; }
+    /* autant de petits vaisseaux que de vies, dernier compris */
+    int fin = 0, un = petits() / 3, vues_vies = 0;
+    CHECK(un > 10); CHECK_EQ(petits(), 3 * un);
+    for (int i = 0; i < 40000 && !fin; i++) { images(1, 0); fin = o("etat") == 2; if (o("mort") == 0 && !fin && i % 20 == 0 && attend()) { CHECK_EQ(petits(), o("vies") * un); vues_vies |= 1 << o("vies"); } }
+    CHECK_EQ(vues_vies, 14); CHECK_EQ(petits(), 0);
     CHECK(fin); int rec = o2("record"); images(300, 0); sans_tirs(); commence(); CHECK_EQ(o2("score"), 0); CHECK_EQ(o2("record"), rec); CHECK_EQ(o("vies"), 3);
 
     /* ils arrivent en bas : fini, même avec des vies */
