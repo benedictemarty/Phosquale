@@ -42,6 +42,8 @@ make run ROM=libre         # ou ./phosquale --rom libre : même si l'original es
 make rom/moniteur.bin      # 8 Kio, assemblé depuis rom/moniteur.asm par tools/asm6809.c
 ```
 
+**Jeux** : `make jeu` démarre SQDOS sur la disquette `roms/jeux.imd` (non fournie) et affiche son menu ; taper le nom du jeu, puis Ret.
+
 **64 colonnes** : taper `W` à l'invite `*` passe de 40 à 64 colonnes et inversement ; `W` puis `D` lance FLEX ainsi. Depuis un programme, envoyer le code 31 puis `6` (64) ou `4` (40) :
 `PRINT CHR$(31);"6"` en SBASIC. Les lettres font 3 points de large et perdent leurs accents. RESET revient à 40 colonnes. L'original n'a pas ce mode.
 
