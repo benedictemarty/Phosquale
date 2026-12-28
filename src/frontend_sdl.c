@@ -189,7 +189,7 @@ int sdl_run(squale_t *m, config_t *c, const char *cfg_path)
         int pitch;
         if (!SDL_LockTexture(tex, NULL, (void **)&px, &pitch)) {
             for (int y = 0; y < 256; y++)
-                for (int x = 0; x < 256; x++) memcpy(px + y * pitch + x * 3, palette[m->gdp.vram[y << 8 | x] & 15], 3);
+                for (int x = 0; x < 256; x++) memcpy(px + y * pitch + x * 3, palette[m->gdp.seen[y << 8 | x] & 15], 3);
             SDL_UnlockTexture(tex);
         }
         SDL_RenderClear(ren);

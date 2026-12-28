@@ -287,6 +287,7 @@ state_result_t state_load(squale_t *m, config_t *c, const char *path, char msg[M
     t->cart_pia.c2 = m->cart_pia.c2; t->cart_pia.ud = m->cart_pia.ud;
     t->rec = m->rec; m->rec = (tape_rec_t){0};
     t->gdp.pen = m->gdp.pen;
+    memcpy(t->gdp.seen, t->gdp.vram, sizeof t->gdp.seen);
     t->printer = m->printer; m->printer = NULL;
     t->modem = m->modem; m->modem = NULL;
     if (t->modem) modem_hangup(t->modem);                    /* une communication ne se reprend pas */

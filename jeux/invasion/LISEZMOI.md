@@ -36,5 +36,5 @@ Depuis SQDOS, le jeu prend la place du système : en le quittant on revient au m
 
 Les vitesses, délais et points viennent de la description publiée sur computerarcheology.com ; les colonnes de demi-tour et les dégâts des abris sont estimés.
 
-Écarts avec la borne : images à 50 Hz (six pas pour cinq images), colonnes des tirs au hasard, un seul joueur à la fois, pas de démonstration, record perdu à l'extinction.
+Écarts avec la borne : sol que les bombes n'abîment pas, images à 50 Hz (six pas pour cinq images), colonnes des tirs au hasard, un seul joueur à la fois, record perdu à l'extinction.
 Jamais essayé sur un vrai Squale.

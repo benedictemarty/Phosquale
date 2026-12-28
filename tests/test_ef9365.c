@@ -45,6 +45,10 @@ int main(void)
     ef_write(e, 1, 0x43); ef_write(e, 0, 0x05); ef_run(e, 10); CHECK_EQ(ef_read(e, 0) & 0xC0, 0xC0); CHECK_EQ(ef_read(e, 0) & 0xC0, 0);
     ef_reset(e); ef_write(e, 1, 0x20); CHECK_EQ(ef_peek(e, 0) & 2, 2); ef_run(e, EF_LINE * 292); CHECK_EQ(ef_peek(e, 0) & 2, 0); ef_run(e, EF_LINE);
     CHECK_EQ(ef_peek(e, 0), 0x80 | 0x20 | 4 | 2 | 1); ef_run(e, EF_LINE * 19); CHECK_EQ(e->tick, 0); ef_run(e, EF_LINE * 37); CHECK_EQ(ef_peek(e, 0) & 2, 0);
+    /* l'écran montre chaque ligne telle qu'au passage du faisceau : peinte après, elle attend l'image suivante */
+    ef_reset(e); ef_run(e, EF_LINE * (EF_FIRST + 100));
+    e->vram[50 << 8 | 7] = 3; e->vram[200 << 8 | 7] = 3; ef_run(e, EF_LINE * 156);
+    CHECK_EQ(e->seen[50 << 8 | 7], 15); CHECK_EQ(e->seen[200 << 8 | 7], 3); ef_run(e, EF_LINE * EF_LINES); CHECK_EQ(e->seen[50 << 8 | 7], 3);
     free(e);
     return done("EF9365");
 }

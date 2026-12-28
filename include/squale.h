@@ -13,7 +13,7 @@
 #include "wd1770.h"
 #include <stddef.h>
 
-#define PHOSQUALE_VERSION "0.19.1"
+#define PHOSQUALE_VERSION "0.19.2"
 #define CPU_HZ 875000u                     /* quartz de 14 MHz / 4 sur EXTAL, divisé par 4 dans le 6809 */
 #define FRAME_CYCLES (EF_LINE * EF_LINES / 2)
 #define AUDIO_RATE 44100

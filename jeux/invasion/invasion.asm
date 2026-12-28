@@ -900,10 +900,13 @@ flotte  TST eclat_t
         ADDB dy
         STD 1,U
         COM 3,U
-        CMPA #GAUCHE
-        BLS .bord
+        TST dx                  ; seulement le bord vers lequel il va : le dernier recule moins qu'il n'avance
+        BMI .gau
         CMPA #DROITE
         BLO .dedans
+        BRA .bord
+.gau    CMPA #GAUCHE
+        BHI .dedans
 .bord   INC bord
 .dedans CMPB #YJ
         BHI .abri
@@ -987,8 +990,8 @@ ennemi  LDB fente
         COM 3,U
         CMPB #YSOL+1
         BHS .air
-        CLR ,U
-        JMP trou_sol
+        CLR ,U                  ; le sol reste entier
+        RTS
 .air    CMPB #YJ+7              ; le vaisseau ?
         BHI .abri
         LDA 1,U
@@ -1149,19 +1152,6 @@ cadence LDD score
         LDB #8
         RTS
 .d      LDB #7
-        RTS
-
-trou_sol LDA 1,U                ; le sol garde la trace
-        LDB #YSOL
-        JSR attente
-        STA XL
-        STB YL
-        LDA #FOND
-        STA REG1
-        LDA #2
-        STA DELTAX
-        LDA #$18
-        STA EF
         RTS
 
 ; hasard : A, 16 bits à décalage

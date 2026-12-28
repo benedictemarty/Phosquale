@@ -14,6 +14,7 @@
 typedef struct {
     uint8_t reg[16];
     uint8_t vram[256 * 256];               /* une couleur par point, ligne 0 en haut */
+    uint8_t seen[256 * 256];               /* ce que l'écran a montré : chaque ligne telle qu'au passage du faisceau */
     uint8_t color;                         /* bits 0 à 3 de REG1 */
     uint8_t latch[4];                      /* quatre points lus par la commande $0F */
     uint8_t irq;                           /* bits 4 à 6 du registre d'état */

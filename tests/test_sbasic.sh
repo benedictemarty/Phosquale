@@ -40,7 +40,7 @@ cload "essai"
 
 run
 E
-essai squash sbasic_237_squash 1262798659 <<E
+essai squash sbasic_237_squash 2557208502 <<E
 !j
 !1
 !1

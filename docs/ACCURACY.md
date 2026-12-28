@@ -4,6 +4,7 @@
 
 - 6809 : 3,5 MHz sur EXTAL (14 MHz / 4), soit 875 000 cycles par seconde.
 - /IRQ : EF9365 et port d'extension seulement. /FIRQ n'est reliée à rien d'autre que son rappel ; les sorties d'interruption des PIA et de l'ACIA sont en l'air.
+- Affichage : chaque ligne est montrée telle qu'au passage du faisceau, d'après les lignes et périodes de la notice ; ce qui est dessiné après attend l'image suivante.
 - AY-3-8910A à 1,75 MHz, ses trois voies reliées ensemble. Port A : manette 1, crayon, sonnerie du modem. Port B : manette 2, Shift, Ctrl, Lock.
 - Cartouche : lue par le port A de U72 ; CA2 fait avancer l'adresse, CB2 de U75 la remet à zéro.
 

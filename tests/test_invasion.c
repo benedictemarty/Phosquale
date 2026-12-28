@@ -24,6 +24,11 @@ static void met2(const char *n, int v) { unsigned a = S(n); m->ram[a] = (uint8_t
 static uint8_t *env(int i) { return m->ram + S("env") + 4 * i; }
 static int point(int x, int y) { return m->gdp.vram[(255 - y) << 8 | x]; }
 
+/* points verts du vaisseau, à l'écran ou en mémoire */
+static int verts(const uint8_t *im) { int n = 0; for (int y = 28; y < 46; y++) for (int x = 16; x < 240; x++) n += im[(255 - y) << 8 | x] == 5; return n; }
+/* points manquants du trait du sol */
+static int sol(void) { int n = 0; for (int x = 16; x < 240; x++) n += point(x, 15) != 8; return n; }
+
 static void images(int n, int touches)
 {
     key_set(m, 5, 7, touches & GAUCHE); key_set(m, 6, 7, touches & DROITE); key_set(m, 4, 4, touches & TIR); key_set(m, 2, 1, touches & ECHAP);
@@ -186,14 +191,23 @@ int main(int argc, char **argv)
     int rec0 = o2("record"), pts = 0, tirs0 = 0, gau = 0, dro = 0;
     for (int i = 0; i < 800 && !o("demo"); i++) images(1, 0);
     CHECK_EQ(o("demo"), 1);
-    int dem = 0, avx = o("jx");
+    int dem = 0, avx = o("jx"), entier = 0, moins = 9999, coupes = 0, troue = 0;
     for (; dem < 4000 && o("enjeu"); dem++) {
         images(1, 0);
         if (o2("score") > pts) pts = o2("score");
+        if (!o("mort") && dem > 30 && dem < 400) {                              /* le vaisseau reste entier à l'écran */
+            int v = verts(m->gdp.seen);
+            if (v > entier) entier = v;
+            if (v < moins) moins = v;
+            coupes += verts(m->gdp.vram) < v;
+        }
+        if (o("enjeu") && dem > 30) troue += sol();
         if (o("ntirs") > tirs0) tirs0 = o("ntirs");
         gau += o("jx") < avx; dro += o("jx") > avx; avx = o("jx");
     }
     printf("  démonstration : %d images, %04X points, %d tirs\n", dem, (unsigned)pts, tirs0);
+    printf("  vaisseau : %d à %d points à l'écran, %d images le trouvent en cours de dessin en mémoire\n", moins, entier, coupes);
+    CHECK_EQ(entier, 58); CHECK_EQ(moins, entier); CHECK_EQ(troue, 0);
     CHECK(dem > 1000 && dem < 2700); CHECK(pts >= 0x150); CHECK(tirs0 > 15); CHECK(gau > 100 && dro > 100);
     CHECK_EQ(o2("record"), rec0); CHECK_EQ(o("vue"), 0);
     for (int k = 0; k < 2; k++) {                                                /* une touche l'arrête ; le tir lance une vraie partie */
@@ -347,6 +361,21 @@ int main(int argc, char **argv)
     for (int i = 0; i < 200 && (int8_t)o("dx") > 0; i++) images(1, 0);
     CHECK_EQ((int8_t)o("dx"), -2);
 
+    /* le dernier, quel qu'il soit, descend cran par cran, une seule fois par bord */
+    for (int k = 0; k < 55; k += 3) {
+        demarre(argv[1]); sans_tirs(); commence(); images(5 * k, 0);
+        for (int i = 0; i < 55; i++) if (i != k) env(i)[0] = 0;
+        met("nenv", 1);
+        int y = env(k)[2], quand = -99, brusque = 0;
+        for (int i = 0; i < 2000 && !o("etat"); i++) {
+            images(1, 0);
+            if (env(k)[2] == y) continue;
+            brusque += y - env(k)[2] != 8 || i - quand < 40;
+            y = env(k)[2]; quand = i;
+        }
+        CHECK_EQ(brusque, 0); CHECK_EQ(o("etat"), 2);
+    }
+
     /* bonus : après 1536 pas ; 300 points au 23e tir */
     demarre(argv[1]); sans_tirs(); commence(); t0 = o2("tictac");
     CHECK(o2("bonus_t") <= 1536 && o2("bonus_t") > 1500);
@@ -412,13 +441,13 @@ int main(int argc, char **argv)
             if (o("etat")) { images(130, 0); i0 = o2("images"); f0 = (int)m->frames; continue; }
             int retard = (((int)m->frames - f0) - (o2("images") - i0)) & 0xFFFF;
             if (retard && retard < 100) { manquees += retard; i0 = o2("images"); f0 = (int)m->frames; }
-            if (i % 25 == 0 && !o("mort") && attend()) { vues++; faux_abris += abris(); faux_traces += traces(); }
+            if (i % 25 == 0 && !o("mort") && attend()) { vues++; CHECK_EQ(sol(), 0); faux_abris += abris(); faux_traces += traces(); }
             if (o("manche") > manche) manche = o("manche");
             if (o2("score") > meilleur) meilleur = o2("score");
         }
     }
     CHECK_EQ(faux_abris, 0); CHECK_EQ(faux_traces, 0); CHECK(manche >= 2); CHECK(vues > 300);
-    CHECK(manquees * 100 < total);
+    CHECK(manquees * 200 < total * 3);                                           /* 1,5 % : un pas en retard de 1/50 s, réparti sur toute la partie */
     printf("  meilleure partie : manche %d, %04X points ; %d images perdues sur %d ; %d contrôles de l'écran\n", manche + 1, (unsigned)meilleur, manquees, total, vues);
     squale_free(m);
     free(m);

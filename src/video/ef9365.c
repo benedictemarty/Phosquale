@@ -117,6 +117,7 @@ void ef_reset(ef9365_t *e)
     memset(e->reg, 0, sizeof e->reg);
     memset(e->latch, 0, sizeof e->latch);
     memset(e->vram, BLACK, sizeof e->vram);
+    memset(e->seen, BLACK, sizeof e->seen);
     e->irq = 0;
     e->busy = e->start = e->frames = e->tick = 0;
     e->lp = 0;
@@ -175,6 +176,10 @@ void ef_run(ef9365_t *e, uint32_t ticks)
         else if (e->busy && available(e)) e->busy--;
         e->tick++;
         if (e->lp) pen_tick(e);
+        if (e->tick % EF_LINE == 96 && visible(e->tick / EF_LINE)) {
+            uint32_t y = (e->tick / EF_LINE - EF_FIRST) << 8;
+            memcpy(e->seen + y, e->vram + y, 256);
+        }
         if (e->tick == EF_LINE * EF_FIRST && e->frames && !e->start) e->frames--;
         if (e->tick == EF_LINE * (EF_FIRST + EF_VISIBLE) && (e->reg[R_CTRL1] & 0x20)) e->irq |= 0x20;
         if (e->tick == EF_LINE * EF_LINES) e->tick = 0;

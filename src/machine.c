@@ -354,6 +354,6 @@ bool squale_screenshot(const squale_t *m, const char *path)
     FILE *f = fopen(path, "wb");
     if (!f) return false;
     fprintf(f, "P6\n256 256\n255\n");
-    for (int i = 0; i < 65536; i++) fwrite(palette[m->gdp.vram[i] & 15], 1, 3, f);
+    for (int i = 0; i < 65536; i++) fwrite(palette[m->gdp.seen[i] & 15], 1, 3, f);
     return !fclose(f);
 }
