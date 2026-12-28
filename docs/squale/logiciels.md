@@ -50,7 +50,9 @@ Aucune cassette d'époque n'est connue (p=105565). Neuf disquettes FLEX apparten
   secteurs ajoutés en fin de piste 0 (p=274964).
 - Géométries rencontrées : piste 0 en simple densité, 10 secteurs par face, puis 16 secteurs par face en double densité, 40 pistes, soit 324 608 octets (p=274704) ;
   ou 35 pistes de 10 secteurs, une face, simple densité (p=276011). Phosquale lit les deux.
-- La logithèque du Goupil 3, elle aussi sous FLEX, est à l'étude pour un portage (p=278072).
+- La logithèque du Goupil 3, elle aussi sous FLEX, est à l'étude pour un portage (p=278072) : liste de titres, sans fichier joint. Le moniteur du Squale reprend l'interface de celui
+  du Goupil 3 (p=277829), et J.-F. Del Nero dit que beaucoup de logiciels du Goupil tournent ainsi sur le Squale (p=277835) ; tableau comparé des SWI : p=277839, corrigé en p=277840 et p=277849.
+- Sources du moniteur V2 et de SQTEL : J.-F. Del Nero les a, sur disquettes. D. Cugy est d'accord pour leur publication, sous une licence CC non commerciale ; rien n'était publié le 14/12/2025 (p=277836).
 
 ## Outils
 
