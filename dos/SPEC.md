@@ -223,6 +223,10 @@ Y et U sont toujours gardés ; A, B et X sont perdus, sauf mention contraire. Ch
 | CD4B | DOCMND | exécute la ligne déjà rangée en C080 (CC14 au début, $0D à la fin) et revient par RTS, B = erreur ou 0 |
 | CD4E | STAT | Z = 0 si une touche attend ; garde tous les registres |
 
+**Adresses de la console** [D] : mots rangés à place fixe, que des programmes appellent par saut indirect. D3E5 touche sans écho ; D3F3 entrée du moniteur ; D3F7 teste une touche, Z = 0 si oui ; D3F9 affiche A ; D3FB touche avec écho. Mêmes registres gardés que INCH, STAT, OUTCH. Les mots D3E7 à D3F1 et D3F5 (interruptions, minuterie, initialisation) : un simple RTS, ou RTI pour D3E7 [C].
+
+**Touche d'effacement** : celle du Squale envoie $7F, la flèche gauche $08. INCH, INCH2, GETCHR et l'adresse rangée en D3E5 rendent $08 pour $7F, avec l'écho de $08 quand il y en a un : les programmes d'époque n'attendent que $08 [C ; FLEX rend $7F, et ne l'accepte que dans INBUFF]. Un $7F lu dans un fichier d'entrée n'est pas changé [C].
+
 **Nom de fichier** : [lecteur.]nom[.extension] ou nom[.extension][.lecteur]. Nom de 8 caractères au plus, extension de 3 ; ils commencent par une lettre et continuent par lettres, chiffres, - et _.
 Minuscules mises en majuscules [C]. Séparateurs entre les champs d'une commande : espace ou virgule.
 

@@ -1,0 +1,22 @@
+# Messages d'erreur : numéro, puis le texte, 63 caractères au plus. Les numéros absents restent vides.
+1 Fonction inconnue ou pas encore disponible
+2 Ce fichier est déjà ouvert
+3 Ce fichier existe déjà
+4 Fichier introuvable
+7 Disquette pleine
+8 Fin du fichier
+9 Lecture impossible
+10 Écriture impossible
+11 Protégé contre l'écriture
+12 Protégé contre l'effacement
+13 Fichier inconnu du système
+16 Lecteur absent ou vide
+18 Fichier mal ouvert pour cette opération
+19 Rang trop grand
+21 Nom de fichier incorrect
+23 Carte du fichier trop petite
+24 Enregistrement inexistant
+25 Enregistrement mal numéroté : disquette abîmée ?
+26 Commande mal écrite
+27 Interdit pendant une impression
+28 Erreur du matériel

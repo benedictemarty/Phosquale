@@ -20,7 +20,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_rom_libre
 
-.PHONY: all run demo jeu tests test-cli test-rom test-libre clean FORCE $(TESTS)
+.PHONY: all run demo jeu dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -62,6 +62,17 @@ endif
 demo jeu: run
 run: phosquale
 	./phosquale $(if $(ROM),--rom "$(ROM)") $(if $(CART),-c "$(CART)") $(if $(TAPE),-t "$(TAPE)") $(ARGS)
+# SQDOS, le DOS libre : make dos fait build/dos/systeme.imd, make sqdos le démarre
+dos:
+	@$(MAKE) --no-print-directory -C dos B=../build/dos
+sqdos: phosquale dos
+	./phosquale --rom libre --disk build/dos/systeme.imd $(ARGS)
+test_sqdos: $(B)/test_sqdos dos
+	@mkdir -p $(B)/dos
+	cp build/dos/systeme.imd build/dos/disque build/dos/*.CMD build/dos/*.SYS build/dos/amorce.bin build/dos/dos.sym rom/moniteur.bin dos/erreurs.txt $(B)/dos/
+	$(B)/test_sqdos $(B)/dos
+contre-dos: test_sqdos
+	sh dos/contre.sh $(B)/test_sqdos
 test-cli: $(B)/phosquale
 	sh tests/test_cli.sh $<
 test-rom: $(B)/phosquale
@@ -72,7 +83,7 @@ test-sbasic: $(B)/phosquale
 	sh tests/test_sbasic.sh $<
 test-libre: $(B)/phosquale
 	sh tests/test_libre.sh $<
-tests: $(TESTS) test-cli test-rom test-flex test-sbasic test-libre
+tests: $(TESTS) test_sqdos test-cli test-rom test-flex test-sbasic test-libre
 clean:
 	rm -rf build phosquale rom/moniteur.bin
 -include $(shell find build -name '*.d' 2>/dev/null)

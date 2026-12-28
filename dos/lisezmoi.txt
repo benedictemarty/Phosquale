@@ -1,0 +1,18 @@
+Disquette système du Squale.
+
+CAT 0       fichiers du lecteur 0
+CAT 0,.CMD  commandes seulement
+LIST LISEZMOI,1-5,+N
+            lignes 1 à 5
+DATE 12,28,26
+            mois, jour, année
+ASN W=1     lecteur de travail
+VERSION CAT version de CAT
+JUMP F100   saute à une adresse
+GET FICHIER charge sans lancer
+MON         retour au moniteur ;
+            GCD03 en revient
+
+Échap suspend l'affichage en fin
+de ligne ; Échap continue, Ret
+abandonne.
