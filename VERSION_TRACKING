@@ -36,3 +36,4 @@
 0.24.0  2026-12-28  Invasion : partie à deux, chacun son tour
 0.24.1  2026-12-28  Invasion : touche 1 pour jouer seul
 0.25.0  2026-12-28  SQDOS : écriture sur disquette, moniteur d'origine, make travail
+0.25.1  2026-12-28  Paquets Linux et Squale : make dist, make dist-squale

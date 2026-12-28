@@ -1,0 +1,17 @@
+SQLMON 2026.2 for the Apollo 7 Squale - Phosquale @VERSION@ (beta)
+
+  sqlmon.bin   8192 bytes, image of a 27C64 EPROM
+
+The Phosquale emulator already contains it:  ./phosquale --rom libre
+
+Commands at the "*" prompt: D boot a floppy disk, E load and run a tape,
+C load a tape, S save to tape, G run, M memory, R reset, W 40 or 64 columns.
+
+REAL MACHINE: NEVER TRIED. Keep the original EPROM. According to the
+schematic redrawn by Jean-Francois Del Nero (chip U2), a Squale with a V2
+monitor already has an 8 KB EPROM; a Squale with the 4 KB monitor 1.2 also
+needs wires on the overhanging pins of the 27C64: pins 1, 27 and 28 to pin 26
+(+5 V), pin 2 to pin 19 of U66.
+
+Licence: EUPL 1.2 (LICENSE.txt).
+Sources: https://github.com/benedictemarty/Phosquale

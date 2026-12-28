@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.25.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.25.1** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -20,6 +20,8 @@ make run demo              # flocon de __sam__ sous FLEX ; DEMO=intro ou DEMO=te
 make run TAPE=demo.wav ARGS="--turbo-tape --type-keys e"     # cassette, chargée et lancée
 ./phosquale -n -f 400 --type-keys mf100 --screenshot page.ppm
 ```
+
+Un paquet prêt à l'emploi pour Linux x86-64 est sur https://prophet.3617.fr/app/phosquale (`make dist` le construit et l'essaie). Les programmes pour le Squale lui-même, Invasion, SQDOS et SQLMON, y ont leur plateforme « squale » (`make dist-squale`).
 
 Aucune ROM n'est à télécharger : **SQLMON**, un moniteur libre écrit pour ce projet, est intégré au programme. Les fichiers d'origine, s'ils sont dans `roms/`, sont préférés :
 

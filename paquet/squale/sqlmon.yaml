@@ -1,0 +1,12 @@
+title: SQLMON, free monitor ROM (Squale)
+author: Bénédicte Marty
+platform: squale
+date: @DATE@
+version-number: @VERSION@
+description: >
+  Free replacement for the SQMON V2R1 monitor ROM of the Apollo 7 Squale, 8 KB:
+  starts cartridges, floppy disks and tapes, same system calls, plus a
+  64-column mode (W command). Written from a description of the behaviour of
+  the original, without its code. Already built into the Phosquale emulator.
+  Never tried on a real Squale.
+tags: [systeme, rom, squale, 6809, beta]

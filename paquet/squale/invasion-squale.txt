@@ -1,0 +1,19 @@
+INVASION for the Apollo 7 Squale - version @VERSION@ (beta)
+
+  invasion.rom   cartridge image, 28706 bytes
+  invasion.wav   tape: type E at the monitor prompt "*", then play
+  invasion.imd   floppy disk, single density, boots by itself (D at "*")
+
+Emulator (Phosquale, package "phosquale" of this repository):
+  ./phosquale -c invasion.rom
+  ./phosquale -t invasion.wav --turbo-tape      then type E
+  ./phosquale --disk invasion.imd
+
+Keys: 1 one player, 2 two players, arrows to move, space to fire,
+R settings (keys, joystick), C credits, up and down for the volume.
+High scores are lost at power off.
+
+Tested in the emulator only, never on a real Squale.
+The pictures (title, credits, landscapes) were generated with Gemini (Google)
+at the request of the author. Licence: EUPL 1.2 (LICENSE.txt).
+Sources: https://github.com/benedictemarty/Phosquale

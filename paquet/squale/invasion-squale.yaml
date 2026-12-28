@@ -1,0 +1,12 @@
+title: Invasion (Squale)
+author: Bénédicte Marty
+platform: squale
+date: @DATE@
+version-number: @VERSION@
+description: >
+  Original space shooter for the Apollo 7 Squale, a French computer of 1984:
+  four landscapes, animated saucer, music, one or two players in turn, keys or
+  joystick, high scores with names. In French. The same game in three forms:
+  cartridge (.rom), tape (.wav, about four and a half minutes) and floppy disk
+  (.imd). Tested in the Phosquale emulator only, never on a real Squale.
+tags: [jeu, squale, 6809, beta]

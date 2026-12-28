@@ -1,0 +1,12 @@
+title: SQDOS, free FLEX-compatible DOS (Squale)
+author: Bénédicte Marty
+platform: squale
+date: @DATE@
+version-number: @VERSION@
+description: >
+  Free disk operating system for the Apollo 7 Squale with a floppy disk
+  controller. Reads and writes FLEX 9 disks and runs FLEX programs: CAT, LIST,
+  COPY, DELETE, RENAME, BUILD, APPEND, SAVE, FORMAT, LINK, PROT... Messages in
+  French. Bootable disk image (.imd), double sided, double density. Tested in
+  the Phosquale emulator only, never on a real Squale.
+tags: [systeme, dos, flex, squale, 6809, beta]

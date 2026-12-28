@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_rom_libre
 
-.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos travail test_sqdos test-sqdos-long test-sqdos-origine contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
+.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos travail test_sqdos test-sqdos-long test-sqdos-origine contre-dos dist dist-squale tests test-cli test-rom test-libre clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -201,6 +201,24 @@ test-sbasic: $(B)/phosquale
 test-libre: $(B)/phosquale
 	sh tests/test_libre.sh $<
 tests: $(TESTS) $(PADS) test_exemples test_cassette test_invasion test_sqdos test-sqdos-origine test-cli test-rom test-flex test-sbasic test-libre
+# paquet Linux x86-64 dans build/paquet/phosquale : programme pour glibc 2.34 au moins, jeu, SQDOS, notices en anglais, image du catalogue
+VERSION := $(shell sed -n 's/.*PHOSQUALE_VERSION "\(.*\)"/\1/p' include/squale.h)
+D := build/paquet
+dist: phosquale dos cartouches/invasion.rom
+	rm -rf $D && mkdir -p $D/phosquale
+	$(CC) -O2 -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Iinclude $(SDLF) -include paquet/anciens.h -s -o $D/phosquale/phosquale $(CORE) $(APP) $(SDLL) -lm -lpthread
+	cp cartouches/invasion.rom $D/phosquale/ && cp build/dos/systeme.imd $D/phosquale/sqdos.imd && cp LICENSE $D/phosquale/LICENSE.txt
+	for f in INSTALL.txt NOTICE.txt desc.yaml; do sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/$$f > $D/phosquale/$$f; done
+	sh tests/test_paquet.sh $D/phosquale
+# les programmes du Squale lui-même, un dossier chacun dans build/paquet/squale
+dist-squale: phosquale dos supports cartouches/invasion.rom rom/moniteur.bin
+	rm -rf $D/squale && mkdir -p $D/squale/invasion-squale $D/squale/sqdos $D/squale/sqlmon
+	cp cartouches/invasion.rom cassettes/invasion.wav disquettes/invasion.imd $D/squale/invasion-squale/
+	cp build/dos/systeme.imd $D/squale/sqdos/sqdos.imd && cp rom/moniteur.bin $D/squale/sqlmon/sqlmon.bin
+	for p in invasion-squale sqdos sqlmon; do cp LICENSE $D/squale/$$p/LICENSE.txt; \
+	  sed 's/@VERSION@/$(VERSION)/g' paquet/squale/$$p.txt > $D/squale/$$p/README.txt; \
+	  sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/squale/$$p.yaml > $D/squale/$$p/desc.yaml; done
+	sh tests/test_paquet_squale.sh ./phosquale $D/squale
 clean:
 	rm -rf build phosquale rom/moniteur.bin
 -include $(shell find build -name '*.d' 2>/dev/null)
