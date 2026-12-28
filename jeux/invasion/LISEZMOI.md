@@ -12,9 +12,10 @@ Jeu de tir spatial pour le Squale : défendez la Terre. `make invasion` le const
 Depuis SQDOS, le jeu prend la place du système : en le quittant on revient au moniteur, et `D` relance la disquette.
 
 - Flèches gauche et droite, espace pour tirer ; ou la manette 1. Échap : retour au titre, puis au moniteur.
+- **1** ou le tir au titre lance une partie seul.
 - **2** au titre lance une partie à deux, chacun son tour : on change de joueur à chaque vie perdue, et chacun retrouve sa manche, ses envahisseurs, ses abris et son score. Celui de l'autre s'affiche en bas. Le second peut prendre la manette 2, ou les mêmes
   touches que le premier. Quand un joueur a tout perdu, l'autre continue seul ; les pseudos se saisissent à la fin.
-- **R** au titre ouvre les réglages : 1, 2, 3 puis une touche changent gauche, droite et tir ; 4 active ou coupe la manette ; Ret revient. Une touche déjà prise est échangée ; R, C, 2 et Échap sont réservées.
+- **R** au titre ouvre les réglages : 1, 2, 3 puis une touche changent gauche, droite et tir ; 4 active ou coupe la manette ; Ret revient. Une touche déjà prise est échangée ; 1, 2, R, C et Échap sont réservées.
 - Un score parmi les cinq meilleurs demande un pseudo de 8 caractères : au clavier (Suppr corrige, Ret termine), ou à la manette (haut et bas choisissent la lettre, tir la valide, gauche efface, tir sans lettre termine).
 - Flèches haut et bas : volume, de 0 à 8, au titre et pendant la partie, sauf si elles sont choisies pour jouer. **C** au titre montre les crédits.
 - Le titre montre tour à tour l'image, les points et les touches, les scores, les crédits, puis une démonstration de 45 secondes au plus : le tir lance une partie, une autre touche ramène au titre. Elle ne compte pas dans les scores. Réglages et scores sont perdus à l'extinction.

@@ -315,6 +315,9 @@ pages
 choix   LDA #C_R
         JSR testk
         LBNE reglages
+        LDA #C_1                ; le tir marche aussi
+        JSR testk
+        LBNE partie
         LDA #C_2
         JSR testk
         LBNE partie_a2
@@ -432,7 +435,7 @@ invite  LDA #BLANC
 invite2 JSR attente
         STA REG1
         STB YL
-        LDA #2
+        LDA #11
         STA XL
         LDA #$11
         STA CSIZE
@@ -2420,6 +2423,7 @@ C_RET   EQU 2*8+7
 C_SUPP  EQU 1*8+6
 C_R     EQU 1*8+3
 C_C     EQU 7*8+3
+C_1     EQU 3*8+1
 C_2     EQU 3*8+2
 kdef    FCB 5*8+7,6*8+7,4*8+4,C_ECHAP,1 ; flèches gauche et droite, espace, manette active
 
@@ -2476,6 +2480,8 @@ reglages LDS #$BF00
         CMPA #C_R               ; réservées au titre
         BEQ .attk
         CMPA #C_C
+        BEQ .attk
+        CMPA #C_1
         BEQ .attk
         CMPA #C_2
         BEQ .attk
@@ -2966,7 +2972,7 @@ tnom    FCB 26,54,$11,BLANC
 tillus  FCB 83,4,$11,SOL
         FCC "2026 - EUPL 1.2",0
         FCB $FF
-tinvite FCC "TIR:JOUER  2:A DEUX  R:REGLAGES  C:CREDITS",0
+tinvite FCC "1:SEUL  2:A DEUX  R:REGLAGES  C:CREDITS",0
         FCB $FF
 ttitre  FCB 32,196,$44,CYAN
         FCC "INVASION",0

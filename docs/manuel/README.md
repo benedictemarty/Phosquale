@@ -305,9 +305,9 @@ doit donc être recopié en mémoire avant de tourner, ce que fait `depart.inc`.
 | 0400-05CB | la partie de l'autre joueur, à deux |
 | 4000-8D0B | les images du titre, des crédits et des quatre tableaux, 20 Ko |
 | sous BF00 | la pile |
-| C100-E40B | le programme, ses dessins et sa musique, 8,8 Ko |
+| C100-E415 | le programme, ses dessins et sa musique, 8,8 Ko |
 
-La place prise s'affiche à chaque construction : `invasion   C100-E5FF  pris 8972  libre  500`. Détail du matériel : [materiel.md](../squale/materiel.md).
+La place prise s'affiche à chaque construction : `invasion   C100-E5FF  pris 8982  libre  490`. Détail du matériel : [materiel.md](../squale/materiel.md).
 
 **Services du moniteur** : `SWI` suivi de `FCB` et du numéro. `$00` attend une touche dans A, `$01` affiche A, `$40` affiche le message X fini par `$04`, `$42` affiche A en base 16,
 `$09` rend la main. Les autres sont dans [moniteur.md](../squale/moniteur.md). Ne pas les mélanger avec `prepare` : ce sont deux façons différentes d'utiliser l'écran et le clavier.

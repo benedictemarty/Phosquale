@@ -237,6 +237,9 @@ static void a_deux(const char *cart)
     CHECK_EQ(n, 1); CHECK_EQ(p, 1);
     /* ensuite, une partie seule reste seule */
     images(200, 0); commence(); CHECK_EQ(o("joueurs"), 0); CHECK_EQ(o("vies"), 3); met("mort", 3); images(20, 0); CHECK_EQ(o("enjeu"), 1); CHECK_EQ(o("vies"), 2);
+    /* la touche 1 : seul ; 1 et 2 ne se choisissent pas pour jouer */
+    demarre(cart); tape("1"); prete(); CHECK_EQ(o("joueurs"), 0); CHECK_EQ(o("vies"), 3);
+    demarre(cart); tape("r"); tape("3"); tape("1"); tape("2"); tape("x"); CHECK_EQ(m->ram[S("kcode") + 2], 4 * 8 + 2);
     /* une partie entière à deux, par le joueur automatique */
     int tours = 0, avant = 0, faux = 0, vues = 0;
     demarre(cart); tape("2"); prete();
