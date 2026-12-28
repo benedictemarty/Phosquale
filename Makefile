@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_rom_libre
 
-.PHONY: test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
+.PHONY: exemple exemples nouveau exemple-cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -133,6 +133,27 @@ endif
 demo jeu: run
 run: phosquale
 	./phosquale $(if $(ROM),--rom "$(ROM)") $(if $(CART),-c "$(CART)") $(if $(TAPE),-t "$(TAPE)") $(ARGS)
+# exemples du manuel : make exemple NOM=bouge ; make nouveau NOM=monjeu crée exemples/monjeu.asm
+NOM ?= bonjour
+EXEMPLES := $(patsubst exemples/%.asm,build/exemples/%.rom,$(wildcard exemples/*.asm))
+build/exemples/%.rom: exemples/%.asm exemples/depart.inc exemples/outils.inc build/dos/asmram
+	@mkdir -p build/exemples
+	build/dos/asmram $< build/exemples/$*.bin -r C100 DFFF -z $* C100 DFFF -s build/exemples/$*.sym -L build/exemples/$*.lst
+	@awk '$$1 == "fin" && $$2 > "E000" { exit 1 }' build/exemples/$*.sym
+	@mv build/exemples/$*.bin $@
+exemples: $(EXEMPLES)
+exemple: phosquale build/exemples/$(NOM).rom
+	./phosquale --rom libre -c build/exemples/$(NOM).rom $(ARGS)
+nouveau:
+	@test ! -e exemples/$(NOM).asm || { echo "exemples/$(NOM).asm existe déjà"; exit 1; }
+	cp exemples/modele.asm exemples/$(NOM).asm
+	@echo "Modifier exemples/$(NOM).asm, puis : make exemple NOM=$(NOM)"
+exemple-cassette: phosquale build/exemples/$(NOM).rom build/cassette
+	head -c $$(( 0x$$(awk '$$1 == "fin" { print $$2 }' build/exemples/$(NOM).sym) - 0xC100 )) build/exemples/$(NOM).rom > build/exemples/$(NOM).jeu
+	build/cassette build/exemples/$(NOM).wav $$(awk '$$1 == "debut" { print $$2 }' build/exemples/$(NOM).sym) build/exemples/$(NOM).jeu C100
+	./phosquale --rom libre -t build/exemples/$(NOM).wav --turbo-tape --type-keys e $(ARGS)
+test_exemples: $(B)/test_exemples exemples
+	$(B)/test_exemples build/exemples
 # SQDOS, le DOS libre : make dos fait build/dos/systeme.imd, make sqdos le démarre
 dos:
 	@$(MAKE) --no-print-directory -C dos B=../build/dos
@@ -154,7 +175,7 @@ test-sbasic: $(B)/phosquale
 	sh tests/test_sbasic.sh $<
 test-libre: $(B)/phosquale
 	sh tests/test_libre.sh $<
-tests: $(TESTS) $(PADS) test_invasion test_sqdos test-cli test-rom test-flex test-sbasic test-libre
+tests: $(TESTS) $(PADS) test_exemples test_invasion test_sqdos test-cli test-rom test-flex test-sbasic test-libre
 clean:
 	rm -rf build phosquale rom/moniteur.bin
 -include $(shell find build -name '*.d' 2>/dev/null)

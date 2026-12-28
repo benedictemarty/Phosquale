@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.19.2** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.20.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -158,6 +158,8 @@ comme dans les images de FLEX) et `.imd` (ImageDisk). Un `.dsk` ou un `.imd` dé
 `--new-disk vierge.imd` crée une disquette à formater.
 
 ## Documentation
+
+**[Manuel de développement : les outils, puis des exemples pas à pas](docs/manuel/README.md)** (`make exemple NOM=attrape`, `make nouveau NOM=monjeu`)
 
 **[Tout sur le Squale : matériel, moniteur, logiciels, histoire, liens](docs/squale/README.md)** · [Matériel et exactitude](docs/ACCURACY.md) · [Plan agile](docs/AGILE_PLAN.md) · [Architecture](docs/adr/0001-architecture.md)
 
