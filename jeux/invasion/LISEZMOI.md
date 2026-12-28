@@ -18,7 +18,7 @@ Depuis SQDOS, le jeu prend la place du système : en le quittant on revient au m
 - Le titre montre tour à tour l'image, les points et les touches, les scores, les crédits, puis une démonstration de 45 secondes au plus : le tir lance une partie, une autre touche ramène au titre. Elle ne compte pas dans les scores. Réglages et scores sont perdus à l'extinction.
 - Points : drone 10, robot 20, cyclope 30, soucoupe de 50 à 300. Une vie de plus à 1500 points.
 - Quatre tableaux, l'un après l'autre, puis de nouveau le premier : la Lune, Mars, Saturne, l'espace profond. Chacun a son écran d'annonce, que le tir passe, son ciel, son sol et ses couleurs. Le déroulement du jeu ne change pas ;
-  le décor reste là où rien ne passe : entre les scores et sur les bords.
+  l'astre reste là où rien ne passe, entre les scores ; sur les bords, seulement des étoiles.
 - Règles et vitesses des jeux d'envahisseurs de 1978 : un seul envahisseur bouge à chaque pas, donc ils accélèrent quand leur nombre baisse ; un seul tir à la fois ;
   trois sortes de tirs ennemis, dont une vise le joueur ; 300 points pour la soucoupe au 23e tir de la manche, puis tous les quinze.
 - Code, sons et dessins du jeu originaux, sous EUPL 1.2. Les images du titre, des crédits et des quatre paysages ont été faites par Gemini (Google) le 2026-12-28, à la demande de bmarty, puis ramenées à 256 x 256 points et aux couleurs du Squale. Aucun code ni dessin de la borne ou de ses adaptations.

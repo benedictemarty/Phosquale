@@ -302,7 +302,7 @@ doit donc être recopié en mémoire avant de tourner, ce que fait `depart.inc`.
 | Adresses | Contenu |
 |---|---|
 | 0000-03FF | variables : score, vies, ennemis, abris, meilleurs scores |
-| 4000-8F1B | les images du titre, des crédits et des quatre tableaux, 20 Ko |
+| 4000-8D23 | les images du titre, des crédits et des quatre tableaux, 20 Ko |
 | sous BF00 | la pile |
 | C100-E381 | le programme, ses dessins et sa musique, 8,6 Ko |
 
