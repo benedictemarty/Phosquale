@@ -2,6 +2,7 @@
 /* Fenêtre, clavier, manettes et son par SDL2. */
 #include "debug.h"
 #include "menu.h"
+#include "pads.h"
 #include "state.h"
 #include <SDL.h>
 #include <stdio.h>
@@ -86,6 +87,7 @@ int sdl_run(squale_t *m, config_t *c, const char *cfg_path)
     static uint8_t mrgb[MENU_W * MENU_H * 3];
     char msg[MSG_CAP];
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) { fprintf(stderr, "SDL : %s\n", SDL_GetError()); return 1; }
+    if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER)) fprintf(stderr, "Manettes indisponibles : %s\n", SDL_GetError());
     int rc = 1;
     SDL_Renderer *ren = NULL;
     SDL_Texture *tex = NULL, *mtex = NULL;
@@ -109,6 +111,7 @@ int sdl_run(squale_t *m, config_t *c, const char *cfg_path)
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) run = false;
+            pads_event(&e);
             if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
                 release_all(m);
             }
@@ -171,6 +174,7 @@ int sdl_run(squale_t *m, config_t *c, const char *cfg_path)
             next = (double)SDL_GetTicks64();
             continue;
         }
+        pads_apply(m);
         bool fast = c->turbo && squale_tape_busy(m);
         for (int i = 0; i < (fast ? 40 : 1); i++) {
             m->audio_len = 0;

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Invader en cassette, en disquette qui démarre seule et en commande de SQDOS : test_supports JEU SYMBOLES IMAGE CASSETTE DISQUETTE DISQUETTE_SQDOS.
+/* Invasion en cassette, en disquette qui démarre seule et en commande de SQDOS : test_supports JEU SYMBOLES IMAGE CASSETTE DISQUETTE DISQUETTE_SQDOS.
  * SQDOS ne démarre pas encore avec le moniteur d'origine : essayé avec le moniteur libre seulement. Avec chaque moniteur : le jeu arrive au titre, sa mémoire est celle de la cartouche, une partie commence, Échap rend la main. */
 #include "check.h"
 #include "squale.h"
@@ -73,7 +73,7 @@ int main(int argc, char **argv)
         const char *rom = k ? origine : NULL;
         essai("cassette", rom, argv[4], NULL, false, "e");
         essai("disquette", rom, NULL, argv[5], false, NULL);
-        if (!rom) essai("SQDOS", rom, NULL, argv[6], true, "INVADER\n");
+        if (!rom) essai("SQDOS", rom, NULL, argv[6], true, "INVASION\n");
     }
-    return done("Invader en cassette et en disquette");
+    return done("Invasion en cassette et en disquette");
 }

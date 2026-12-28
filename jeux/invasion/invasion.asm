@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: EUPL-1.2
-; Invader, jeu de tir spatial pour le Squale, sur cartouche. Règles des jeux d'envahisseurs de 1978 ; code, dessins et sons originaux.
+; Invasion, jeu de tir spatial pour le Squale, sur cartouche. Règles des jeux d'envahisseurs de 1978 ; code, dessins et sons originaux.
 ; Écran : le champ de jeu fait 224 points de large, de 16 à 239 ; y vers le haut. Le jeu compte en pas de 60 par seconde : six pas pour cinq images.
 
         INCLUDE "../../build/titre.inc"
@@ -93,6 +93,18 @@ mus     RMB 15                  ; trois voies : adresse, images restantes, volum
 mvoix   RMB 1
 mcpt    RMB 1
 retour  RMB 1                   ; bit de retour de trame, pour garder le rythme pendant le dessin
+kcode   RMB 3                   ; touches : gauche, droite, tir
+kechap  RMB 1
+manette RMB 1
+kmas    RMB 8                   ; pour chaque touche : ligne à baisser, bit à lire
+tk      RMB 1
+tprec   RMB 1
+rang_n  RMB 1                   ; rang en cours de saisie, $FF : aucun
+long    RMB 1
+basy    RMB 1                   ; y sous l'image en cours de dessin
+jcar    RMB 1                   ; lettre choisie à la manette, 0 : aucune
+jprec   RMB 1
+adr     RMB 2
 relesc  RMB 1                   ; non nul : Échap a été relâché
 portee  RMB 1                   ; hauteur du tir ennemi à comparer aux abris
 tm      RMB 1
@@ -109,6 +121,9 @@ fin_p0
 env     RMB 220                 ; par envahisseur : sorte (0 mort), x, y, pose
 env_fin
 abris   RMB 192                 ; quatre abris de 16 lignes de 3 octets
+
+tabsc   RMB 50                  ; cinq meilleurs scores : deux octets, puis huit lettres
+bas_ram
 
 ; ---------- chargement : le moniteur n'a lu que 256 octets ----------
         ORG $C100
@@ -166,6 +181,22 @@ debut   ORCC #$50
         CLR DELTAY
         LDD #$ACE1
         STD hasard
+        LDX #kdef               ; touches et scores de départ
+        LDU #kcode
+        LDB #5
+.k      LDA ,X+
+        STA ,U+
+        DECB
+        BNE .k
+        JSR masques
+        LDX #tabdef
+        LDU #tabsc
+.s      LDA ,X+
+        STA ,U+
+        CMPU #tabsc+50
+        BNE .s
+        LDD tabsc
+        STD record
 
 ; ---------- page de titre ----------
 titre   JSR silence
@@ -173,9 +204,31 @@ titre   JSR silence
         CLR relache
         CLR relesc
         CLR vue
-.page   TST vue
-        BNE .points
+.page   LDA vue
+        BEQ .image
+        CMPA #1
+        BEQ .points
+        CMPA #3
+        BEQ .cred
+        LDA #$FF
+        STA rang_n
+        JSR page_s
+        CLR duree
+        CLR duree+1
+        LBRA .att
+.cred   LDX #CREDITS
         JSR affiche
+        LDX #tcred
+        JSR textes
+        CLR duree
+        CLR duree+1
+        LBRA .att
+.image  LDX #TITRE
+        JSR affiche
+        LDX #tillus
+        JSR textes
+        CLRB
+        JSR invite
         CLR duree
         CLR duree+1
         BRA .att
@@ -186,6 +239,8 @@ titre   JSR silence
         CLR duree+1
         LDX #ttitre
         JSR textes
+        LDB #74
+        JSR listek
         LDX #ltitre
 .des    LDD ,X++
         BEQ .att
@@ -207,8 +262,12 @@ titre   JSR silence
         STD duree
         CMPD #450               ; neuf secondes, puis l'autre page
         BLO .anime
-        COM vue
-        BRA .page
+        INC vue
+        LDA vue
+        CMPA #4
+        BNE .page2
+        CLR vue
+.page2  LBRA .page
 .anime  TST vue
         BNE .att
         BITB #31
@@ -216,8 +275,11 @@ titre   JSR silence
         JSR invite
         BRA .att
 
-; touches du titre : tirer commence, Échap sort ; il faut les avoir relâchées depuis la partie
-choix   JSR entrees
+; touches du titre : tirer commence, R règle, Échap sort ; il faut avoir relâché tir et Échap depuis la partie
+choix   LDA #C_R
+        JSR testk
+        LBNE reglages
+        JSR entrees
         LDA #1
         LDB cmde
         BITB #8
@@ -241,9 +303,12 @@ choix   JSR entrees
         JMP MONIT
 
 ; ---------- illustration ----------
-; image de tools/titre.c, à partir du haut ; un tir pendant le dessin lance la partie
-affiche JSR noir
-        LDX #TITRE
+; image X de tools/titre.c, à partir du haut ; un tir pendant le dessin lance la partie
+affiche PSHS X
+        JSR noir
+        PULS X
+        LDA ,X+
+        STA basy
         LDD #$FF00
         STD tmp                 ; y, x
 .l      LDB ,X+
@@ -287,11 +352,9 @@ affiche JSR noir
         JSR choix
         DEC tmp
         LDA tmp
-        CMPA #TITREB
-        BNE .l
-        LDX #tillus
-        JSR textes
-        CLRB
+        CMPA basy
+        LBNE .l
+        RTS
 
 ; l'invite clignote, selon B
 invite  LDX #tinvite
@@ -339,6 +402,7 @@ sortie  JSR silence
         JSR textes
         LDB #200
         JSR pause
+        JSR classe
 .titre  JMP titre
 
 pause   PSHS B
@@ -1431,7 +1495,13 @@ nombre  STB compte
         LSRA
 .bas    ANDA #15
         ADDA #'0
-        PSHS A
+        BSR carac
+        DEC compte
+        BNE .d
+        RTS
+
+; caractère A en pos, couleur coul, fond effacé ; avance ; garde X et U
+carac   PSHS A
         JSR attente
         LDA #$11
         STA CSIZE
@@ -1451,9 +1521,22 @@ nombre  STB compte
         STA REG1
         PULS A
         STA EF
-        DEC compte
-        BNE .d
         RTS
+; efface jusqu'à la colonne B
+blancs  PSHS B
+.l      LDA pos
+        CMPA ,S
+        BHS .f
+        LDA #32
+        JSR carac
+        BRA .l
+.f      PULS B,PC
+; texte X, terminé par 0
+ecrit   LDA ,X+
+        BEQ .f
+        BSR carac
+        BRA ecrit
+.f      RTS
 
 montre  LDX #score
         LDD #30*256+234
@@ -1464,7 +1547,7 @@ quatre  STD pos
         LDA #BLANC
         STA coul
         LDB #4
-        BRA nombre
+        LBRA nombre
 
 montrev LDA #16                 ; vies restantes : chiffre, puis un vaisseau par vie en réserve
         LDB #3
@@ -1544,36 +1627,25 @@ trame   LDA #2
         STD images
         RTS
 
-; ---------- commandes : flèches et espace, ou manette 1 ----------
-entrees CLR cmde
-        LDA #$7F                ; flèches
-        BSR ligne
-        BITB #$20
-        BEQ .d
-        INC cmde
-.d      BITB #$40
-        BEQ .e
-        LDA cmde
-        ORA #2
+; ---------- commandes : touches réglées, et manette 1 si elle est active ----------
+entrees PSHS X
+        CLR cmde
+        LDX #kmas
+        LDB #1
+.l      LDA ,X+
+        STA CLAVA
+        LDA CLAVB
+        COMA
+        ANDA ,X+
+        BEQ .n
+        TFR B,A
+        ORA cmde
         STA cmde
-.e      LDA #$EF                ; espace
-        BSR ligne
-        BITB #$10
-        BEQ .c
-        LDA cmde
-        ORA #4
-        STA cmde
-.c      LDA #$FD                ; Échap
-        BSR ligne
-        BITB #4
-        BEQ .m
-        LDA cmde
-        ORA #8
-        STA cmde
-.m      LDA #14
-        STA AYREG
-        LDB AYVAL
-        COMB
+.n      ASLB
+        CMPB #16
+        BNE .l
+        PULS X
+        BSR baton
         BITB #2
         BEQ .m2
         LDA cmde
@@ -1590,6 +1662,86 @@ entrees CLR cmde
         ORA #4
         STA cmde
 .r      RTS
+
+; prépare kmas d'après kcode
+masques LDX #kcode
+        LDU #kmas
+.l      LDA ,X
+        ANDA #7
+        LDY #bits
+        LDA A,Y
+        COMA
+        LDB ,X+
+        LSRB
+        LSRB
+        LSRB
+        LDB B,Y
+        STD ,U++
+        CMPX #kechap+1
+        BNE .l
+        RTS
+
+; manette dans B, 0 si elle est coupée
+baton   CLRB
+        TST manette
+        BEQ .r
+        LDA #14
+        STA AYREG
+        LDB AYVAL
+        COMB
+        ANDB #$8F
+.r      RTS
+
+; touche A = rangée (PB) * 8 + ligne (PA) : Z = 0 si elle est enfoncée
+testk   PSHS X
+        TFR A,B
+        ANDA #7
+        LDX #bits
+        LDA A,X
+        COMA
+        STA CLAVA
+        LSRB
+        LSRB
+        LSRB
+        LDB B,X
+        LDA CLAVB
+        COMA
+        STA tk
+        ANDB tk
+        PULS X,PC
+bits    FCB 1,2,4,8,16,32,64,128
+
+; première touche enfoncée dans A, ou $FF ; appui : seulement quand elle change
+clavier CLRB
+.l      LDX #bits
+        LDA B,X
+        COMA
+        STA CLAVA
+        LDA CLAVB
+        COMA
+        BNE .la
+        INCB
+        CMPB #8
+        BNE .l
+        LDA #$FF
+        RTS
+.la     STB tk
+        CLRB
+.r      LSRA
+        BCS .f
+        ADDB #8
+        BRA .r
+.f      ADDB tk
+        TFR B,A
+        RTS
+appui   BSR clavier
+        CMPA tprec
+        BEQ .non
+        STA tprec
+        RTS
+.non    LDA #$FF
+        RTS
+
 ligne   STA CLAVA
         LDB CLAVB
         COMB
@@ -1721,6 +1873,378 @@ s_bonus FCB 3,8,0,180,3,8,0,160,3,8,0,142,3,8,0,160,$FF
 s_gagne FCB 4,12,0,200,4,12,0,150,4,12,0,100,4,12,0,200,4,12,0,150,4,12,0,100,8,9,0,75,0
 s_vie   FCB 5,13,0,209,5,13,0,166,5,13,0,139,12,13,0,104,0
 
+; ---------- réglages ----------
+C_ECHAP EQU 2*8+1
+C_RET   EQU 2*8+7
+C_SUPP  EQU 1*8+6
+C_R     EQU 1*8+3
+kdef    FCB 5*8+7,6*8+7,4*8+4,C_ECHAP,1 ; flèches gauche et droite, espace, manette active
+
+reglages LDS #$BF00
+        LDA #C_R
+        STA tprec
+        JSR ecran
+        LDX #treg
+        JSR textes
+.refait JSR masques
+        LDB #160                ; seulement les lignes qui changent : une touche tapée vite n'est pas perdue
+        JSR listek
+        LDD #68*256+118
+        STD pos
+        LDX #tnon
+        TST manette
+        BEQ .n
+        LDX #toui
+.n      JSR ecrit
+        LDD #38*256+60          ; efface l'invite
+        STD pos
+        LDB #218
+        JSR blancs
+.att    JSR trame
+        JSR musique
+        JSR appui
+        CMPA #C_ECHAP
+        BEQ .fin
+        CMPA #C_RET
+        BEQ .fin
+        CMPA #3*8+3             ; 4
+        BEQ .man
+        CLRB
+        CMPA #3*8+1             ; 1
+        BEQ .change
+        INCB
+        CMPA #3*8+2             ; 2
+        BEQ .change
+        INCB
+        CMPA #2*8+2             ; 3
+        BNE .att
+.change STB rang_n
+        LDX #tappuie
+        JSR textes
+.attk   JSR trame
+        JSR musique
+        JSR appui
+        CMPA #$FF
+        BEQ .attk
+        CMPA #C_ECHAP
+        BEQ .refait
+        CMPA #C_R               ; réservée aux réglages
+        BEQ .attk
+        LDX #kcode              ; déjà prise : les deux s'échangent
+        LDB rang_n
+        LDB B,X
+        STB tk
+        LDB #3
+.e      CMPA ,X+
+        BNE .e2
+        PSHS A
+        LDA tk
+        STA -1,X
+        PULS A
+.e2     DECB
+        BNE .e
+        LDX #kcode
+        LDB rang_n
+        STA B,X
+        LBRA .refait
+.man    LDA manette
+        EORA #1
+        STA manette
+        LBRA .refait
+.fin    JMP titre
+
+; les trois touches, à partir de la hauteur B, 14 points par ligne
+listek  STB adr+1
+        LDA #VERT
+        STA coul
+        CLR long
+.l      LDA #68
+        LDB adr+1
+        STD pos
+        LDB long
+        ASLB
+        LDX #actions
+        LDX B,X
+        BSR ecrit2
+        LDX #kcode
+        LDB long
+        LDA B,X
+        LDX #lettres
+        LDA A,X
+        CMPA #8
+        BHS .c
+        ASLA
+        LDX #speciales
+        LDX A,X
+        BSR ecrit2
+        BRA .n
+.c      JSR carac
+.n      LDB #218
+        JSR blancs
+        LDB adr+1
+        SUBB #14
+        STB adr+1
+        INC long
+        LDA long
+        CMPA #3
+        BNE .l
+        RTS
+ecrit2  JMP ecrit
+actions FDB tgau,tdro,ttir
+tgau    FCC "GAUCHE  : ",0
+tdro    FCC "DROITE  : ",0
+ttir    FCC "TIR     : ",0
+speciales FDB s_rien,s_haut,s_bas,s_gau,s_dro,s_sup,s_ret,s_esp
+s_rien  FCC "TOUCHE SANS NOM",0
+s_haut  FCC "FLECHE HAUT",0
+s_bas   FCC "FLECHE BAS",0
+s_gau   FCC "FLECHE GAUCHE",0
+s_dro   FCC "FLECHE DROITE",0
+s_sup   FCC "SUPPR",0
+s_ret   FCC "RET",0
+s_esp   FCC "ESPACE",0
+; par rangée puis ligne ; moins de 8 : touche nommée dans speciales
+lettres FCB 0,0
+        FCC "ETYIP"
+        FCB 1,0
+        FCC "AZRUO"
+        FCB 5
+        FCC ";"
+        FCB 0,0
+        FCC "35690"
+        FCB 6,0
+        FCC "12478:-"
+        FCB 0,0
+        FCC "XV"
+        FCB 7
+        FCC ",."
+        FCB 0,0,0
+        FCC "SFHKL"
+        FCB 3,0,0
+        FCC "QDGJM"
+        FCB 4,0,0
+        FCC "WCBN/"
+        FCB 2
+
+; ---------- meilleurs scores ----------
+tabdef  FDB $1000
+        FCC "CYCLOPE "
+        FDB $0800
+        FCC "ROBOT   "
+        FDB $0600
+        FCC "DRONE   "
+        FDB $0400
+        FCC "PILOTE  "
+        FDB $0200
+        FCC "RECRUE  "
+
+; range le score de la partie s'il entre dans le tableau, puis demande le nom
+classe  LDX #tabsc
+        CLRB
+.c      LDU ,X
+        CMPU score
+        BLO .la                 ; à égalité, le plus ancien reste devant
+        LEAX 10,X
+        INCB
+        CMPB #5
+        BNE .c
+        RTS
+.la     STB rang_n
+        STX adr
+        LDU #tabsc+50           ; décale les suivants
+.d      LEAU -1,U
+        CMPU adr
+        BLO .d2
+        CMPU #tabsc+10
+        BLO .d2
+        LDA -10,U
+        STA ,U
+        BRA .d
+.d2     LDX adr
+        LDD score
+        STD ,X++
+        STX adr                 ; le nom
+        LDB #8
+        LDA #32
+.v      STA ,X+
+        DECB
+        BNE .v
+        CLR long
+        CLR jcar
+        LDA #$FF
+        STA jprec
+        JSR debut_m
+        JSR page_s
+        LDX #tnom
+        JSR textes
+        JSR clavier
+        STA tprec
+.att    JSR trame
+        JSR ligne_s             ; au début de l'image, et seulement si le nom a changé
+        BRA .lu
+.att2   JSR trame
+.lu     JSR musique
+        JSR baton               ; manette : haut et bas choisissent, bouton ou droite valide, gauche efface
+        TFR B,A
+        COMB
+        ORB jprec
+        COMB                    ; ce qui vient d'être enfoncé
+        STA jprec
+        TSTB
+        BEQ .clav
+        BITB #2
+        BNE .efface
+        BITB #8
+        BNE .plus
+        BITB #4
+        BNE .moins
+        LDA jcar
+        BNE .ajoute
+        TST long
+        BEQ .att2
+        BRA .fini
+.plus   LDA jcar
+        INCA
+        CMPA #'A
+        BHS .p2
+        LDA #'A
+.p2     CMPA #'Z
+        BLS .p3
+        CLRA
+.p3     STA jcar
+        BRA .att
+.moins  LDA jcar
+        BNE .m2
+        LDA #'Z+1
+.m2     DECA
+        CMPA #'A
+        BHS .p3
+        CLRA
+        BRA .p3
+.clav   JSR appui
+        CMPA #$FF
+        BEQ .att2
+        CMPA #C_RET
+        BEQ .ret
+        CMPA #C_ECHAP
+        BEQ .ret
+        CMPA #C_SUPP
+        BEQ .efface
+        LDX #lettres
+        LDA A,X
+        CMPA #7
+        BNE .l2
+        LDA #32
+        TST long                ; pas d'espace au début : le tir est peut-être encore tenu
+        BEQ .att2
+.l2     CMPA #8
+        BLO .att2
+.ajoute LDB long
+        CMPB #8
+        BHS .att
+        LDX adr
+        STA B,X
+        INC long
+        CLR jcar
+        JMP .att
+.efface CLR jcar
+        LDB long
+        BEQ .ea
+        DECB
+        STB long
+        LDX adr
+        LDA #32
+        STA B,X
+.ea     JMP .att
+.ret    LDA jcar                ; une lettre choisie mais pas validée compte
+        BEQ .fini
+        LDB long
+        CMPB #8
+        BHS .fini
+        LDX adr
+        STA B,X
+        INC long
+.fini   CLR jcar
+        TST long
+        BNE .r
+        LDX #anonyme
+        LDU adr
+        LDB #8
+.a      LDA ,X+
+        STA ,U+
+        DECB
+        BNE .a
+.r      RTS
+anonyme FCC "ANONYME "
+
+; page des scores
+page_s  JSR ecran
+        LDX #ciel2
+        JSR etoiles
+        LDX #tscores
+        JSR textes
+        CLRA
+.l      PSHS A
+        BSR ligne_r
+        PULS A
+        INCA
+        CMPA #5
+        BNE .l
+        RTS
+ligne_s LDA rang_n
+; rang A : numéro, nom, score
+ligne_r PSHS A
+        LDB #JAUNE
+        CMPA rang_n
+        BEQ .j
+        LDB #CYAN
+.j      STB coul
+        LDB #18
+        MUL
+        STB tk
+        LDB #152
+        SUBB tk
+        LDA #62
+        STD pos
+        LDA ,S
+        ADDA #'1
+        JSR carac
+        LDA pos
+        ADDA #12
+        STA pos
+        LDA ,S
+        LDB #10
+        MUL
+        ADDD #tabsc+2
+        TFR D,U
+        CLR tk
+.n      LDB tk
+        LDA B,U
+        TST coul
+        PSHS A
+        LDA 1,S                 ; curseur sur la ligne en cours de saisie
+        CMPA rang_n
+        BNE .nc
+        CMPB long
+        BNE .nc
+        LDA jcar
+        BNE .cu
+        LDA #'-
+.cu     STA ,S
+.nc     PULS A
+        JSR carac
+        INC tk
+        LDA tk
+        CMPA #8
+        BNE .n
+        LDA pos
+        ADDA #18
+        STA pos
+        LEAX -2,U
+        LDB #4
+        JSR nombre
+        PULS A,PC
+
 ; ---------- musique du titre ----------
 debut_m LDU #mus
         LDY #voix
@@ -1813,19 +2337,66 @@ ttete   FCB 24,244,$11,CYAN
         FCB 190,244,$11,CYAN
         FCC "RECORD",0
         FCB 188,4,$11,SOL
-        FCC "INVADER",0
+        FCC "INVASION",0
+        FCB $FF
+treg    FCB 56,206,$22,CYAN
+        FCC "REGLAGES",0
+        FCB 38,160,$11,JAUNE
+        FCC "1",0
+        FCB 38,146,$11,JAUNE
+        FCC "2",0
+        FCB 38,132,$11,JAUNE
+        FCC "3",0
+        FCB 38,118,$11,JAUNE
+        FCC "4",0
+        FCB 38,88,$11,BLANC
+        FCC "TAPEZ 1, 2 OU 3 POUR CHANGER",0
+        FCB 38,76,$11,BLANC
+        FCC "UNE TOUCHE, 4 POUR LA MANETTE",0
+        FCB 38,46,$11,BLANC
+        FCC "RET : RETOUR AU TITRE",0
+        FCB $FF
+toui    FCC "MANETTE : ACTIVE",0
+tnon    FCC "MANETTE : COUPEE",0
+tappuie FCB 38,60,$11,ROSE
+        FCC "APPUYEZ SUR LA NOUVELLE TOUCHE",0
+        FCB $FF
+tcred   FCB 32,224,$22,CYAN
+        FCC "CREDITS",0
+        FCB 32,196,$11,JAUNE
+        FCC "UN JEU DE BMARTY",0
+        FCB 32,180,$11,JAUNE
+        FCC "IMAGES : GEMINI",0
+        FCB 32,160,$11,BLANC
+        FCC "D'APRES LE JEU D'ARCADE DE 1978",0
+        FCB 32,148,$11,BLANC
+        FCC "DE T. NISHIKADO, CHEZ TAITO",0
+        FCB 32,128,$11,BLANC
+        FCC "POUR LE SQUALE D'APOLLO 7",0
+        FCB 32,116,$11,8
+        FCC "2026 - LICENCE EUPL 1.2",0
+        FCB 32,96,$11,VERT
+        FCC "MERCI D'AVOIR JOUE !",0
+        FCB $FF
+tscores FCB 32,196,$22,CYAN
+        FCC "MEILLEURS SCORES",0
+        FCB $FF
+tnom    FCB 26,54,$11,BLANC
+        FCC "BRAVO ! TAPEZ VOTRE PSEUDO, PUIS RET",0
+        FCB 32,40,$11,VERT
+        FCC "MANETTE : HAUT ET BAS, PUIS TIR",0
         FCB $FF
 tillus  FCB 50,4,$11,SOL
         FCC "2026 PAR BMARTY - EUPL 1.2",0
         FCB $FF
-tinvite FCB 68,17,$11,BLANC
-        FCC "TIREZ POUR COMMENCER",0
+tinvite FCB 41,17,$11,BLANC
+        FCC "TIREZ : JOUER   R : REGLAGES",0
         FCB $FF
-tinvite2 FCB 68,17,$11,FOND
-        FCC "TIREZ POUR COMMENCER",0
+tinvite2 FCB 41,17,$11,JAUNE
+        FCC "TIREZ : JOUER   R : REGLAGES",0
         FCB $FF
-ttitre  FCB 44,196,$44,CYAN
-        FCC "INVADER",0
+ttitre  FCB 32,196,$44,CYAN
+        FCC "INVASION",0
         FCB 77,172,$11,BLANC
         FCC "DEFENDEZ LA TERRE",0
         FCB 104,144,$11,ROUGE
@@ -1836,12 +2407,8 @@ ttitre  FCB 44,196,$44,CYAN
         FCC "= 20 POINTS",0
         FCB 104,96,$11,CYAN
         FCC "= 10 POINTS",0
-        FCB 38,66,$11,VERT
-        FCC "FLECHES OU MANETTE : BOUGER",0
-        FCB 38,54,$11,VERT
-        FCC "ESPACE OU BOUTON   : TIRER",0
-        FCB 38,34,$11,BLANC
-        FCC "TIREZ POUR COMMENCER",0
+        FCB 41,24,$11,BLANC
+        FCC "TIREZ : JOUER   R : REGLAGES",0
         FCB 16,4,$11,SOL
         FCC "2026 PAR BMARTY - EUPL 1.2",0
         FCB $FF

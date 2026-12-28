@@ -42,7 +42,7 @@ static void usage(void)
          "      --modem HOTE:PORT   adresse appelée en TCP quand un programme prend la ligne\n"
          "      --pen X,Y           crayon optique posé sur l'écran, (0,0) en bas à gauche (sans fenêtre)\n"
          "  -h, --help / -V, --version\n"
-         "Fenêtre : F1 menu, F2 et F4 instantané rapide (sauver, reprendre), F5 réinitialise, F6 lecture ou pause, F7 rembobine, F10 quitte, F11 plein écran, F12 copie d'écran ; manette 1 : pavé numérique, 0 pour le tir ; crayon optique : souris, bouton gauche");
+         "Fenêtre : F1 menu, F2 et F4 instantané rapide (sauver, reprendre), F5 réinitialise, F6 lecture ou pause, F7 rembobine, F10 quitte, F11 plein écran, F12 copie d'écran ; manettes du PC, ou pavé numérique et 0 pour le tir ; crayon optique : souris, bouton gauche");
 }
 
 static void interrupted(int sig) { (void)sig; debug_break(); }

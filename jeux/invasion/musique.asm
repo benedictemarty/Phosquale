@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: EUPL-1.2
-; Musique du titre d'Invader, originale : 16 mesures en ré mineur, en boucle, 36 secondes.
+; Musique du titre d'Invasion, originale : 16 mesures en ré mineur, en boucle, 36 secondes.
 ; Note : octave - 1 dans les bits forts, demi-ton (do = 0) dans les faibles ; puis durée en doubles croches de 7 images. $FE : reprise à l'adresse qui suit.
 pas_m   EQU 7
 voix    FDB m_basse

@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.17.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.18.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -45,7 +45,7 @@ make rom/moniteur.bin      # 8 Kio, assemblé depuis rom/moniteur.asm par tools/
 **SQDOS 2026.1**, DOS libre compatible FLEX : `make sqdos` le construit et le démarre (`build/dos/systeme.imd`). Il lit les disquettes FLEX et lance leurs programmes, mais n'écrit pas encore.
 Commandes : CAT, LIST, DATE, ASN, VERSION, JUMP, GET, MON. Retour arrière, Suppr et la flèche gauche effacent. Spécification dans `dos/SPEC.md`, essais par `make test_sqdos` et `make contre-dos`.
 
-**Invader** : `make invader` construit et lance un jeu de tir spatial original, en cartouche ; `make invader-cassette` et `make invader-disquette` le chargent autrement ([règles](jeux/invader/LISEZMOI.md)).
+**Invasion** : `make invasion` construit et lance un jeu de tir spatial original, en cartouche ; `make invasion-cassette` et `make invasion-disquette` le chargent autrement ([règles](jeux/invasion/LISEZMOI.md)).
 
 **Jeux** : `make jeu` démarre SQDOS sur la disquette `roms/jeux.imd` (non fournie) et affiche son menu ; taper le nom du jeu, puis Ret.
 
@@ -60,7 +60,7 @@ plus vite ; pas de ligne vide en trop quand l'écran défile ; les réglages de 
 ## Clavier
 
 Les lettres et signes suivent la disposition du clavier hôte, les chiffres leur rangée. **Au démarrage, le Squale est verrouillé : les
-chiffres donnent des symboles. Appuyer une fois sur Shift.** Manette 1 : pavé numérique, 0 pour le tir.
+chiffres donnent des symboles. Appuyer une fois sur Shift.** Manettes : une manette branchée au PC est la manette 1, une seconde la manette 2 (croix ou stick, n'importe quel bouton pour le tir) ; sans manette, le pavé numérique fait la manette 1, 0 pour le tir.
 F1 menu, F2 et F4 instantané rapide, F5 réinitialise, F6 et F7 cassette, F10 quitte, F11 plein écran, F12 copie d'écran.
 
 Commandes du moniteur : `Mxxxx` montre la mémoire (P, N, Q), `Gxxxx` lance un programme, `R` réinitialise, `D` démarre sur la

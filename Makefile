@@ -12,7 +12,8 @@ endif
 CORE := src/machine.c src/bootrom.c src/cpu/m6809.c src/video/ef9365.c src/audio/ay8910.c src/io/pia6821.c src/io/keyboard.c src/io/acia6850.c src/storage/tape.c src/storage/disk.c src/storage/state.c src/io/modem.c src/io/printer.c src/io/png.c src/io/wd1770.c src/debug/disasm.c src/debug/debug.c src/config.c src/ui/menu.c build/moniteur.c
 APP := src/main.c
 ifeq ($(SDL2),1)
-APP += src/frontend_sdl.c
+APP += src/frontend_sdl.c src/pads_sdl.c
+PADS := test_pads
 SDLF := $(shell pkg-config --cflags sdl2) -DHAVE_SDL2
 SDLL := $(shell pkg-config --libs sdl2)
 endif
@@ -20,8 +21,8 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_rom_libre
 
-.PHONY: all run demo jeu invader invader-cassette invader-disquette supports test_invader dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
-all: phosquale cartouches/terminal.rom cartouches/invader.rom supports
+.PHONY: test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
+all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
 $(B)/phosquale: $(COREO) $(APPO)
@@ -46,69 +47,76 @@ cartouches/terminal.rom: tools/terminal.c
 test_modem: cartouches/terminal.rom
 $(TESTS): %: $(B)/%
 	$<
-# Invader, jeu sur cartouche : make invader
+$(B)/tests/test_pads.o: tests/test_pads.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(SDLF) -c -o $@ $<
+$(B)/test_pads: $(B)/tests/test_pads.o $(B)/src/pads_sdl.o $(COREO)
+	$(CC) $(LDFLAGS) -o $@ $^ $(SDLL) -lm -lpthread
+test_pads: $(B)/test_pads
+	$<
+# Invasion, jeu sur cartouche : make invasion
 build/dessins: tools/dessins.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $<
 build/titre: tools/titre.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $<
-build/titre.inc: jeux/invader/titre.txt build/titre
-	build/titre $< build/titre.bin $@
-build/dessins.inc: jeux/invader/dessins.txt build/dessins
+build/titre.inc: jeux/invasion/titre.txt jeux/invasion/credits.txt build/titre
+	build/titre build/titre.bin $@ jeux/invasion/titre.txt jeux/invasion/credits.txt
+build/dessins.inc: jeux/invasion/dessins.txt build/dessins
 	build/dessins $< $@
 build/dos/asmram: tools/asmram.c tools/asm6809.c
 	@$(MAKE) --no-print-directory -C dos B=../build/dos ../build/dos/asmram
-build/invader.jeu: jeux/invader/invader.asm jeux/invader/musique.asm build/dessins.inc build/titre.inc build/dos/asmram
-	build/dos/asmram $< build/invader.bin -r C100 DFFF -z invader C100 DFFF -s build/invader.sym -L build/invader.lst
-	head -c $$(( 0x$$(awk '$$1 == "fin" { print $$2 }' build/invader.sym) - 0xC100 )) build/invader.bin > $@
-# le programme, puis l'image du titre
-cartouches/invader.rom: build/invader.jeu
+build/invasion.jeu: jeux/invasion/invasion.asm jeux/invasion/musique.asm build/dessins.inc build/titre.inc build/dos/asmram
+	build/dos/asmram $< build/invasion.bin -r C100 E5FF -z invasion C100 E5FF -s build/invasion.sym -L build/invasion.lst
+	head -c $$(( 0x$$(awk '$$1 == "fin" { print $$2 }' build/invasion.sym) - 0xC100 )) build/invasion.bin > $@
+# le programme, puis les images
+cartouches/invasion.rom: build/invasion.jeu
 	@mkdir -p cartouches
-	cat build/invader.jeu build/titre.bin > $@
-test_invader: $(B)/test_invader $(B)/test_supports cartouches/invader.rom supports
-	$(B)/test_invader cartouches/invader.rom build/invader.sym jeux/invader/titre.txt
-	$(B)/test_supports build/invader.jeu build/invader.sym build/titre.bin cassettes/invader.wav disquettes/invader.imd build/invader-sqdos.imd
-# les mêmes octets en cassette, et en disquette : elle démarre seule, et INVADER.CMD se lance aussi depuis un DOS
-supports: cassettes/invader.wav disquettes/invader.imd build/invader-sqdos.imd
+	cat build/invasion.jeu build/titre.bin > $@
+test_invasion: $(B)/test_invasion $(B)/test_supports cartouches/invasion.rom supports
+	$(B)/test_invasion cartouches/invasion.rom build/invasion.sym jeux/invasion/titre.txt jeux/invasion/credits.txt
+	$(B)/test_supports build/invasion.jeu build/invasion.sym build/titre.bin cassettes/invasion.wav disquettes/invasion.imd build/invasion-sqdos.imd
+# les mêmes octets en cassette, et en disquette : elle démarre seule, et INVASION.CMD se lance aussi depuis un DOS
+supports: cassettes/invasion.wav disquettes/invasion.imd build/invasion-sqdos.imd
 build/cassette: tools/cassette.c src/storage/tape.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $^ -lm
-cassettes/invader.wav: build/invader.jeu build/cassette
+cassettes/invasion.wav: build/invasion.jeu build/cassette
 	@mkdir -p cassettes
-	build/cassette $@ $$(awk '$$1 == "debut" { print $$2 }' build/invader.sym) $< C100 build/titre.bin 4000
-build/INVADER.CMD: jeux/invader/disquette.asm build/invader.jeu build/dos/asmram
-	awk '$$1 == "debut" { print "lance EQU $$" $$2 }' build/invader.sym > build/invader.equ
-	od -An -v -tx1 build/invader.jeu | sed 's/ \(..\)/,$$\1/g; s/^,/        FCB /' > build/invader.fcb
+	build/cassette $@ $$(awk '$$1 == "debut" { print $$2 }' build/invasion.sym) $< C100 build/titre.bin 4000
+build/INVASION.CMD: jeux/invasion/disquette.asm build/invasion.jeu build/dos/asmram
+	awk '$$1 == "debut" { print "lance EQU $$" $$2 }' build/invasion.sym > build/invasion.equ
+	od -An -v -tx1 build/invasion.jeu | sed 's/ \(..\)/,$$\1/g; s/^,/        FCB /' > build/invasion.fcb
 	od -An -v -tx1 build/titre.bin | sed 's/ \(..\)/,$$\1/g; s/^,/        FCB /' > build/titre.fcb
 	build/dos/asmram $< $@ -l 1000 -z programme 1000 3FFF -z image 4000 BDFF
-disquettes/invader.imd: build/INVADER.CMD | dos
+disquettes/invasion.imd: build/INVASION.CMD | dos
 	@mkdir -p disquettes
-	build/dos/disque creer $@ -n INVADER -v 1 -s   # simple densité : l'amorce double densité échoue avec le moniteur d'origine
-	build/dos/disque ajouter $@ -b $< INVADER.CMD
-	build/dos/disque amorce $@ build/dos/amorce.bin INVADER.CMD
+	build/dos/disque creer $@ -n INVASION -v 1 -s   # simple densité : l'amorce double densité échoue avec le moniteur d'origine
+	build/dos/disque ajouter $@ -b $< INVASION.CMD
+	build/dos/disque amorce $@ build/dos/amorce.bin INVASION.CMD
 	build/dos/disque controler $@
-build/invader-sqdos.imd: build/INVADER.CMD | dos
+build/invasion-sqdos.imd: build/INVASION.CMD | dos
 	cp build/dos/systeme.imd $@
-	build/dos/disque ajouter $@ -b $< INVADER.CMD
-# make invader (cartouche), make invader-cassette, make invader-disquette
-ifneq ($(filter invader,$(MAKECMDGOALS)),)
-CART := cartouches/invader.rom
+	build/dos/disque ajouter $@ -b $< INVASION.CMD
+# make invasion (cartouche), make invasion-cassette, make invasion-disquette ; l'ancien nom, invader, marche encore
+ifneq ($(filter invasion invader,$(MAKECMDGOALS)),)
+CART := cartouches/invasion.rom
 ROM ?= libre
-run: cartouches/invader.rom
+run: cartouches/invasion.rom
 endif
-ifneq ($(filter invader-cassette,$(MAKECMDGOALS)),)
-TAPE := cassettes/invader.wav
+ifneq ($(filter invasion-cassette invader-cassette,$(MAKECMDGOALS)),)
+TAPE := cassettes/invasion.wav
 ROM ?= libre
 ARGS += --turbo-tape --type-keys e
-run: cassettes/invader.wav
+run: cassettes/invasion.wav
 endif
-ifneq ($(filter invader-disquette,$(MAKECMDGOALS)),)
+ifneq ($(filter invasion-disquette invader-disquette,$(MAKECMDGOALS)),)
 ROM ?= libre
-ARGS += --disk disquettes/invader.imd --protect
-run: disquettes/invader.imd
+ARGS += --disk disquettes/invasion.imd --protect
+run: disquettes/invasion.imd
 endif
-invader invader-cassette invader-disquette: run
+invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette: run
 # make demo, ou make run demo : flocon de __sam__ ; DEMO=intro ou DEMO=technique : cartouches de J.-F. Del Nero
 DEMO ?= flocon
 ifneq ($(filter demo,$(MAKECMDGOALS)),)
@@ -146,7 +154,7 @@ test-sbasic: $(B)/phosquale
 	sh tests/test_sbasic.sh $<
 test-libre: $(B)/phosquale
 	sh tests/test_libre.sh $<
-tests: $(TESTS) test_invader test_sqdos test-cli test-rom test-flex test-sbasic test-libre
+tests: $(TESTS) $(PADS) test_invasion test_sqdos test-cli test-rom test-flex test-sbasic test-libre
 clean:
 	rm -rf build phosquale rom/moniteur.bin
 -include $(shell find build -name '*.d' 2>/dev/null)

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Invader, sur la machine entière : test_invader CARTOUCHE SYMBOLES IMAGE. Un joueur automatique lit la mémoire du jeu et tient les flèches et l'espace.
+/* Invasion, sur la machine entière : test_invasion CARTOUCHE SYMBOLES TITRE CREDITS. Un joueur automatique lit la mémoire du jeu et tient les flèches et l'espace.
  * Règles, vitesses, points, écran comparé à la mémoire, images manquées. */
 #include "check.h"
 #include "squale.h"
@@ -40,6 +40,41 @@ static void demarre(const char *cart)
     squale_reset(m);
     CHECK(squale_load_cart(m, cart));
     images(150, 0);
+}
+static void demarre_partie(void) { m->ram[S("ennemi")] = 0x39; commence(); }
+/* un appui sur une touche, par son caractère */
+static void tape(const char *t)
+{
+    int r, b;
+    bool maj;
+    for (; *t; t++) { CHECK(key_lookup(*t, &r, &b, &maj)); key_set(m, r, b, true); for (int i = 0; i < 4; i++) squale_frame(m); key_set(m, r, b, false); images(12, 0); }
+}
+static void manette(int v, int n) { m->joy[0] = (uint8_t)v; squale_inputs(m); images(n, 0); m->joy[0] = 0; squale_inputs(m); images(6, 0); }
+/* fin de partie avec ce score, jusqu'à la saisie du nom ou au titre */
+static void finit(int score)
+{
+    demarre_partie();
+    met2("score", score); met("etat", 2); images(260, 0);
+}
+static bool rang(int i, int score, const char *nom)
+{
+    const uint8_t *p = m->ram + S("tabsc") + 10 * i;
+    return (p[0] << 8 | p[1]) == score && !memcmp(p + 2, nom, 8);
+}
+static int differe(char im[256][300], int haut, int bas, int gauche)
+{
+    int faux = 0;
+    for (int y = haut; y < bas; y++) for (int x = gauche; x < 256; x++) { int c = im[y][x] <= '9' ? im[y][x] - '0' : im[y][x] - 'A' + 10; faux += point(x, 255 - y) != c; }
+    return faux;
+}
+static bool lit_image(const char *nom, char im[256][300])
+{
+    FILE *f = fopen(nom, "r");
+    bool bon = f != NULL;
+    for (int y = 0; bon && y < 256; y++) bon = fgets(im[y], 300, f) != NULL;
+    if (f) fclose(f);
+    if (!bon) printf("image illisible : %s\n", nom);
+    return bon;
 }
 /* plus de tirs ennemis : RTS au début de leur routine, le jeu est en RAM ; à demander avant de commencer */
 static void sans_tirs(void) { m->ram[S("ennemi")] = 0x39; }
@@ -113,7 +148,7 @@ static int joueur(void)
 
 int main(int argc, char **argv)
 {
-    if (argc != 4) return 2;
+    if (argc != 5) return 2;
     FILE *f = fopen(argv[2], "r");
     if (!f) { printf("symboles illisibles\n"); return 1; }
     while (ns < 1024 && fscanf(f, "%31s %x", s[ns].nom, &s[ns].v) == 2) ns++;
@@ -125,24 +160,63 @@ int main(int argc, char **argv)
     demarre(argv[1]);
 
     /* titre : l'écran est l'image, point par point ; l'invite clignote ; l'illustration et les points alternent */
-    static char image[256][300];
-    f = fopen(argv[3], "r");
-    if (!f) { printf("image illisible\n"); return 1; }
-    for (int y = 0; y < 256; y++) if (!fgets(image[y], 300, f)) return 1;
-    fclose(f);
+    static char image[256][300], credits[256][300];
+    if (!lit_image(argv[3], image) || !lit_image(argv[4], credits)) return 1;
     int vues_titre = 0, allume = 0, eteint = 0, compares = 0;
     for (int i = 0; i < 1200; i++) {
         images(1, 0);
         vues_titre |= o("vue") ? 2 : 1;
         if (o("vue") || o2("duree") % 32 != 20) continue;
-        int faux = 0, blancs = 0;
-        for (int y = 0; y < 226; y++) for (int x = 0; x < 256; x++) { int c = image[y][x] <= '9' ? image[y][x] - '0' : image[y][x] - 'A' + 10; faux += point(x, 255 - y) != c; }
+        int faux = differe(image, 0, 226, 0), blancs = 0;
         for (int y = 17; y < 25; y++) for (int x = 60; x < 200; x++) blancs += point(x, y) == 0;
         CHECK_EQ(faux, 0);
         compares++;
         if (blancs > 100) allume++; else if (!blancs) eteint++;
     }
     CHECK_EQ(vues_titre, 3); CHECK(compares > 10); CHECK(allume > 4 && eteint > 4);
+    /* puis les scores, puis les crédits : le sol lunaire et la Terre sont ceux de l'image */
+    for (int i = 0; i < 1500 && o("vue") != 2; i++) images(1, 0);
+    CHECK_EQ(o("vue"), 2);
+    for (int i = 0; i < 1500 && o("vue") != 3; i++) images(1, 0);
+    for (int i = 0; i < 300 && (o("vue") != 3 || o2("duree") != 20); i++) images(1, 0);
+    CHECK_EQ(o("vue"), 3); CHECK_EQ(differe(credits, 165, 256, 0), 0); CHECK_EQ(differe(credits, 0, 60, 201), 0);
+    images(600, 0); CHECK_EQ(o("vue"), 0);
+
+    /* réglages : tir sur X, gauche et droite échangées, manette coupée */
+    demarre(argv[1]);
+    CHECK_EQ(o("manette"), 1);
+    tape("r"); tape("3x"); CHECK_EQ(m->ram[S("kcode") + 2], 4 * 8 + 2);
+    tape("1"); images(4, DROITE); images(12, 0);
+    CHECK_EQ(m->ram[S("kcode")], 6 * 8 + 7); CHECK_EQ(m->ram[S("kcode") + 1], 5 * 8 + 7);
+    tape("2r"); tape("\033"); CHECK_EQ(m->ram[S("kcode") + 1], 5 * 8 + 7);      /* R est réservée ; Échap annule */
+    tape("4"); CHECK_EQ(o("manette"), 0);
+    tape("\r"); images(200, 0);
+    images(6, TIR); images(60, 0); CHECK_EQ(o("nenv"), 0);                       /* l'espace ne tire plus */
+    manette(JOY_FIRE, 6); images(60, 0); CHECK_EQ(o("nenv"), 0);
+    sans_tirs(); tape("x"); images(150, 0); CHECK_EQ(o("nenv"), 55);
+    images(60, GAUCHE); CHECK(o("jx") > 80); images(200, DROITE); CHECK_EQ(o("jx"), 32);
+    manette(JOY_RIGHT, 60); CHECK_EQ(o("jx"), 32);
+    int nt = o("ntirs"); tape("x"); CHECK_EQ(o("ntirs"), nt + 1);
+    images(4, ECHAP); images(200, 0); tape("r4"); CHECK_EQ(o("manette"), 1); tape("\r"); images(200, 0);
+    manette(JOY_FIRE, 6); images(150, 0); manette(JOY_RIGHT, 60); CHECK(o("jx") > 80);
+
+    /* meilleurs scores : pseudo au clavier, avec correction ; place dans le tableau */
+    demarre(argv[1]); CHECK_EQ(o2("record"), 0x1000);
+    finit(0x700); CHECK_EQ(o("rang_n"), 2);
+    tape("bob\bn");
+    int mini = 9999, maxi = 0;                               /* la ligne ne clignote pas */
+    for (int i = 0; i < 50; i++) { images(1, 0); int n = 0; for (int x = 80; x < 130; x++) for (int y = 116; y < 124; y++) n += point(x, y) == 1; if (n < mini) mini = n; if (n > maxi) maxi = n; }
+    CHECK(mini > 30); CHECK_EQ(mini, maxi);
+    tape("\r"); images(60, 0);
+    CHECK(rang(0, 0x1000, "CYCLOPE ")); CHECK(rang(1, 0x800, "ROBOT   ")); CHECK(rang(2, 0x700, "BON     ")); CHECK(rang(3, 0x600, "DRONE   ")); CHECK(rang(4, 0x400, "PILOTE  "));
+    images(200, 0); finit(0x400); images(60, 0); CHECK(rang(4, 0x400, "PILOTE  "));                /* à égalité avec le dernier : n'entre pas */
+    images(200, 0); finit(0x2000); CHECK_EQ(o("rang_n"), 0);
+    tape("abcdefghij\r"); images(60, 0); CHECK(rang(0, 0x2000, "ABCDEFGH")); CHECK(rang(1, 0x1000, "CYCLOPE "));
+    /* à la manette : haut, haut, tir ; bas, tir ; tir seul termine */
+    images(200, 0); finit(0x900);
+    manette(JOY_UP, 4); manette(JOY_UP, 4); manette(JOY_FIRE, 4); manette(JOY_DOWN, 4); manette(JOY_FIRE, 4); manette(JOY_FIRE, 4);
+    images(60, 0); CHECK(rang(2, 0x900, "BZ      "));
+    images(200, 0); finit(0x5000); tape("\r"); images(60, 0); CHECK(rang(0, 0x5000, "ANONYME ")); CHECK(rang(4, 0x800, "ROBOT   "));
 
     /* musique du titre : hauteurs de la basse à 1 % près, rythme tenu même pendant le dessin, silence en commençant */
     static const double basse[16] = {73.42, 73.42, 146.83, 73.42, 73.42, 146.83, 73.42, 110, 73.42, 73.42, 146.83, 73.42, 73.42, 146.83, 73.42, 110};
@@ -301,5 +375,5 @@ int main(int argc, char **argv)
     squale_free(m);
     free(m);
     printf("  musique : %d notes de basse, une toutes les %.2f images\n", notes, intervalle);
-    return done("Invader");
+    return done("Invasion");
 }
