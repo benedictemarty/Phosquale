@@ -2,6 +2,7 @@
 ; Invader, jeu de tir spatial pour le Squale, sur cartouche. Règles des jeux d'envahisseurs de 1978 ; code, dessins et sons originaux.
 ; Écran : le champ de jeu fait 224 points de large, de 16 à 239 ; y vers le haut. Le jeu compte en pas de 60 par seconde : six pas pour cinq images.
 
+        INCLUDE "../../build/titre.inc"
 EF      EQU $F000               ; EF9365 : état et commande
 CTRL1   EQU $F001
 CTRL2   EQU $F002
@@ -88,6 +89,8 @@ marche_t RMB 1
 hasard  RMB 2
 masque  RMB 3
 mptr    RMB 2
+relesc  RMB 1                   ; non nul : Échap a été relâché
+portee  RMB 1                   ; hauteur du tir ennemi à comparer aux abris
 tm      RMB 1
 compte  RMB 1
 compte2 RMB 1
@@ -95,8 +98,6 @@ son     RMB 12                  ; trois voies : durée, adresse, bruit
 tirs    RMB 15                  ; trois tirs ennemis : actif, x, y, forme, âge
 vue     RMB 1                   ; titre : 0 illustration, sinon points
 duree   RMB 2
-ox      RMB 2                   ; décalage d'une image, x et y
-force   RMB 1                   ; couleur imposée, ou 0
 
 fin_p0
 
@@ -124,6 +125,11 @@ abris   RMB 192                 ; quatre abris de 16 lignes de 3 octets
         STA ,X+
         CMPX #fin
         BNE .copie
+        LDX #TITRE              ; l'image du titre suit le programme dans la cartouche
+.image  LDA CARTE
+        STA ,X+
+        CMPX #TITREF
+        BNE .image
         JMP debut
         SETDP 0
 
@@ -160,17 +166,20 @@ debut   ORCC #$50
 ; ---------- page de titre ----------
 titre   JSR silence
         CLR relache
+        CLR relesc
         CLR vue
-.page   JSR ecran
+.page   TST vue
+        BNE .points
+        JSR affiche
+        CLR duree
+        CLR duree+1
+        BRA .att
+.points JSR ecran
         LDX #ciel2
         JSR etoiles
         CLR duree
         CLR duree+1
-        TST vue
-        BNE .points
-        JSR affiche
-        BRA .att
-.points LDX #ttitre
+        LDX #ttitre
         JSR textes
         LDX #ltitre
 .des    LDD ,X++
@@ -186,18 +195,8 @@ titre   JSR silence
         BRA .des
 .att    JSR trame
         INC hasard+1
-        JSR entrees
-        LDA cmde
-        BITA #8
-        BNE .sort
-        BITA #4
-        BNE .tir
-        STA relache
-        INC relache
-        BRA .temps
-.tir    TST relache
-        LBNE partie
-.temps  LDD duree
+        JSR choix
+        LDD duree
         ADDD #1
         STD duree
         CMPD #450               ; neuf secondes, puis l'autre page
@@ -208,9 +207,27 @@ titre   JSR silence
         BNE .att
         BITB #31
         BNE .att
-        JSR vivants
+        JSR invite
         BRA .att
-.sort   JSR silence
+
+; touches du titre : tirer commence, Échap sort ; il faut les avoir relâchées depuis la partie
+choix   JSR entrees
+        LDA #1
+        LDB cmde
+        BITB #8
+        BNE .echap
+        STA relesc
+.t      BITB #4
+        LBNE .tir
+        STA relache
+.r      RTS
+.tir    TST relache
+        BEQ .r
+        LBRA partie
+.echap  TST relesc
+        BEQ .t
+        LDS #$BF00
+        JSR silence
 .lache  JSR entrees             ; que le moniteur ne voie pas la touche
         LDA cmde
         BNE .lache
@@ -218,140 +235,56 @@ titre   JSR silence
         JMP MONIT
 
 ; ---------- illustration ----------
-affiche LDA #$4E                ; relief du logo : trois ombres décalées, puis les lettres
-        STA force
-        LDD #$04FC
-.o      STD ox
-        LDX #logo
-        BSR image
-        LDD ox
-        SUBA #1
+; image de tools/titre.c, à partir du haut ; un tir pendant le dessin lance la partie
+affiche JSR noir
+        LDX #TITRE
+        LDD #$FF00
+        STD tmp                 ; y, x
+.l      LDB ,X+
+        TFR B,A
+        LSRA
+        LSRA
+        LSRA
+        LSRA
+        ANDB #15
+        CMPB #15
+        BNE .c
+        LDB ,X+
+.c      CMPA #7
+        BEQ .saut
+        ORA #$40
+        JSR attente
+        STA REG1
+        STB DELTAX
+        LDA tmp+1
+        STA XL
+        LDA tmp
+        STA YL
+        LDA #$18
+        STA EF
+.saut   ADDB tmp+1
         INCB
-        BNE .o
-        CLR force
-        LDD #0
-        STD ox
-        LDX #logo
-        BSR image
-        LDX #decor
-        BSR image
+        STB tmp+1
+        BNE .l
+        JSR choix
+        DEC tmp
+        LDA tmp
+        CMPA #TITREB
+        BNE .l
         LDX #tillus
         JSR textes
-        LDB #32
+        CLRB
 
-; les deux extraterrestres et l'invite, selon B
-vivants PSHS B
-        LDD #16*256+130
-        JSR gomme48
-        LDD #192*256+130
-        JSR gomme48
-        LDA #ROSE
-        STA coul
-        LDX #cyclope1
-        LDA ,S
-        BITA #32
-        BEQ .a
-        LDX #cyclope2
-.a      LDD #16*256+130
-        BSR grand
-        LDA #JAUNE
-        STA coul
-        LDX #robot1
-        LDA ,S
-        BITA #32
-        BEQ .b
-        LDX #robot2
-.b      LDD #192*256+130
-        BSR grand
-        LDX #tinvite
-        PULS B
+; l'invite clignote, selon B
+invite  LDX #tinvite
         BITB #32
         BEQ .c
         LDX #tinvite2
 .c      JMP textes
 
-; image X, voir tools/titre.c, décalée de ox
-image   LDA ,X+
-        CMPA #$FF
-        BEQ .f
-        LDB force
-        BEQ .c
-        TFR B,A
-.c      JSR attente
-        STA REG1
-        LDB ,X+
-        ADDB ox+1
-        STB tmp                 ; y
-.l      LDB ,X+
-        CMPB #$FF
-        BEQ image
-        STB compte
-        BEQ .n
-.t      LDD ,X++
-        ADDA ox
-        JSR attente
-        STA XL
-        STB DELTAX
-        LDA tmp
-        STA YL
-        LDA #$18
-        STA EF
-        DEC compte
-        BNE .t
-.n      DEC tmp
-        BRA .l
-.f      RTS
-
-; dessin X agrandi quatre fois, coin en D
-grand   STD pos
-        JSR attente
-        LDA coul
-        STA REG1
-        LDA #$11
-        STA CSIZE
-.l      LDD ,X++
-        BMI .f
-        ASLA
-        ASLA
-        ASLB
-        ASLB
-        ADDD pos
-        STD tmp
-        LDD ,X++                ; longueur et direction du trait
-        STA compte
-        ANDB #7
-        ASLB
-        LDU #sens
-        LDD B,U
-        STD tmp+2
-.p      JSR attente
-        LDD tmp
-        STA XL
-        STB YL
-        ADDA tmp+2
-        ADDB tmp+3
-        STD tmp
-        LDA #$0B
-        STA EF
-        DEC compte
-        BPL .p
-        BRA .l
-.f      RTS
-
-sens    FCB 4,0,4,4,0,4,0,0,0,0,4,-4
-gomme48 JSR attente
-        STA XL
-        STB YL
-        LDA #$C8
-        STA CSIZE
-        LDA #FOND
-        STA REG1
-        LDA #$0B
-        STA EF
-        RTS
-
 ; ---------- partie ----------
-partie  LDD #0
+partie  LDS #$BF00              ; appelée depuis le titre, à toute profondeur
+        LDD #0
         STD score
         STA extra
         STA manche
@@ -819,6 +752,8 @@ ennemi  LDB fente
         BHS .lent
         DECB
 .lent   STB 2,U
+        LDA #5
+        STA portee
         COM 3,U
         CMPB #YSOL+1
         BHS .air
@@ -847,7 +782,7 @@ ennemi  LDB fente
         STD tmp+2
         LDA #3
         STA compte2
-.trois  LDA #5
+.trois  LDA portee
         JSR abrin
         BCS .rate
         CLR ,U
@@ -940,7 +875,9 @@ ennemi  LDB fente
         STA ,U
         CLR 3,U
         CLR 4,U
-        LDB 2,U                 ; il peut naître dans un abri
+        LDB #8                  ; il peut naître dans un abri
+        STB portee
+        LDB 2,U
         LBRA .abri
 .r2     RTS
 ; le tir U : l'efface trait par trait, sans toucher à ce qu'il frôle, ou le peint en A
@@ -1370,12 +1307,14 @@ attente PSHS A
         BEQ .a
         PULS A,PC
 
-ecran   JSR attente             ; tout en couleur de fond, puis le sol et les étoiles
+noir    JSR attente
         LDA #FOND
         STA REG1
         LDA #$0C
         STA EF
-        JSR attente
+        JMP attente
+
+ecran   BSR noir                ; puis le sol et les étoiles
         LDA #16
         STA XL
         LDA #YSOL
@@ -1773,13 +1712,13 @@ ttete   FCB 24,244,$11,CYAN
         FCB 188,4,$11,SOL
         FCC "INVADER",0
         FCB $FF
-tillus  FCB 50,6,$11,BLANC
+tillus  FCB 50,4,$11,SOL
         FCC "2026 PAR BMARTY - EUPL 1.2",0
         FCB $FF
-tinvite FCB 68,24,$11,BLANC
+tinvite FCB 68,17,$11,BLANC
         FCC "TIREZ POUR COMMENCER",0
         FCB $FF
-tinvite2 FCB 68,24,$11,JAUNE
+tinvite2 FCB 68,17,$11,FOND
         FCC "TIREZ POUR COMMENCER",0
         FCB $FF
 ttitre  FCB 44,196,$44,CYAN
@@ -1817,5 +1756,4 @@ ltitre  FCB 80,144,ROUGE
         FDB 0
 
         INCLUDE "../../build/dessins.inc"
-        INCLUDE "../../build/titre.inc"
 fin

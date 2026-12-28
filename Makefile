@@ -52,33 +52,36 @@ build/dessins: tools/dessins.c
 	$(CC) $(CFLAGS) -o $@ $<
 build/titre: tools/titre.c
 	@mkdir -p build
-	$(CC) $(CFLAGS) -o $@ $< -lm
-build/titre.inc: build/titre
-	build/titre $@
+	$(CC) $(CFLAGS) -o $@ $<
+build/titre.inc: jeux/invader/titre.txt build/titre
+	build/titre $< build/titre.bin $@
 build/dessins.inc: jeux/invader/dessins.txt build/dessins
 	build/dessins $< $@
 build/dos/asmram: tools/asmram.c tools/asm6809.c
 	@$(MAKE) --no-print-directory -C dos B=../build/dos ../build/dos/asmram
-cartouches/invader.rom: jeux/invader/invader.asm build/dessins.inc build/titre.inc build/dos/asmram
+build/invader.jeu: jeux/invader/invader.asm build/dessins.inc build/titre.inc build/dos/asmram
+	build/dos/asmram $< build/invader.bin -r C100 DFFF -z invader C100 DFFF -s build/invader.sym -L build/invader.lst
+	head -c $$(( 0x$$(awk '$$1 == "fin" { print $$2 }' build/invader.sym) - 0xC100 )) build/invader.bin > $@
+# le programme, puis l'image du titre
+cartouches/invader.rom: build/invader.jeu
 	@mkdir -p cartouches
-	build/dos/asmram $< $@ -r C100 E5FF -z invader C100 E5FF -s build/invader.sym -L build/invader.lst
+	cat build/invader.jeu build/titre.bin > $@
 test_invader: $(B)/test_invader $(B)/test_supports cartouches/invader.rom supports
-	$(B)/test_invader cartouches/invader.rom build/invader.sym
-	$(B)/test_supports build/invader.jeu build/invader.sym cassettes/invader.wav disquettes/invader.imd build/invader-sqdos.imd
+	$(B)/test_invader cartouches/invader.rom build/invader.sym jeux/invader/titre.txt
+	$(B)/test_supports build/invader.jeu build/invader.sym build/titre.bin cassettes/invader.wav disquettes/invader.imd build/invader-sqdos.imd
 # les mêmes octets en cassette, et en disquette : elle démarre seule, et INVADER.CMD se lance aussi depuis un DOS
 supports: cassettes/invader.wav disquettes/invader.imd build/invader-sqdos.imd
-build/invader.jeu: cartouches/invader.rom
-	head -c $$(( 0x$$(awk '$$1 == "fin" { print $$2 }' build/invader.sym) - 0xC100 )) $< > $@
 build/cassette: tools/cassette.c src/storage/tape.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $^ -lm
 cassettes/invader.wav: build/invader.jeu build/cassette
 	@mkdir -p cassettes
-	build/cassette $< C100 $$(awk '$$1 == "debut" { print $$2 }' build/invader.sym) $@
+	build/cassette $@ $$(awk '$$1 == "debut" { print $$2 }' build/invader.sym) $< C100 build/titre.bin 4000
 build/INVADER.CMD: jeux/invader/disquette.asm build/invader.jeu build/dos/asmram
 	awk '$$1 == "debut" { print "lance EQU $$" $$2 }' build/invader.sym > build/invader.equ
 	od -An -v -tx1 build/invader.jeu | sed 's/ \(..\)/,$$\1/g; s/^,/        FCB /' > build/invader.fcb
-	build/dos/asmram $< $@ -l 1000 -z disquette 1000 4FFF
+	od -An -v -tx1 build/titre.bin | sed 's/ \(..\)/,$$\1/g; s/^,/        FCB /' > build/titre.fcb
+	build/dos/asmram $< $@ -l 1000 -z programme 1000 3FFF -z image 4000 BDFF
 disquettes/invader.imd: build/INVADER.CMD | dos
 	@mkdir -p disquettes
 	build/dos/disque creer $@ -n INVADER -v 1 -s   # simple densité : l'amorce double densité échoue avec le moniteur d'origine

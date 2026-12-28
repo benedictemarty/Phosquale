@@ -14,3 +14,6 @@
 jeu
         INCLUDE "../../build/invader.fcb"
 jeufin
+; l'image du titre se charge directement à sa place
+        ORG $4000
+        INCLUDE "../../build/titre.fcb"

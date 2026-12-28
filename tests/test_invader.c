@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Invader, sur la machine entière : test_invader CARTOUCHE SYMBOLES. Un joueur automatique lit la mémoire du jeu et tient les flèches et l'espace.
+/* Invader, sur la machine entière : test_invader CARTOUCHE SYMBOLES IMAGE. Un joueur automatique lit la mémoire du jeu et tient les flèches et l'espace.
  * Règles, vitesses, points, écran comparé à la mémoire, images manquées. */
 #include "check.h"
 #include "squale.h"
@@ -29,7 +29,7 @@ static void images(int n, int touches)
     key_set(m, 5, 7, touches & GAUCHE); key_set(m, 6, 7, touches & DROITE); key_set(m, 4, 4, touches & TIR); key_set(m, 2, 1, touches & ECHAP);
     while (n--) squale_frame(m);
 }
-/* du titre à une manche prête */
+/* du titre à une manche prête ; appui long, le titre peut être en cours de dessin */
 static void commence(void)
 {
     images(30, 0); images(4, TIR); images(12, 0);
@@ -113,7 +113,7 @@ static int joueur(void)
 
 int main(int argc, char **argv)
 {
-    if (argc != 3) return 2;
+    if (argc != 4) return 2;
     FILE *f = fopen(argv[2], "r");
     if (!f) { printf("symboles illisibles\n"); return 1; }
     while (ns < 1024 && fscanf(f, "%31s %x", s[ns].nom, &s[ns].v) == 2) ns++;
@@ -124,19 +124,25 @@ int main(int argc, char **argv)
     squale_open_rom(m);
     demarre(argv[1]);
 
-    /* titre : extraterrestres agrandis quatre fois, dans leurs deux poses ; l'illustration et les points alternent */
-    int poses = 0, vues_titre = 0;
-    for (int i = 0; i < 1000; i++) {
+    /* titre : l'écran est l'image, point par point ; l'invite clignote ; l'illustration et les points alternent */
+    static char image[256][300];
+    f = fopen(argv[3], "r");
+    if (!f) { printf("image illisible\n"); return 1; }
+    for (int y = 0; y < 256; y++) if (!fgets(image[y], 300, f)) return 1;
+    fclose(f);
+    int vues_titre = 0, allume = 0, eteint = 0, compares = 0;
+    for (int i = 0; i < 1200; i++) {
         images(1, 0);
-        int v = o("vue"), rose = 0, jaune = 0;
-        vues_titre |= v ? 2 : 1;
-        if (v || o2("duree") % 32 != 20) continue;
-        for (int y = 130; y < 162; y++) for (int x = 0; x < 48; x++) { rose += point(16 + x, y) == 2; jaune += point(192 + x, y) == 1; }
-        bool une = rose == 16 * 48 && jaune == 16 * 52, deux = rose == 16 * 46 && jaune == 16 * 52;
-        CHECK(une || deux);
-        poses |= (une ? 1 : 0) | (deux ? 2 : 0);
+        vues_titre |= o("vue") ? 2 : 1;
+        if (o("vue") || o2("duree") % 32 != 20) continue;
+        int faux = 0, blancs = 0;
+        for (int y = 0; y < 226; y++) for (int x = 0; x < 256; x++) { int c = image[y][x] <= '9' ? image[y][x] - '0' : image[y][x] - 'A' + 10; faux += point(x, 255 - y) != c; }
+        for (int y = 17; y < 25; y++) for (int x = 60; x < 200; x++) blancs += point(x, y) == 0;
+        CHECK_EQ(faux, 0);
+        compares++;
+        if (blancs > 100) allume++; else if (!blancs) eteint++;
     }
-    CHECK_EQ(poses, 3); CHECK_EQ(vues_titre, 3);
+    CHECK_EQ(vues_titre, 3); CHECK(compares > 10); CHECK(allume > 4 && eteint > 4);
 
     /* mise en place */
     sans_tirs(); commence();
@@ -231,6 +237,18 @@ int main(int argc, char **argv)
     for (int i = 0; i < 900 && !o("etat"); i++) { images(1, 0); if (i % 10 == 0 && attend()) faux += abris(); }
     for (int i = 0; i < 192; i++) reste += m->ram[S("abris") + (unsigned)i] != 0;
     CHECK_EQ(faux, 0); CHECK(reste < 130);
+
+    /* un tir qui naît au ras d'un reste d'abri le touche au lieu de l'effacer */
+    demarre(argv[1]); commence();
+    for (int i = 0; i < 55; i++) env(i)[2] = (uint8_t)(env(i)[2] - 56);
+    memset(m->ram + S("tirs"), 0, 15);
+    for (int k = 0; k < 4; k++) {
+        memset(m->ram + S("abris") + 48 * k, 0, 39);
+        for (int y = 48; y < 61; y++) for (int x = 0; x < 22; x++) m->gdp.vram[(255 - y) << 8 | (48 + 45 * k + x)] = FOND;
+    }
+    faux = 0;
+    for (int i = 0; i < 400 && !o("etat"); i++) { images(1, 0); if (!o("mort") && attend()) faux += abris(); }
+    CHECK_EQ(faux, 0);
 
     /* Échap rend la main au titre, puis au moniteur */
     images(300, 0); commence(); images(3, ECHAP); images(1, ECHAP); CHECK_EQ(o("etat"), 3);

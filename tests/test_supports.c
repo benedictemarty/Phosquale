@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Invader en cassette, en disquette qui démarre seule et en commande de SQDOS : test_supports JEU SYMBOLES CASSETTE DISQUETTE DISQUETTE_SQDOS.
+/* Invader en cassette, en disquette qui démarre seule et en commande de SQDOS : test_supports JEU SYMBOLES IMAGE CASSETTE DISQUETTE DISQUETTE_SQDOS.
  * SQDOS ne démarre pas encore avec le moniteur d'origine : essayé avec le moniteur libre seulement. Avec chaque moniteur : le jeu arrive au titre, sa mémoire est celle de la cartouche, une partie commence, Échap rend la main. */
 #include "check.h"
 #include "squale.h"
@@ -7,7 +7,8 @@
 #include <string.h>
 
 static uint8_t jeu[0x3000];
-static size_t taille;
+static uint8_t image[0x8000];
+static size_t taille, timage;
 static struct { char nom[32]; unsigned v; } s[1024];
 static int ns;
 
@@ -33,10 +34,10 @@ static void essai(const char *nom, const char *rom, const char *bande, const cha
     if (dos) { CHECK(squale_type(m, "\n")); images(m, 400); }
     if (texte) CHECK(squale_type(m, texte));
     int i = 0;
-    for (; i < 6000 && memcmp(m->ram + 0xC100, jeu, taille); i++) images(m, 1);
+    for (; i < 12000 && (memcmp(m->ram + 0xC100, jeu, taille) || memcmp(m->ram + 0x4000, image, timage)); i++) images(m, 1);
     /* pas pendant un changement de page du titre */
     for (int k = 0; k < 600; k++) { int d = m->ram[S("duree")] << 8 | m->ram[S("duree") + 1]; if (d > 20 && d < 300) break; images(m, 1); }
-    bool charge = !memcmp(m->ram + 0xC100, jeu, taille), titre = m->ram[S("duree")] < 2 && m->ram[S("duree") + 1];
+    bool charge = !memcmp(m->ram + 0xC100, jeu, taille) && !memcmp(m->ram + 0x4000, image, timage), titre = m->ram[S("duree")] < 2 && m->ram[S("duree") + 1];
     CHECK(charge); CHECK(titre);
     touche(m, 4, 4, 5);
     images(m, 60);
@@ -51,24 +52,28 @@ static void essai(const char *nom, const char *rom, const char *bande, const cha
 
 int main(int argc, char **argv)
 {
-    if (argc != 6) return 2;
+    if (argc != 7) return 2;
     FILE *f = fopen(argv[1], "rb");
     if (!f) return 1;
     taille = fread(jeu, 1, sizeof jeu, f);
+    fclose(f);
+    f = fopen(argv[3], "rb");
+    if (!f) return 1;
+    timage = fread(image, 1, sizeof image, f);
     fclose(f);
     f = fopen(argv[2], "r");
     if (!f) return 1;
     while (ns < 1024 && fscanf(f, "%31s %x", s[ns].nom, &s[ns].v) == 2) ns++;
     fclose(f);
-    CHECK(taille > 4000);
+    CHECK(taille > 4000 && timage > 4000);
     const char *origine = "roms/sqmon_2r1.bin";
     f = fopen(origine, "rb");
     if (f) fclose(f);
     for (int k = 0; k < (f ? 2 : 1); k++) {
         const char *rom = k ? origine : NULL;
-        essai("cassette", rom, argv[3], NULL, false, "e");
-        essai("disquette", rom, NULL, argv[4], false, NULL);
-        if (!rom) essai("SQDOS", rom, NULL, argv[5], true, "INVADER\n");
+        essai("cassette", rom, argv[4], NULL, false, "e");
+        essai("disquette", rom, NULL, argv[5], false, NULL);
+        if (!rom) essai("SQDOS", rom, NULL, argv[6], true, "INVADER\n");
     }
     return done("Invader en cassette et en disquette");
 }
