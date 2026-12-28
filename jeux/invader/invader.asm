@@ -89,6 +89,10 @@ marche_t RMB 1
 hasard  RMB 2
 masque  RMB 3
 mptr    RMB 2
+mus     RMB 15                  ; trois voies : adresse, images restantes, volume, images avant de baisser
+mvoix   RMB 1
+mcpt    RMB 1
+retour  RMB 1                   ; bit de retour de trame, pour garder le rythme pendant le dessin
 relesc  RMB 1                   ; non nul : Échap a été relâché
 portee  RMB 1                   ; hauteur du tir ennemi à comparer aux abris
 tm      RMB 1
@@ -165,6 +169,7 @@ debut   ORCC #$50
 
 ; ---------- page de titre ----------
 titre   JSR silence
+        JSR debut_m
         CLR relache
         CLR relesc
         CLR vue
@@ -194,6 +199,7 @@ titre   JSR silence
         PULS X
         BRA .des
 .att    JSR trame
+        JSR musique
         INC hasard+1
         JSR choix
         LDD duree
@@ -250,7 +256,19 @@ affiche JSR noir
         CMPB #15
         BNE .c
         LDB ,X+
-.c      CMPA #7
+.c      PSHS A
+        LDA EF
+        ANDA #2
+        CMPA retour
+        BEQ .meme
+        STA retour
+        TSTA
+        BEQ .meme
+        PSHS B,X
+        JSR musique
+        PULS B,X
+.meme   PULS A
+        CMPA #7
         BEQ .saut
         ORA #$40
         JSR attente
@@ -284,6 +302,7 @@ invite  LDX #tinvite
 
 ; ---------- partie ----------
 partie  LDS #$BF00              ; appelée depuis le titre, à toute profondeur
+        JSR silence
         LDD #0
         STD score
         STA extra
@@ -1701,6 +1720,90 @@ s_bonus FCB 3,8,0,180,3,8,0,160,3,8,0,142,3,8,0,160,$FF
         FDB s_bonus
 s_gagne FCB 4,12,0,200,4,12,0,150,4,12,0,100,4,12,0,200,4,12,0,150,4,12,0,100,8,9,0,75,0
 s_vie   FCB 5,13,0,209,5,13,0,166,5,13,0,139,12,13,0,104,0
+
+; ---------- musique du titre ----------
+debut_m LDU #mus
+        LDY #voix
+        LDB #3
+.v      LDX ,Y
+        STX ,U
+        LDA #1
+        STA 2,U
+        LEAU 5,U
+        LEAY 5,Y
+        DECB
+        BNE .v
+        RTS
+
+; une image
+musique LDU #mus
+        LDY #voix
+        CLR mvoix
+.v      DEC 2,U
+        BNE .env
+        LDX ,U
+.lit    LDA ,X+
+        CMPA #$FE
+        BNE .note
+        LDX ,X
+        BRA .lit
+.note   PSHS A
+        LDA ,X+
+        STX ,U
+        LDB #pas_m
+        MUL
+        STB 2,U
+        LDA ,S
+        LSRA
+        LSRA
+        LSRA
+        LSRA
+        STA mcpt                ; octave
+        PULS A
+        ANDA #15
+        ASLA
+        LDX #gamme
+        LDD A,X
+.oct    DEC mcpt
+        BMI .per
+        LSRA
+        RORB
+        BRA .oct
+.per    PSHS A,B
+        LDA mvoix
+        ASLA
+        LDB 1,S
+        JSR ay
+        INCA
+        LDB ,S
+        JSR ay
+        PULS A,B
+        LDA 2,Y
+        STA 3,U
+        LDA 3,Y
+        STA 4,U
+        BRA .vol
+.env    DEC 4,U
+        BNE .suiv
+        LDA 3,Y
+        STA 4,U
+        LDA 3,U
+        CMPA 4,Y
+        BLS .suiv
+        DECA
+        STA 3,U
+.vol    LDA mvoix
+        ADDA #8
+        LDB 3,U
+        JSR ay
+.suiv   LEAU 5,U
+        LEAY 5,Y
+        INC mvoix
+        LDA mvoix
+        CMPA #3
+        BNE .v
+        RTS
+        INCLUDE "musique.asm"
 
 ; ---------- textes ----------
 ciel    FCB 4,210,10,171,2,138,12,96,6,61,9,28,247,222,252,187,244,150,250,113,245,74,253,39,98,240,121,228,143,245,160,232,176,226,84,226,0,0

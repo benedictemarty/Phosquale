@@ -144,8 +144,32 @@ int main(int argc, char **argv)
     }
     CHECK_EQ(vues_titre, 3); CHECK(compares > 10); CHECK(allume > 4 && eteint > 4);
 
+    /* musique du titre : hauteurs de la basse à 1 % près, rythme tenu même pendant le dessin, silence en commençant */
+    static const double basse[16] = {73.42, 73.42, 146.83, 73.42, 73.42, 146.83, 73.42, 110, 73.42, 73.42, 146.83, 73.42, 73.42, 146.83, 73.42, 110};
+    demarre(argv[1]);
+    int notes = 0, avant = 0, debut = 0, dernier = 0, decalage = -1, justes = 0;
+    double jouees[200];
+    for (int i = 0; i < 1900; i++) {
+        images(1, 0);
+        int v = m->ay.reg[8];
+        if (v > avant && notes < 200) { if (!notes) debut = i; dernier = i; jouees[notes++] = 109375.0 / (m->ay.reg[0] | m->ay.reg[1] << 8); }
+        avant = v;
+        CHECK(m->ay.reg[8] < 16 && m->ay.reg[9] < 16 && m->ay.reg[10] < 16);
+    }
+    CHECK(notes > 128);
+    for (int d = 0; d + 16 <= notes && decalage < 0; d++) {
+        justes = 0;
+        for (int k = 0; k < 16; k++) justes += jouees[d + k] > basse[k] * 0.99 && jouees[d + k] < basse[k] * 1.01;
+        if (justes == 16) decalage = d;
+    }
+    CHECK(decalage >= 0);
+    double intervalle = (double)(dernier - debut) / (notes - 1);
+    CHECK(intervalle > 13.9 && intervalle < 14.4);
+    images(30, 0); images(4, TIR); images(6, 0);
+    CHECK_EQ(m->ay.reg[9] | m->ay.reg[10], 0);
+
     /* mise en place */
-    sans_tirs(); commence();
+    demarre(argv[1]); sans_tirs(); commence();
     CHECK_EQ(o("nenv"), 55); CHECK_EQ(o("vies"), 3); CHECK_EQ(o2("score"), 0); CHECK_EQ(o("jx"), 32);
     CHECK_EQ(env(0)[0], 1); CHECK_EQ(env(54)[0], 3); CHECK_EQ(env(44)[2] - env(0)[2], 64); CHECK_EQ(abris(), 0);
 
@@ -276,5 +300,6 @@ int main(int argc, char **argv)
     printf("  meilleure partie : manche %d, %04X points ; %d images perdues sur %d ; %d contrôles de l'écran\n", manche + 1, (unsigned)meilleur, manquees, total, vues);
     squale_free(m);
     free(m);
+    printf("  musique : %d notes de basse, une toutes les %.2f images\n", notes, intervalle);
     return done("Invader");
 }

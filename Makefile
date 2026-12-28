@@ -59,7 +59,7 @@ build/dessins.inc: jeux/invader/dessins.txt build/dessins
 	build/dessins $< $@
 build/dos/asmram: tools/asmram.c tools/asm6809.c
 	@$(MAKE) --no-print-directory -C dos B=../build/dos ../build/dos/asmram
-build/invader.jeu: jeux/invader/invader.asm build/dessins.inc build/titre.inc build/dos/asmram
+build/invader.jeu: jeux/invader/invader.asm jeux/invader/musique.asm build/dessins.inc build/titre.inc build/dos/asmram
 	build/dos/asmram $< build/invader.bin -r C100 DFFF -z invader C100 DFFF -s build/invader.sym -L build/invader.lst
 	head -c $$(( 0x$$(awk '$$1 == "fin" { print $$2 }' build/invader.sym) - 0xC100 )) build/invader.bin > $@
 # le programme, puis l'image du titre

@@ -5,7 +5,7 @@ Jeu de tir spatial pour le Squale : défendez la Terre. `make invader` le constr
 | Support | Lancer dans l'émulateur | Fichier | Sur un Squale |
 |---|---|---|---|
 | Cartouche | `make invader` | `cartouches/invader.rom` | démarre seule |
-| Cassette | `make invader-cassette` | `cassettes/invader.wav`, 124 s | `E` à l'invite `*`, puis lecture |
+| Cassette | `make invader-cassette` | `cassettes/invader.wav`, 134 s | `E` à l'invite `*`, puis lecture |
 | Disquette | `make invader-disquette` | `disquettes/invader.imd`, simple densité | démarre seule, ou `D` |
 | SQDOS | `make jeu`, puis `INVADER` | `build/INVADER.CMD` | |
 
@@ -19,8 +19,9 @@ Depuis SQDOS, le jeu prend la place du système : en le quittant on revient au m
 
 | Fichier | Contenu |
 |---|---|
-| `invader.asm` | le jeu, 4,8 Ko, chargé en C100 |
+| `invader.asm` | le jeu, 6 Ko, chargé en C100 |
 | `dessins.txt` | les dessins, en points ; `tools/dessins.c` les convertit en traits pour l'EF9365 |
+| `musique.asm` | musique du titre, originale : 16 mesures à trois voix, en boucle |
 | `titre.txt` | l'image du titre, un chiffre hexadécimal par point : la couleur de REG1 |
 | `tools/titre.c` | la range en traits, 8,3 Ko chargés en 4000 |
 | `disquette.asm` | le même jeu en fichier de disquette |
