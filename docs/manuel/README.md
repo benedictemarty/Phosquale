@@ -297,16 +297,16 @@ doit donc être recopié en mémoire avant de tourner, ce que fait `depart.inc`.
 | C100-DFFF | le programme et ses variables `RMB`, 7936 octets au plus |
 | E000-E5FF | libre |
 
-**Le jeu Invasion** (version 0.21)
+**Le jeu Invasion** (version 0.23)
 
 | Adresses | Contenu |
 |---|---|
 | 0000-03FF | variables : score, vies, ennemis, abris, meilleurs scores |
-| 4000-6C09 | les images du titre et des crédits, 11 Ko |
+| 4000-8F1B | les images du titre, des crédits et des quatre tableaux, 20 Ko |
 | sous BF00 | la pile |
-| C100-E230 | le programme, ses dessins et sa musique, 8,3 Ko |
+| C100-E381 | le programme, ses dessins et sa musique, 8,6 Ko |
 
-La place prise s'affiche à chaque construction : `invasion   C100-E5FF  pris 8497  libre  975`. Détail du matériel : [materiel.md](../squale/materiel.md).
+La place prise s'affiche à chaque construction : `invasion   C100-E5FF  pris 8834  libre  638`. Détail du matériel : [materiel.md](../squale/materiel.md).
 
 **Services du moniteur** : `SWI` suivi de `FCB` et du numéro. `$00` attend une touche dans A, `$01` affiche A, `$40` affiche le message X fini par `$04`, `$42` affiche A en base 16,
 `$09` rend la main. Les autres sont dans [moniteur.md](../squale/moniteur.md). Ne pas les mélanger avec `prepare` : ce sont deux façons différentes d'utiliser l'écran et le clavier.

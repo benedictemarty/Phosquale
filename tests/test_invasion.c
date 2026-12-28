@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { GAUCHE = 1, DROITE = 2, TIR = 4, ECHAP = 8, FOND = 7, ABRI = 9 };
+enum { GAUCHE = 1, DROITE = 2, TIR = 4, ECHAP = 8, FOND = 7 };
 static squale_t *m;
 static struct { char nom[32]; unsigned v; } s[1024];
 static int ns, manquees;
@@ -28,19 +28,23 @@ static int point(int x, int y) { return m->gdp.vram[(255 - y) << 8 | x]; }
 static int verts(const uint8_t *im) { int n = 0; for (int y = 28; y < 46; y++) for (int x = 16; x < 240; x++) n += im[(255 - y) << 8 | x] == 5; return n; }
 /* points verts des petits vaisseaux, en bas à gauche */
 static int petits(void) { int n = 0; for (int y = 2; y < 14; y++) for (int x = 28; x < 110; x++) n += point(x, y) == 5; return n; }
+/* couleurs des quatre tableaux : sol, abris, envahisseurs */
+static const int sols[4] = {8, 11, 12, 14}, murs[4] = {9, 12, 9, 13}, corps[4][4] = {{-1, 4, 1, 2}, {-1, 1, 5, 4}, {-1, 5, 4, 2}, {-1, 1, 2, 5}};
 /* points manquants du trait du sol */
-static int sol(void) { int n = 0; for (int x = 16; x < 240; x++) n += point(x, 15) != 8; return n; }
+static int sol(void) { int n = 0; for (int x = 16; x < 240; x++) n += point(x, 15) != sols[o("manche") & 3]; return n; }
 
 static void images(int n, int touches)
 {
     key_set(m, 5, 7, touches & GAUCHE); key_set(m, 6, 7, touches & DROITE); key_set(m, 4, 4, touches & TIR); key_set(m, 2, 1, touches & ECHAP);
     while (n--) squale_frame(m);
 }
+static bool attend(void);
 /* du titre à une manche prête ; appui long, le titre peut être en cours de dessin */
 static void commence(void)
 {
     images(30, 0); images(4, TIR); images(12, 0);
-    for (int i = 0; i < 100 && (o("nenv") != 55 || o("jx") != 32 || o2("tictac") == 0); i++) images(1, 0);
+    for (int i = 0; i < 400 && (o("enjeu") != 1 || o("etat") || o("nenv") != 55 || o("jx") != 32 || o2("tictac") == 0); i++) images(1, 0);
+    attend();                                               /* la mise en place peut être en cours */
 }
 static void demarre(const char *cart)
 {
@@ -97,6 +101,22 @@ static bool lit_image(const char *nom, char im[256][300])
     if (!bon) printf("image illisible : %s\n", nom);
     return bon;
 }
+/* différences entre l'écran et une image de 256 ou 128 points de côté, dans un rectangle, y vers le bas */
+static int differe_image(const char *nom, int x0, int y0, int x1, int y1)
+{
+    static char im[256][300];
+    char ch[64];
+    int faux = 0;
+    snprintf(ch, sizeof ch, "jeux/invasion/%s.txt", nom);
+    FILE *f = fopen(ch, "r");
+    if (!f) return 99999;
+    int n = 0;
+    while (n < 256 && fgets(im[n], 300, f)) n++;
+    fclose(f);
+    int d = 256 / (n ? n : 1);
+    for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) { int c = im[y / d][x / d] <= '9' ? im[y / d][x / d] - '0' : im[y / d][x / d] - 'A' + 10; faux += point(x, 255 - y) != c; }
+    return faux;
+}
 /* plus de tirs ennemis : RTS au début de leur routine, le jeu est en RAM ; à demander avant de commencer */
 static void sans_tirs(void) { m->ram[S("ennemi")] = 0x39; }
 
@@ -108,14 +128,14 @@ static int abris(void)
         for (int y = 0; y < 16; y++)
             for (int x = 0; x < 22; x++) {
                 bool plein = m->ram[S("abris") + 48u * (unsigned)i + 3u * (unsigned)y + (unsigned)x / 8] & (0x80 >> (x & 7));
-                faux += plein != (point(48 + 45 * i + x, 48 + y) == ABRI);
+                faux += plein != (point(48 + 45 * i + x, 48 + y) == murs[o("manche") & 3]);
             }
     return faux;
 }
 /* aucun point de couleur d'envahisseur hors des cases des vivants */
 static int traces(void)
 {
-    static const int couleur[4] = {-1, 4, 1, 2};
+    const int *couleur = corps[o("manche") & 3];
     int faux = 0;
     static uint8_t vu[256][256];
     memset(vu, 0, sizeof vu);
@@ -126,7 +146,7 @@ static int traces(void)
         for (int y = 0; y < 8; y++) for (int x = 0; x < 12; x++) { vu[e[2] + y][e[1] + x] = 1; n += point(e[1] + x, e[2] + y) == couleur[*e]; }
         faux += n < 20;
     }
-    for (int y = 40; y < 200; y++) for (int x = 0; x < 256; x++) { int p = point(x, y); faux += !vu[y][x] && (p == 4 || p == 2 || (p == 1 && !o("eclat_t"))); }
+    for (int y = 40; y < 200; y++) for (int x = 16; x < 240; x++) { int p = point(x, y); faux += !vu[y][x] && (p == 4 || p == 2 || p == 5 || (p == 1 && !o("eclat_t"))); }
     return faux;
 }
 
@@ -207,17 +227,18 @@ int main(int argc, char **argv)
     int rec0 = o2("record"), pts = 0, tirs0 = 0, gau = 0, dro = 0;
     for (int i = 0; i < 800 && !o("demo"); i++) images(1, 0);
     CHECK_EQ(o("demo"), 1);
-    int dem = 0, avx = o("jx"), entier = 0, moins = 9999, coupes = 0, troue = 0;
+    int dem = 0, pret = 0, avx = o("jx"), entier = 0, moins = 9999, coupes = 0, troue = 0;
     for (; dem < 4000 && o("enjeu"); dem++) {
         images(1, 0);
         if (o2("score") > pts) pts = o2("score");
-        if (!o("mort") && dem > 30 && dem < 400) {                              /* le vaisseau reste entier à l'écran */
+        pret = o("enjeu") == 1 ? pret + 1 : 0;
+        if (!o("mort") && pret > 30 && pret < 400) {                              /* le vaisseau reste entier à l'écran */
             int v = verts(m->gdp.seen);
             if (v > entier) entier = v;
             if (v < moins) moins = v;
             coupes += verts(m->gdp.vram) < v;
         }
-        if (o("enjeu") && dem > 30) troue += sol();
+        if (pret > 30 && !o("etat")) troue += sol();
         if (o("ntirs") > tirs0) tirs0 = o("ntirs");
         gau += o("jx") < avx; dro += o("jx") > avx; avx = o("jx");
     }
@@ -459,6 +480,30 @@ int main(int argc, char **argv)
     images(300, 0); commence(); images(3, ECHAP); images(1, ECHAP); CHECK_EQ(o("etat"), 3);
     images(60, 0); images(5, ECHAP); images(60, 0); CHECK(m->cpu.pc >= 0xF000);
 
+    /* tableaux : annonce, ciel, couleurs ; tirer passe l'annonce ; le cinquième ressemble au premier */
+    static const char *const pays[4] = {"lune", "mars", "saturne", "espace"};
+    demarre(argv[1]); sans_tirs(); commence();
+    for (int t = 1; t <= 5; t++) {
+        char d[20];
+        images(20, 0); met("etat", 1);
+        for (int i = 0; i < 300 && o("enjeu") != 2; i++) images(1, 0);
+        CHECK_EQ(o("manche"), t);
+        images(75, 0);
+        CHECK_EQ(o("enjeu"), 2);
+        CHECK_EQ(differe_image(pays[t & 3], 0, 0, 256, 108), 0); CHECK_EQ(differe_image(pays[t & 3], 0, 154, 256, 256), 0);
+        int lettres = 0;
+        for (int y = 104; y < 146; y++) for (int x = 40; x < 216; x++) lettres += point(x, y) == (y < 124 ? 1 : 0);
+        CHECK(lettres > 400);
+        for (int i = 0; i < 300 && (o("enjeu") != 1 || o("nenv") != 55 || o("etat") || o("jx") != 32); i++) images(1, 0);
+        images(4, 0); CHECK(attend());
+        snprintf(d, sizeof d, "ciel_%s", pays[t & 3]);
+        CHECK_EQ(differe_image(d, 60, 0, 188, 32), 0); CHECK_EQ(differe_image(d, 0, 32, 15, 241), 0); CHECK_EQ(differe_image(d, 241, 32, 256, 241), 0);
+        CHECK_EQ(sol(), 0); CHECK_EQ(abris(), 0); CHECK_EQ(traces(), 0);
+        for (int i = 0; i < 55; i++) { uint8_t *e = env(i); int bons = 0; for (int p = 1; p < 3; p++) { snprintf(d, sizeof d, "%s%d", sorte[e[0]], p); bons += !faux_dessin(d, e[1], e[2], corps[t & 3][e[0]]); } CHECK_EQ(bons, 1); }
+    }
+    met("etat", 1); for (int i = 0; i < 300 && o("enjeu") != 2; i++) images(1, 0);
+    images(50, 0); images(4, TIR); images(30, 0); CHECK_EQ(o("enjeu"), 1); CHECK_EQ(o("nenv"), 55); CHECK_EQ(o("ntirs"), 0);
+
     /* parties entières : l'écran suit la mémoire, aucune image perdue */
     int manche = 0, faux_abris = 0, faux_traces = 0, vues = 0, meilleur = 0, total = 0;
     for (int partie = 0; partie < 12; partie++) {
@@ -468,7 +513,7 @@ int main(int argc, char **argv)
             images(1, joueur());
             total++;
             if (o("etat") == 2) break;
-            if (o("etat")) { images(130, 0); i0 = o2("images"); f0 = (int)m->frames; continue; }
+            if (o("etat")) { for (int k = 0; k < 600 && (o("etat") || o("enjeu") != 1 || o("jx") != 32 || o("nenv") != 55); k++) images(1, 0); attend(); i0 = o2("images"); f0 = (int)m->frames; continue; }
             int retard = (((int)m->frames - f0) - (o2("images") - i0)) & 0xFFFF;
             if (retard && retard < 100) { manquees += retard; i0 = o2("images"); f0 = (int)m->frames; }
             if (i % 25 == 0 && !o("mort") && attend()) { vues++; CHECK_EQ(sol(), 0); faux_abris += abris(); faux_traces += traces(); }

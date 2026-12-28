@@ -61,8 +61,9 @@ build/dessins: tools/dessins.c
 build/titre: tools/titre.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $<
-build/titre.inc: jeux/invasion/titre.txt jeux/invasion/credits.txt build/titre
-	build/titre build/titre.bin $@ jeux/invasion/titre.txt jeux/invasion/credits.txt
+IMAGES := $(patsubst %,jeux/invasion/%.txt,titre credits lune mars saturne espace ciel_lune ciel_mars ciel_saturne ciel_espace)
+build/titre.inc: $(IMAGES) build/titre
+	build/titre build/titre.bin $@ $(IMAGES)
 build/dessins.inc: jeux/invasion/dessins.txt build/dessins
 	build/dessins $< $@
 build/dos/asmram: tools/asmram.c tools/asm6809.c

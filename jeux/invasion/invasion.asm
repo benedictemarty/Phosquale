@@ -118,10 +118,13 @@ atten   RMB 1                   ; volume : 0 au plus fort, 16 muet
 vrep    RMB 1
 vmas    RMB 1                   ; flèches haut et bas disponibles pour le son
 vaff    RMB 1                   ; images avant d'effacer le niveau
-enjeu   RMB 1
+enjeu   RMB 1                   ; 0 titre, 1 partie, 2 annonce d'une manche
+fois    RMB 1                   ; image en cours : tracés qui restent à faire de la même ligne
+pal     RMB 2                   ; couleurs des envahisseurs du tableau
 demo    RMB 1
 demo_t  RMB 2
 cible   RMB 2
+cabri   RMB 1                   ; couleur des abris
 
 fin_p0
 
@@ -342,10 +345,14 @@ choix   LDA #C_R
 affiche PSHS X
         JSR noir
         PULS X
-        LDA ,X+
+        LDD ,X++
         STA basy
+        STB portee
         LDD #$FF00
         STD tmp                 ; y, x
+.ligne  LDA portee
+        STA fois
+.encore PSHS X
 .l      LDB ,X+
         TFR B,A
         LSRA
@@ -357,6 +364,8 @@ affiche PSHS X
         BNE .c
         LDB ,X+
 .c      PSHS A
+        TST enjeu               ; en partie : ni musique ni touches
+        BNE .meme
         LDA EF
         ANDA #2
         CMPA retour
@@ -385,11 +394,20 @@ affiche PSHS X
         INCB
         STB tmp+1
         BNE .l
+        PULS U                  ; début de la ligne
+        TST enjeu
+        BNE .bas
+        PSHS X,U
         JSR choix
-        DEC tmp
-        LDA tmp
+        PULS X,U
+.bas    DEC tmp
+        DEC fois
+        BEQ .finie
+        LEAX ,U
+        LBRA .encore
+.finie  LDA tmp
         CMPA basy
-        LBNE .l
+        LBNE .ligne
         RTS
 
 ; l'invite clignote, selon B
@@ -411,7 +429,8 @@ partie2 LDS #$BF00              ; appelée depuis le titre, à toute profondeur
         STA manche
         LDA #3
         STA vies
-nouvelle JSR prepare
+nouvelle JSR annonce
+        JSR prepare
         TST demo
         BEQ jeu
         LDX #tdemo
@@ -603,8 +622,96 @@ robot   LDA cmde
 .c4     STU cible
 .r      RTS
 
+; ---------- tableaux : quatre décors, l'un après l'autre ----------
+; par tableau : paysage, ciel, nom, couleur du sol, des abris, puis des trois sortes d'envahisseurs. Jamais la couleur de leurs yeux : drone ROSE, robot ROUGE, cyclope JAUNE
+tableaux FDB LUNE,CIEL_LUNE,tlune
+        FCB SOL,ABRI,CYAN,JAUNE,ROSE
+        FDB MARS,CIEL_MARS,tmars
+        FCB $4B,$4C,JAUNE,VERT,CYAN
+        FDB SATURNE,CIEL_SATURNE,tsaturne
+        FCB $4C,ABRI,VERT,CYAN,ROSE
+        FDB ESPACE,CIEL_ESPACE,tespace
+        FCB $4E,$4D,JAUNE,ROSE,VERT
+; U = tableau de la manche
+tableau LDA manche
+        ANDA #3
+        LDB #11
+        MUL
+        ADDD #tableaux
+        TFR D,U
+        RTS
+
+; le paysage, le numéro et le nom, une seconde et demie ; tirer passe
+annonce LDA #2
+        STA enjeu
+        CLR nenv
+        CLR relache
+        BSR tableau
+        PSHS U
+        LDX ,U
+        JSR affiche
+        LDX #tmanche
+        JSR textes
+        LDB manche              ; à partir de 1, sur un ou deux chiffres
+        INCB
+        CLRA
+.d      CMPB #10
+        BLO .u
+        SUBB #10
+        INCA
+        CMPA #10
+        BNE .d
+        CLRA
+        BRA .d
+.u      TSTA
+        BEQ .un
+        ADDA #'0
+        JSR attente
+        STA EF
+.un     ADDB #'0
+        JSR attente
+        STB EF
+        PULS U
+        LDX 4,U
+        JSR textes
+        LDX #s_man
+        LDA #1
+        JSR lance
+        LDB #75
+.a      PSHS B
+        JSR trame
+        JSR sons
+        JSR entrees
+        PULS B
+        LDA cmde
+        BITA #4
+        BNE .tir
+        LDA #1
+        STA relache
+        BRA .s
+.tir    TST demo
+        LBNE partie
+        TST relache
+        BNE .f
+.s      DECB
+        BNE .a
+.f      LDA #1
+        STA enjeu
+        JMP silence
+
 ; ---------- mise en place d'une manche ----------
-prepare JSR ecran
+prepare JSR tableau
+        LEAX 8,U
+        STX pal
+        PSHS U
+        LDX 2,U
+        JSR affiche
+        PULS U
+        LDA 6,U
+        STA coul
+        LDA 7,U
+        STA cabri
+        JSR ligne_sol
         CLR etat
         CLR mort
         CLR tir
@@ -648,7 +755,7 @@ prepare JSR ecran
         PULS B
         DECB
         BNE .ab
-        LDA #ABRI
+        LDA cabri
         STA coul
         LDD #48*256+YABRI
 .ab3    STD pos
@@ -937,8 +1044,10 @@ dessenv LDA 1,U
         LDB 2,U
         STD pos
         LDB ,U
-        LDX #teintes
+        LDX pal
+        DECB
         LDA B,X
+        INCB
         STA coul
         ASLB
         ASLB
@@ -973,7 +1082,6 @@ passe   LDA dx
         STA refx
         RTS
 
-teintes FCB 0,CYAN,JAUNE,ROSE
 poses   FDB drone1,drone2,robot1,robot2,cyclope1,cyclope2
 
 ; ---------- tirs ennemis : un des trois à chaque pas ----------
@@ -1560,17 +1668,23 @@ noir    CLR vaff
         JMP attente
 
 ecran   BSR noir                ; puis le sol et les étoiles
+        LDA #SOL
+        STA coul
+        BSR ligne_sol
+        LDX #ciel
+        BRA etoiles
+ligne_sol JSR attente
         LDA #16
         STA XL
         LDA #YSOL
         STA YL
-        LDA #SOL
+        LDA coul
         STA REG1
         LDA #223
         STA DELTAX
         LDA #$18
         STA EF
-        LDX #ciel
+        RTS
 ; étoiles : suite de x, y ; 0, 0 termine. En jeu, seulement là où rien ne passe
 etoiles JSR attente
         LDA #SOL
@@ -1827,7 +1941,10 @@ volume  TST vaff
         BEQ .aff
         SUBA #2
 .met    STA atten
-.aff    TST enjeu
+.aff    LDA enjeu
+        CMPA #2                 ; pas sur le paysage
+        BEQ .r
+        TSTA
         BNE .mon
         LDA vue
         CMPA #3                 ; pas sur l'image des crédits
@@ -2137,6 +2254,7 @@ s_fin   FCB 6,$8F,0,12,6,$8F,0,18,8,$8E,0,24,8,$8D,0,31,10,$8B,0,26,10,$89,0,31,
 s_bonus FCB 3,8,0,180,3,8,0,160,3,8,0,142,3,8,0,160,$FF
         FDB s_bonus
 s_gagne FCB 4,12,0,200,4,12,0,150,4,12,0,100,4,12,0,200,4,12,0,150,4,12,0,100,8,9,0,75,0
+s_man   FCB 6,12,1,$A2,6,12,1,$3A,6,12,1,$17,14,12,0,209,0
 s_vie   FCB 5,13,0,209,5,13,0,166,5,13,0,139,12,13,0,104,0
 
 ; ---------- réglages ----------
@@ -2602,6 +2720,21 @@ musique LDU #mus
         INCLUDE "musique.asm"
 
 ; ---------- textes ----------
+tmanche FCB 80,128,$22,BLANC
+        FCC "MANCHE ",0
+        FCB $FF
+tlune   FCB 86,104,$22,JAUNE
+        FCC "LA LUNE",0
+        FCB $FF
+tmars   FCB 104,104,$22,JAUNE
+        FCC "MARS",0
+        FCB $FF
+tsaturne FCB 86,104,$22,JAUNE
+        FCC "SATURNE",0
+        FCB $FF
+tespace FCB 44,104,$22,JAUNE
+        FCC "ESPACE PROFOND",0
+        FCB $FF
 ciel    FCB 4,210,10,171,2,138,12,96,6,61,9,28,247,222,252,187,244,150,250,113,245,74,253,39,98,240,121,228,143,245,160,232,176,226,84,226,0,0
 ciel2   FCB 30,214,61,226,212,206,226,170,33,152,58,118,28,94,70,82,206,140,229,120,198,88,216,72,232,48,24,44,186,30,205,24,128,84,146,160,52,186,218,232,0,0
 ttete   FCB 24,244,$11,CYAN
@@ -2611,7 +2744,7 @@ ttete   FCB 24,244,$11,CYAN
         FCB 188,4,$11,SOL
         FCC "INVASION",0
         FCB $FF
-tdemo   FCB 89,234,$11,JAUNE
+tdemo   FCB 89,4,$11,JAUNE
         FCC "DEMONSTRATION",0
         FCB $FF
 treg    FCB 56,206,$22,CYAN

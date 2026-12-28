@@ -34,13 +34,13 @@ static void essai(const char *nom, const char *rom, const char *bande, const cha
     if (dos) { CHECK(squale_type(m, "\n")); images(m, 400); }
     if (texte) CHECK(squale_type(m, texte));
     int i = 0;
-    for (; i < 12000 && (memcmp(m->ram + 0xC100, jeu, taille) || memcmp(m->ram + 0x4000, image, timage)); i++) images(m, 1);
+    for (; i < 20000 && (memcmp(m->ram + 0xC100, jeu, taille) || memcmp(m->ram + 0x4000, image, timage)); i++) images(m, 1);
     /* pas pendant un changement de page du titre */
     for (int k = 0; k < 600; k++) { int d = m->ram[S("duree")] << 8 | m->ram[S("duree") + 1]; if (d > 20 && d < 300) break; images(m, 1); }
     bool charge = !memcmp(m->ram + 0xC100, jeu, taille) && !memcmp(m->ram + 0x4000, image, timage), titre = m->ram[S("duree")] < 2 && m->ram[S("duree") + 1];
     CHECK(charge); CHECK(titre);
     touche(m, 4, 4, 5);
-    images(m, 60);
+    images(m, 330);                                         /* l'annonce de la manche */
     CHECK_EQ(m->ram[S("vies")], 3); CHECK_EQ(m->ram[S("nenv")], 55);
     CHECK(m->ram[S("tictac")] << 8 | m->ram[S("tictac") + 1]);
     touche(m, 2, 1, 4); touche(m, 2, 1, 5);
