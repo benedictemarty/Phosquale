@@ -1,6 +1,6 @@
 # Histoire
 
-- Apollo 7 est enregistrée le 14 octobre 1983 (p=271672) ; gérant : Steeve Chadefaux. La machine est fabriquée par Matériels Techniques de Boulogne (p=271839).
+- Apollo 7 est enregistrée le 14 octobre 1983 (p=271672). La machine est fabriquée par Matériels Techniques de Boulogne (p=271839).
   L'origine bretonne avancée par Tilt est écartée (p=271824).
 - Première trace dans la presse : SVM de septembre 1984 (p=271859). Présentée au Sicob de 1985.
 - Non retenue pour le plan Informatique pour tous. Production : 1 000 exemplaires et 400 à 500 ventes selon l'ancien gérant ; 18 exemplaires seulement selon une
