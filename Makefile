@@ -20,8 +20,8 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_rom_libre
 
-.PHONY: all run demo jeu dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
-all: phosquale cartouches/terminal.rom
+.PHONY: all run demo jeu abysses invader test_abysses dos sqdos test_sqdos contre-dos tests test-cli test-rom test-libre clean FORCE $(TESTS)
+all: phosquale cartouches/terminal.rom cartouches/abysses.rom
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
 $(B)/phosquale: $(COREO) $(APPO)
@@ -46,6 +46,25 @@ cartouches/terminal.rom: tools/terminal.c
 test_modem: cartouches/terminal.rom
 $(TESTS): %: $(B)/%
 	$<
+# Abysses, jeu sur cartouche : make abysses, ou make invader
+build/dessins: tools/dessins.c
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ $<
+build/dessins.inc: jeux/abysses/dessins.txt build/dessins
+	build/dessins $< $@
+build/dos/asmram: tools/asmram.c tools/asm6809.c
+	@$(MAKE) --no-print-directory -C dos B=../build/dos ../build/dos/asmram
+cartouches/abysses.rom: jeux/abysses/abysses.asm build/dessins.inc build/dos/asmram
+	@mkdir -p cartouches
+	build/dos/asmram $< $@ -r C100 DFFF -z abysses C100 DFFF -s build/abysses.sym -L build/abysses.lst
+test_abysses: $(B)/test_abysses cartouches/abysses.rom
+	$(B)/test_abysses cartouches/abysses.rom build/abysses.sym
+ifneq ($(filter abysses invader,$(MAKECMDGOALS)),)
+CART := cartouches/abysses.rom
+ROM ?= libre
+run: cartouches/abysses.rom
+endif
+abysses invader: run
 # make demo, ou make run demo : flocon de __sam__ ; DEMO=intro ou DEMO=technique : cartouches de J.-F. Del Nero
 DEMO ?= flocon
 ifneq ($(filter demo,$(MAKECMDGOALS)),)
@@ -83,7 +102,7 @@ test-sbasic: $(B)/phosquale
 	sh tests/test_sbasic.sh $<
 test-libre: $(B)/phosquale
 	sh tests/test_libre.sh $<
-tests: $(TESTS) test_sqdos test-cli test-rom test-flex test-sbasic test-libre
+tests: $(TESTS) test_abysses test_sqdos test-cli test-rom test-flex test-sbasic test-libre
 clean:
 	rm -rf build phosquale rom/moniteur.bin
 -include $(shell find build -name '*.d' 2>/dev/null)

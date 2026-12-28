@@ -1,0 +1,242 @@
+/* SPDX-License-Identifier: EUPL-1.2 */
+/* Abysses, sur la machine entière : test_abysses CARTOUCHE SYMBOLES. Un joueur automatique lit la mémoire du jeu et tient les flèches et l'espace.
+ * Règles, vitesses, points, écran comparé à la mémoire, images manquées. */
+#include "check.h"
+#include "squale.h"
+#include <stdlib.h>
+#include <string.h>
+
+enum { GAUCHE = 1, DROITE = 2, TIR = 4, ECHAP = 8, FOND = 14, CORAIL = 3 };
+static squale_t *m;
+static struct { char nom[32]; unsigned v; } s[1024];
+static int ns, manquees;
+
+static unsigned S(const char *n)
+{
+    for (int i = 0; i < ns; i++) if (!strcmp(s[i].nom, n)) return s[i].v;
+    printf("symbole absent : %s\n", n);
+    exit(1);
+}
+static int o(const char *n) { return m->ram[S(n)]; }
+static int o2(const char *n) { unsigned a = S(n); return m->ram[a] << 8 | m->ram[a + 1]; }
+static void met(const char *n, int v) { m->ram[S(n)] = (uint8_t)v; }
+static void met2(const char *n, int v) { unsigned a = S(n); m->ram[a] = (uint8_t)(v >> 8); m->ram[a + 1] = (uint8_t)v; }
+static uint8_t *env(int i) { return m->ram + S("env") + 4 * i; }
+static int point(int x, int y) { return m->gdp.vram[(255 - y) << 8 | x]; }
+
+static void images(int n, int touches)
+{
+    key_set(m, 5, 7, touches & GAUCHE); key_set(m, 6, 7, touches & DROITE); key_set(m, 4, 4, touches & TIR); key_set(m, 2, 1, touches & ECHAP);
+    while (n--) squale_frame(m);
+}
+/* du titre à une manche prête */
+static void commence(void)
+{
+    images(30, 0); images(4, TIR); images(12, 0);
+    for (int i = 0; i < 100 && (o("nenv") != 55 || o("jx") != 32 || o2("tictac") == 0); i++) images(1, 0);
+}
+static void demarre(const char *cart)
+{
+    squale_reset(m);
+    CHECK(squale_load_cart(m, cart));
+    images(150, 0);
+}
+/* plus de tirs ennemis : RTS au début de leur routine, le jeu est en RAM ; à demander avant de commencer */
+static void sans_tirs(void) { m->ram[S("ennemi")] = 0x39; }
+
+/* les points des abris en mémoire sont à l'écran, et rien d'autre de leur couleur */
+static int abris(void)
+{
+    int faux = 0;
+    for (int i = 0; i < 4; i++)
+        for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 22; x++) {
+                bool plein = m->ram[S("abris") + 48u * (unsigned)i + 3u * (unsigned)y + (unsigned)x / 8] & (0x80 >> (x & 7));
+                faux += plein != (point(48 + 45 * i + x, 48 + y) == CORAIL);
+            }
+    return faux;
+}
+/* aucun point de couleur d'envahisseur hors des cases des vivants */
+static int traces(void)
+{
+    static const int couleur[4] = {-1, 4, 1, 2};
+    int faux = 0;
+    static uint8_t vu[256][256];
+    memset(vu, 0, sizeof vu);
+    for (int i = 0; i < 55; i++) {
+        uint8_t *e = env(i);
+        if (!*e) continue;
+        int n = 0;
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 12; x++) { vu[e[2] + y][e[1] + x] = 1; n += point(e[1] + x, e[2] + y) == couleur[*e]; }
+        faux += n < 20;
+    }
+    for (int y = 40; y < 200; y++) for (int x = 0; x < 256; x++) { int p = point(x, y); faux += !vu[y][x] && (p == 4 || p == 2 || (p == 1 && !o("eclat_t"))); }
+    return faux;
+}
+
+/* avance jusqu'à ce que le jeu attende l'image suivante, tracés finis */
+static bool attend(void)
+{
+    for (int i = 0; i < 20000; i++) {
+        if (m->cpu.pc >= S("trame") && m->cpu.pc < S("trame") + 6 && ef_ready(&m->gdp)) return !o("etat");
+        squale_step(m);
+    }
+    return false;
+}
+
+static int joueur(void)
+{
+    static bool lache;
+    int jx = o("jx"), but = -1, t = 0, haut = 999;
+    const uint8_t *tirs = m->ram + S("tirs");
+    for (int i = 0; i < 3; i++) {                             /* éviter le tir le plus bas */
+        const uint8_t *e = tirs + 5 * i;
+        if (*e && e[2] < 90 && e[2] > 28 && e[2] < haut && e[1] + 1 >= jx - 3 && e[1] + 1 <= jx + 18) { haut = e[2]; t = e[1] + 1 < jx + 8 ? DROITE : GAUCHE; }
+    }
+    if (t == DROITE && jx > 195) t = GAUCHE;
+    if (t == GAUCHE && jx < 38) t = DROITE;
+    if (!t) {
+        int prox = 999;
+        for (int i = 0; i < 55; i++) {
+            uint8_t *e = env(i);
+            if (!*e) continue;
+            int pas = (e[2] - 40) / 4, d = (int8_t)m->ram[S("dx")];
+            int vise = e[1] + 6 + d * pas / (o("nenv") ? o("nenv") : 1) - 7, ecart = abs(vise - jx) + e[2] / 4;
+            if (ecart < prox) { prox = ecart; but = vise; }
+        }
+        if (but >= 0) t = but > jx + 1 ? DROITE : but < jx - 1 ? GAUCHE : 0;
+        if (but >= 0 && abs(but - jx) <= 4 && !o("tir") && lache) t |= TIR;
+    }
+    lache = !(t & TIR);
+    return t;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 3) return 2;
+    FILE *f = fopen(argv[2], "r");
+    if (!f) { printf("symboles illisibles\n"); return 1; }
+    while (ns < 1024 && fscanf(f, "%31s %x", s[ns].nom, &s[ns].v) == 2) ns++;
+    fclose(f);
+    m = calloc(1, sizeof *m);
+    if (!m) return 1;
+    squale_init(m);
+    squale_open_rom(m);
+    demarre(argv[1]);
+
+    /* mise en place */
+    sans_tirs(); commence();
+    CHECK_EQ(o("nenv"), 55); CHECK_EQ(o("vies"), 3); CHECK_EQ(o2("score"), 0); CHECK_EQ(o("jx"), 32);
+    CHECK_EQ(env(0)[0], 1); CHECK_EQ(env(54)[0], 3); CHECK_EQ(env(44)[2] - env(0)[2], 64); CHECK_EQ(abris(), 0);
+
+    /* 60 pas par seconde pour 50 images ; un envahisseur par pas ; le requin avance d'un point par pas */
+    int t0 = o2("tictac"), i0 = o2("images"), f0 = (int)m->frames, x0 = o("jx");
+    images(100, DROITE);
+    CHECK_EQ(o2("tictac") - t0, 120); CHECK_EQ(o2("images") - i0, (int)m->frames - f0); CHECK(abs(o("jx") - x0 - 120) <= 2);
+    images(200, DROITE); CHECK_EQ(o("jx"), 201);
+    images(300, GAUCHE); CHECK_EQ(o("jx"), 32);
+
+    /* un tir à la fois, un appui par tir, quatre points par pas */
+    demarre(argv[1]); sans_tirs(); commence();
+    images(2, TIR); CHECK_EQ(o("tir"), 1); CHECK_EQ(o("ntirs"), 1);
+    int y0 = o("tiry"); t0 = o2("tictac"); images(5, TIR); CHECK_EQ(o("tiry") - y0, 4 * (o2("tictac") - t0));
+    images(100, TIR); CHECK_EQ(o("ntirs"), 1); images(3, 0); images(3, TIR); CHECK_EQ(o("ntirs"), 2);
+
+    /* points de chaque sorte ; la flotte s'arrête pendant l'éclat */
+    static const struct { int i, points; } prix[] = {{0, 0x10}, {11, 0x10}, {22, 0x20}, {33, 0x20}, {44, 0x30}};
+    for (int k = 0; k < 5; k++) {
+        demarre(argv[1]); sans_tirs(); commence();
+        for (int i = 0; i < 55; i++) if (i != prix[k].i && i != 54 && i != 53) env(i)[0] = 0;
+        met("nenv", 3);
+        for (int i = 0; i < 60 && !o2("score"); i++) { met("tir", 1); met("tirx", env(prix[k].i)[1] + 6); met("tiry", env(prix[k].i)[2] - 6); images(1, 0); }
+        CHECK_EQ(o2("score"), prix[k].points); CHECK_EQ(o("nenv"), 2); CHECK_EQ(env(prix[k].i)[0], 0);
+        int x = env(54)[1]; images(8, 0); CHECK_EQ(env(54)[1], x); images(20, 0); CHECK(env(54)[1] != x);
+    }
+
+    /* rythme de la marche : pas entre deux notes */
+    static const int rythme[][2] = {{55, 52}, {49, 46}, {13, 21}, {8, 16}, {2, 7}, {1, 5}};
+    for (int k = 0; k < 6; k++) {
+        demarre(argv[1]); sans_tirs(); commence();
+        met("nenv", rythme[k][0]); met("marche_t", 1); int max = 0;
+        for (int i = 0; i < 4; i++) { images(1, 0); if (o("marche_t") > max) max = o("marche_t"); }
+        CHECK(max <= rythme[k][1] && max >= rythme[k][1] - 1);
+    }
+
+    /* demi-tour : huit points plus bas */
+    demarre(argv[1]); sans_tirs(); commence();
+    int bas = env(0)[2];
+    for (int i = 0; i < 4000 && env(0)[2] == bas; i++) images(1, 0);
+    CHECK_EQ(env(0)[2], bas - 8); CHECK_EQ((int8_t)o("dx"), -2);
+
+    /* le dernier : trois points vers la droite, deux vers la gauche */
+    demarre(argv[1]); sans_tirs(); commence();
+    for (int i = 1; i < 55; i++) env(i)[0] = 0;
+    met("nenv", 1); images(5, 0); CHECK_EQ((int8_t)o("dx"), 3);
+    for (int i = 0; i < 200 && (int8_t)o("dx") > 0; i++) images(1, 0);
+    CHECK_EQ((int8_t)o("dx"), -2);
+
+    /* bonus : après 1536 pas ; 300 points au 23e tir */
+    demarre(argv[1]); sans_tirs(); commence(); t0 = o2("tictac");
+    CHECK(o2("bonus_t") <= 1536 && o2("bonus_t") > 1500);
+    met2("bonus_t", 2); images(10, 0); CHECK_EQ(o("bonus"), 0); met("refy", 112); images(3, 0); CHECK_EQ(o("bonus"), 1);
+    images(60, 0); met("ntirs", 23); met("tir", 1); met("tirx", o("bonusx") + 8); met("tiry", 200);
+    images(3, 0); CHECK(o("bonus") > 1); CHECK_EQ(o2("score"), 0x300);
+    images(80, 0); CHECK_EQ(o("bonus"), 0);
+    for (int x = 20; x < 236; x++) for (int y = 208; y < 216; y++) if (point(x, y) != FOND) { CHECK_EQ(x, -1); x = 300; break; }
+
+    /* vie supplémentaire à 1500, une seule fois */
+    demarre(argv[1]); sans_tirs(); commence(); met2("score", 0x1490);
+    for (int k = 0; k < 2; k++) {
+        for (int i = 0; i < 60 && env(k)[0]; i++) { met("tir", 1); met("tirx", env(k)[1] + 6); met("tiry", env(k)[2] - 6); images(1, 0); }
+        CHECK_EQ(o("vies"), 4); images(20, 0);
+    }
+    CHECK_EQ(o2("record"), o2("score"));
+
+    demarre(argv[1]); commence();
+    /* sans bouger : trois morts, fin, retour au titre ; le record reste */
+    int fin = 0;
+    for (int i = 0; i < 40000 && !fin; i++) { images(1, 0); fin = o("etat") == 2; }
+    CHECK(fin); int rec = o2("record"); images(300, 0); sans_tirs(); commence(); CHECK_EQ(o2("score"), 0); CHECK_EQ(o2("record"), rec); CHECK_EQ(o("vies"), 3);
+
+    /* ils arrivent en bas : fini, même avec des vies */
+    for (int i = 0; i < 55; i++) env(i)[2] = (uint8_t)(env(i)[2] - 80);
+    fin = 0;
+    for (int i = 0; i < 6000 && !fin; i++) { images(1, 0); fin = o("etat") == 2; }
+    CHECK(fin); CHECK_EQ(o("vies"), 3); CHECK_EQ(env(0)[2], 32);
+
+    /* en descendant, ils emportent les abris */
+    demarre(argv[1]); sans_tirs(); commence();
+    for (int i = 0; i < 55; i++) env(i)[2] = (uint8_t)(env(i)[2] - 56);
+    int reste = 0, faux = 0;
+    for (int i = 0; i < 900 && !o("etat"); i++) { images(1, 0); if (i % 10 == 0 && attend()) faux += abris(); }
+    for (int i = 0; i < 192; i++) reste += m->ram[S("abris") + (unsigned)i] != 0;
+    CHECK_EQ(faux, 0); CHECK(reste < 130);
+
+    /* Échap rend la main au titre, puis au moniteur */
+    images(300, 0); commence(); images(3, ECHAP); images(1, ECHAP); CHECK_EQ(o("etat"), 3);
+    images(60, 0); images(5, ECHAP); images(60, 0); CHECK(m->cpu.pc >= 0xF000);
+
+    /* parties entières : l'écran suit la mémoire, aucune image perdue */
+    int manche = 0, faux_abris = 0, faux_traces = 0, vues = 0, meilleur = 0, total = 0;
+    for (int partie = 0; partie < 6; partie++) {
+        demarre(argv[1]); images(partie * 7, 0); commence();
+        i0 = o2("images"); f0 = (int)m->frames;
+        for (int i = 0; i < 30000; i++) {
+            images(1, joueur());
+            total++;
+            if (o("etat") == 2) break;
+            if (o("etat")) { images(130, 0); i0 = o2("images"); f0 = (int)m->frames; continue; }
+            int retard = (((int)m->frames - f0) - (o2("images") - i0)) & 0xFFFF;
+            if (retard && retard < 100) { manquees += retard; i0 = o2("images"); f0 = (int)m->frames; }
+            if (i % 25 == 0 && !o("mort") && attend()) { vues++; faux_abris += abris(); faux_traces += traces(); }
+            if (o("manche") > manche) manche = o("manche");
+            if (o2("score") > meilleur) meilleur = o2("score");
+        }
+    }
+    CHECK_EQ(faux_abris, 0); CHECK_EQ(faux_traces, 0); CHECK(manche >= 2); CHECK(vues > 300);
+    CHECK(manquees * 100 < total);
+    printf("  meilleure partie : manche %d, %04X points ; %d images perdues sur %d ; %d contrôles de l'écran\n", manche + 1, (unsigned)meilleur, manquees, total, vues);
+    squale_free(m);
+    free(m);
+    return done("Abysses");
+}
