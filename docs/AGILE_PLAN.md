@@ -11,6 +11,6 @@
 | E7 | Modem EFB7510, imprimante, crayon lumineux | fait : imprimante (0.7.0), crayon (0.8.0), modem (0.9.0) essayé avec un serveur local seulement |
 | E8 | Menu F1, configuration, instantanés | fait (0.5.0, 0.6.0) ; fenêtre à juger par une personne |
 | E9 | Moniteur libre, écrit d'après une description | fait (0.10.0) : intégré, choix dans le menu F1 ; 64 colonnes (0.11.0) ; jamais essayé sur une vraie machine |
-| E10 | SQDOS, DOS libre, compatible FLEX : 1. lire et lancer, 2. écrire et formater, 3. logiciels d'époque un par un | étape 1 faite (0.12.0) ; étape 2 à faire |
+| E10 | SQDOS, DOS libre, compatible FLEX : 1. lire et lancer, 2. écrire et formater, 3. logiciels d'époque un par un | étape 1 faite (0.12.0) ; étape 2 commencée |
 
 Une histoire est terminée quand ses tests passent (`make tests`, puis avec `SANITIZE=1`), et que la documentation et le journal sont à jour.

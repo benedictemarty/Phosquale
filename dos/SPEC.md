@@ -289,3 +289,60 @@ fichier du système est libre, extension SYS.
 - Sources en assembleur pour `asm6809`, en français, sous EUPL 1.2, commentaires utiles seulement.
 - `essai_dos.c` : essais automatiques, avec l'émulateur relié au programme, chaque fonction du FMS, chaque entrée du DOS et chaque commande ; disquettes d'essai faites par `disque.c`, jamais autre chose.
 - `JOURNAL.md` : choix, écarts, limites, place libre dans chaque zone.
+
+## 11. Étape 2 : écrire
+
+### Règles de sûreté [C]
+
+- Un programme arrêté au mauvais moment ne doit jamais rendre une disquette illisible, au pire perdre le fichier en cours. Ordre à la fermeture d'un fichier neuf : données, puis SIR (place libre raccourcie), puis entrée du répertoire. À l'effacement : entrée marquée, puis fin de la chaîne libre reliée, puis SIR.
+- Relire le SIR avant chaque prise de place : la disquette a pu changer entre deux commandes. Plusieurs fichiers ouverts en écriture sur la même disquette doivent donner des chaînes séparées.
+- Contrôler chaque adresse avant d'écrire (section 8). Chaîne libre abîmée : erreur 25 ou 10, sans rien écrire. Disquette pleine : erreur 7 ; ce qui est déjà écrit reste fermable et lisible.
+- Disquette protégée : erreur 11 dès l'ouverture en écriture ou à la première écriture ; rien ne change, ni à l'écran ni sur la disquette, à part le message.
+- D435 non nul : chaque secteur écrit est vérifié (DE06). Échec répété : erreur 10.
+- WARMS ferme les fichiers restés ouverts ; un fichier en écriture est alors terminé proprement.
+- Date des fichiers : CC0E-CC10. Date nulle : la laisser nulle.
+
+### Précisions du FMS
+
+- Écriture : octets 17-20 et 21-22 de l'entrée justes à la fermeture ; numéros d'enregistrement à partir de 1 ; les protections d'un fichier neuf sont nulles. Compression en écriture : une suite de 2 à 127 espaces devient $09 et son nombre ; un espace seul reste tel quel. $00 et $18 ne sont pas filtrés en écriture. [D]
+- Fichier direct neuf : octet 23 mis non nul entre l'ouverture et le premier octet écrit ; deux secteurs de carte pris en tête, à zéro, puis les données. Suite de secteurs coupée : nouveau groupe. Carte pleine : erreur 23. [D]
+- Effacer : refusé avec l'erreur 12 si un des bits 7 ou 6 est mis ; écrire dans un fichier protégé contre l'écriture : erreur 11. Fichier ouvert ailleurs : erreur 2 [C].
+- Renommer : le nouveau nom, octets 53-63, ne doit pas exister (erreur 3) ; extension nulle : garder l'ancienne [C]. Fichier protégé contre l'écriture : erreur 11 [C].
+- Mise à jour (3) : fonctions 0 en lecture, 17, 18, 21, 22, 15, 5. Pas d'agrandissement : erreur 24.
+- Fonction 8 : récrit l'entrée 4-27 à la place 47-49. Fonction 10 : écrit les 256 octets du tampon tels quels.
+- Répertoire plein : un secteur libre de plus, mis à zéro, relié au dernier [D]. Réutiliser d'abord la première entrée effacée.
+
+### Fichier de sortie
+
+PUTCHR avec CC24-CC25 non nul écrit dans ce FCB, ouvert par l'appelant. Le chemin de l'écran n'est alors pas pris. Erreur : l'annoncer et aller à WARMS.
+
+### Commandes
+
+Même cadre qu'à la section 7. Extension par défaut et questions en français. Une réponse autre que O (ou o) à une question abandonne. Une commande finit par un message court disant ce qui a été fait. Toute faute d'écriture dans la ligne : erreur 26, sans rien toucher. [syntaxe D, textes C]
+
+| Commande | Effet |
+|---|---|
+| SAVE fichier,début,fin[,lancement] | mémoire vers fichier binaire, adresses en hexadécimal, extension BIN ; existe déjà : demander avant de remplacer. Ne peut pas ranger C100-C6FF, qu'elle occupe |
+| BUILD fichier | texte tapé ligne par ligne, extension TXT ; invite « = » ; une ligne « # » termine |
+| COPY fichier,fichier ; COPY fichier,lecteur ; COPY lecteur,lecteur[,débuts de nom ou .extension] | garde date, protections et nature directe. Existe déjà : demander. Même disquette pour source et copie : permis si les noms diffèrent. Contenu copié sans le changer, compression comprise. Erreur en route : le fichier incomplet est effacé et annoncé |
+| DELETE fichier[,fichier...] | extension obligatoire ; demande une fois par fichier |
+| RENAME ancien,nouveau | extension de l'ancien par défaut pour le nouveau |
+| APPEND fichier,fichier[,fichier...],résultat | bout à bout, textes ou binaires ; le résultat ne doit pas exister |
+| PROT fichier,lettres | D effacement, W écriture, C catalogue, X lève tout ; plusieurs lettres possibles |
+| VERIFY [ON ou OFF] | règle ou montre D435 |
+| LINK fichier | rend la disquette amorçable avec ce système : octets 5 et 6 du secteur 1 ; refuser si le secteur 1 n'est pas un amorçage de SQDOS |
+| FORMAT lecteur[,nom][,numéro] | disquette neuve, format de la section 2 ; deux confirmations, la seconde en tapant FORMAT ; montre le nom du volume qui va disparaître s'il y en a un. Refuser le lecteur dont la commande a été chargée. Vérifier chaque secteur ; piste mauvaise : retirer ses secteurs de la place libre ; piste 0 mauvaise : abandon. Écrit un amorçage de SQDOS sans système, qui dit « PAS DE SYSTEME » |
+| TTYSET [XX=valeur...] | BS, DL, EL, DP, WD, NL, TB, BE, EJ, PS, ES pour CC00 à CC0A dans cet ordre ; sans paramètre : montre tout. PS=Y ou N ; DP et WD en décimal ; caractères en hexadécimal |
+
+SWI 17 choisit la face d'après le premier numéro de secteur trouvé dans l'image de piste : au-delà du nombre de secteurs par face, c'est la face 1. Une image par face, donc deux appels par piste ; image de 6 Kio environ en double densité.
+
+Place : si D400-DDFF ne suffit pas, E000-E5FF est permis pour du code du système.
+
+### Essais demandés
+
+- Ce qui est écrit par SQDOS est relu et contrôlé par `disque.c` (contrôle complet : chaînes, place libre, tailles, numéros, secteurs perdus ou en double), jamais seulement par SQDOS.
+- Une suite au hasard, reproductible, d'au moins 500 opérations (créer, agrandir, effacer, renommer, copier) sur deux disquettes, comparée à un modèle tenu par le programme d'essai ; contrôle complet à chaque pas.
+- Coupure : arrêter la machine à chaque écriture de secteur d'une création, d'un effacement et d'un remplacement ; la disquette doit rester lisible et ses autres fichiers intacts.
+- Disquettes pleine, protégée, à une face, en simple densité, répertoire plein, place libre abîmée, disquette changée entre deux commandes.
+- Une disquette faite par FORMAT est comparée à celle de `disque.c`, puis reçoit le système par COPY et LINK, et démarre.
+- Contre-épreuves pour chacun de ces points.
