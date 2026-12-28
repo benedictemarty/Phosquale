@@ -9,6 +9,8 @@ ok aide "$P" --help
 ok "copie d'écran et son" "$P" -n --boot-rom -f 20 --screenshot "$T/a.ppm" --audio-wav "$T/a.wav"
 ok "taille de la copie" [ "$(wc -c < "$T/a.ppm")" -eq 196623 ]
 ok "son écrit" [ "$(wc -c < "$T/a.wav")" -gt 35000 ]
+ok "moniteur libre" "$P" -n --rom libre -f 150 --screenshot "$T/l.ppm"
+ok "moniteur libre, titre affiché" [ "$(cksum < "$T/l.ppm")" != "$(cksum < "$T/a.ppm")" ]
 ko "ROM absente" "$P" -n -r "$T/rien"
 head -c 100 /dev/zero > "$T/court"
 ko "ROM trop courte" "$P" -n -r "$T/court"

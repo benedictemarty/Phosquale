@@ -13,7 +13,7 @@
 #include "wd1770.h"
 #include <stddef.h>
 
-#define PHOSQUALE_VERSION "0.9.1"
+#define PHOSQUALE_VERSION "0.10.0"
 #define CPU_HZ 875000u                     /* quartz de 14 MHz / 4 sur EXTAL, divisé par 4 dans le 6809 */
 #define FRAME_CYCLES (EF_LINE * EF_LINES / 2)
 #define AUDIO_RATE 44100
@@ -87,4 +87,6 @@ bool squale_type(squale_t *m, const char *text);
 void type_tick(squale_t *m);
 
 void bootrom_build(uint8_t rom[0x1000]);
+extern const uint8_t open_rom[0x2000];       /* moniteur libre, assemblé depuis rom/moniteur.asm */
+void squale_open_rom(squale_t *m);           /* le met en place */
 #endif

@@ -97,8 +97,15 @@ static void test_media(void)
     menu_key(&n, K_DEL); CHECK(n.open && !m->cart && !*c.cart);
     for (int i = 0; i < 20; i++) squale_frame(m);                               /* sans cartouche, la machine tourne */
     /* moniteur */
-    take(I_ROM, 1); CHECK(!n.open && !strcmp(c.rom, "roms/sqmon_x.bin") && !m->internal && m->rom[0] == 0x12);
-    at(I_ROM); menu_key(&n, K_DEL); CHECK(n.error && !strcmp(c.rom, "roms/sqmon_x.bin") && m->rom[0] == 0x12);     /* pas de moniteur par défaut ici */
+    take(I_ROM, 4); CHECK(!n.open && !strcmp(c.rom, "roms/sqmon_x.bin") && !m->internal && m->rom[0] == 0x12 && !strcmp(media_rom_name(m, &c), "sqmon_x.bin"));
+    at(I_ROM); menu_key(&n, K_ENTER); CHECK_EQ(n.file, 4); CHECK_EQ(n.nfiles, 4); menu_draw(&n, rgb);               /* deux intégrées, deux fichiers */
+    menu_key(&n, K_HOME); menu_key(&n, K_DOWN); menu_key(&n, K_ENTER);
+    CHECK(!n.open && !strcmp(c.rom, ROM_OPEN) && !m->internal && m->rom_banked && !memcmp(m->rom, open_rom, sizeof m->rom));
+    CHECK(config_save(&c, "rom.cfg")); config_t d; config_init(&d); CHECK(config_load(&d, "rom.cfg") && !strcmp(d.rom, ROM_OPEN));
+    take(I_ROM, 2); CHECK(m->internal && !m->rom_banked && !strcmp(c.rom, ROM_BOOT)); at(I_ROM); menu_draw(&n, rgb);
+    menu_key(&n, K_DEL); CHECK(!n.error && !*c.rom && !memcmp(m->rom, open_rom, sizeof m->rom));                    /* pas d'original ici : le libre */
+    char msg0[MSG_CAP]; CHECK(!media_rom(m, &c, "roms/a.rom", msg0) && !*c.rom && !memcmp(m->rom, open_rom, sizeof m->rom));
+    CHECK(media_drop(m, &c, "rom/moniteur_y.bin", msg0) && !strcmp(c.rom, "rom/moniteur_y.bin") && m->rom[0] == 0x34);
     /* cassette */
     at(I_PLAY); menu_key(&n, K_ENTER); CHECK(n.error && !m->playing);
     take(I_TAPE, 1); CHECK(n.open && !n.browsing && m->tape.len && !strcmp(c.tape, "cassettes/k.wav"));
@@ -159,9 +166,9 @@ static void test_draw(void)
 
 int main(void)
 {
-    if (system("rm -rf build/menu-test && mkdir -p build/menu-test && cd build/menu-test && mkdir roms cassettes disquettes") || chdir("build/menu-test")) return 1;
+    if (system("rm -rf build/menu-test && mkdir -p build/menu-test && cd build/menu-test && mkdir roms rom cassettes disquettes") || chdir("build/menu-test")) return 1;
     file("roms/a.rom", 300, 0xAA); file("roms/b.bin", 0x10000, 0xBB); file("roms/gros.rom", 0x10001, 1); file("roms/charset_x.rom", 480, 0);
-    file("roms/sqmon_x.bin", 0x1000, 0x12); file("roms/z.imd", 10, 1);
+    file("roms/sqmon_x.bin", 0x1000, 0x12); file("rom/moniteur_y.bin", 0x2000, 0x34); file("roms/z.imd", 10, 1);
     tape("cassettes/k.wav"); disk("disquettes/a.imd"); disk("disquettes/b.imd");
     if (!(m = calloc(1, sizeof *m))) return 1;
     squale_init(m);

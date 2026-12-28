@@ -5,6 +5,8 @@
 #include "squale.h"
 
 #define DEFAULT_ROM "roms/sqmon_2r1.bin"
+#define ROM_OPEN "libre"                   /* à la place d'un fichier : moniteur libre intégré */
+#define ROM_BOOT "amorcage"                /* de même : ROM d'amorçage maison */
 #define PRINT_DIR "impressions"
 enum { LINE_CAP = 64, PATH_CAP = 512, MSG_CAP = 320 };
 
@@ -20,7 +22,10 @@ bool config_load(config_t *c, const char *path);             /* écarte ce qui e
 bool config_save(const config_t *c, const char *path);
 
 /* Mise en place, ou retrait si path vaut NULL. msg reçoit le résultat, à montrer. En cas d'échec, rien ne change. */
-bool media_rom(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);
+bool media_rom(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);     /* NULL : DEFAULT_ROM, sinon ROM_OPEN */
+bool media_set_rom(squale_t *m, const char *path);           /* de même, sans relancer la machine */
+bool media_is_rom(const char *path);       /* fichier nommé sqmon... ou moniteur..., de 4 ou 8 Kio */
+const char *media_rom_name(const squale_t *m, const config_t *c);          /* celui qui est en place */
 bool media_cart(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);    /* réinitialise la machine */
 bool media_tape(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);
 bool media_disk(squale_t *m, config_t *c, int drive, const char *path, char msg[MSG_CAP]);

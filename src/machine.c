@@ -235,6 +235,13 @@ bool squale_load_rom(squale_t *m, const char *path)
     return ok;
 }
 
+void squale_open_rom(squale_t *m)
+{
+    memcpy(m->rom, open_rom, sizeof m->rom);
+    m->rom_banked = true;
+    m->internal = false;
+}
+
 bool squale_load_charset(squale_t *m, const char *path)
 {
     size_t n;

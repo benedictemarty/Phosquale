@@ -30,7 +30,7 @@ bool config_load(config_t *c, const char *path)
                   : !strcmp(l, "disquette_1") ? c->disk[0] : !strcmp(l, "disquette_2") ? c->disk[1] : NULL;
         if (dst) {
             if (!*v || strlen(v) >= PATH_CAP) continue;
-            if (access(v, R_OK)) fprintf(stderr, "%s : %s introuvable, ignoré\n", path, v);
+            if (access(v, R_OK) && !(dst == c->rom && (!strcmp(v, ROM_OPEN) || !strcmp(v, ROM_BOOT)))) fprintf(stderr, "%s : %s introuvable, ignoré\n", path, v);
             else strcpy(dst, v);
         } else if (!strcmp(l, "cassette_rapide")) c->turbo = yes;
         else if (!strcmp(l, "disquettes_protegees")) c->protect = yes;
@@ -76,13 +76,39 @@ void media_restart(squale_t *m)
     squale_reset(m);
 }
 
+bool media_set_rom(squale_t *m, const char *path)
+{
+    if (!path && squale_load_rom(m, DEFAULT_ROM)) return true;
+    if (!path || !strcmp(path, ROM_OPEN)) { squale_open_rom(m); return true; }
+    if (strcmp(path, ROM_BOOT)) return squale_load_rom(m, path);
+    memset(m->rom, 0xFF, sizeof m->rom);
+    bootrom_build(m->rom);
+    m->rom_banked = false;
+    return m->internal = true;
+}
+
+const char *media_rom_name(const squale_t *m, const config_t *c)
+{
+    if (m->internal) return "ROM d'amorçage maison";
+    if (m->rom_banked && !memcmp(m->rom, open_rom, sizeof m->rom)) return "SQLMON 2026.1, moniteur libre";
+    const char *p = *c->rom ? c->rom : DEFAULT_ROM, *s = strrchr(p, '/');
+    return s ? s + 1 : p;
+}
+
+bool media_is_rom(const char *path)
+{
+    struct stat s;
+    const char *b = strrchr(path, '/');
+    b = b ? b + 1 : path;
+    return (!strncasecmp(b, "sqmon", 5) || !strncasecmp(b, "moniteur", 8)) && !stat(path, &s) && S_ISREG(s.st_mode) && (s.st_size == 0x1000 || s.st_size == 0x2000);
+}
+
 bool media_rom(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])
 {
-    const char *p = path ? path : DEFAULT_ROM;
-    if (!squale_load_rom(m, p)) return say(msg, false, "Moniteur refusé (4 ou 8 Kio attendus) : ", p);
+    if (!media_set_rom(m, path)) return say(msg, false, "Moniteur refusé (4 ou 8 Kio attendus) : ", path);
     keep(c->rom, path);
     media_restart(m);
-    return say(msg, true, "Moniteur : ", p);
+    return say(msg, true, "Moniteur : ", media_rom_name(m, c));
 }
 
 bool media_cart(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])
@@ -170,5 +196,5 @@ bool media_drop(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])
     const char *e = strrchr(path, '.');
     if (e && !strcasecmp(e, ".wav")) return media_tape(m, c, path, msg);
     if (e && (!strcasecmp(e, ".dsk") || !strcasecmp(e, ".imd"))) return media_disk(m, c, 0, path, msg);
-    return media_cart(m, c, path, msg);
+    return media_is_rom(path) ? media_rom(m, c, path, msg) : media_cart(m, c, path, msg);
 }

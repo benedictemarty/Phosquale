@@ -59,8 +59,8 @@ static bool wanted(int item, const char *path)
     if (item == I_STATE) return !strcasecmp(dot, ".sqs");
     if (item == I_DISK1 || item == I_DISK2) return !strcasecmp(dot, ".dsk") || !strcasecmp(dot, ".imd");
     if (strcasecmp(dot, ".rom") && strcasecmp(dot, ".bin")) return false;
-    if (!strncasecmp(b, "sqmon", 5)) return item == I_ROM && (s.st_size == 0x1000 || s.st_size == 0x2000);
-    return item == I_CART && strncasecmp(b, "charset", 7) && s.st_size > 0 && s.st_size <= 0x10000;
+    if (item == I_ROM || !strncasecmp(b, "sqmon", 5)) return item == I_ROM && media_is_rom(path);
+    return item == I_CART && !media_is_rom(path) && strncasecmp(b, "charset", 7) && s.st_size > 0 && s.st_size <= 0x10000;
 }
 
 static int by_name(const void *a, const void *b)
@@ -90,17 +90,19 @@ static void scan(menu_t *n, const char *name)
 
 static void browse(menu_t *n)
 {
-    static const char *const dirs[] = {"cartouches", "cassettes", "disquettes", "roms", STATE_DIR, "."};
+    static const char *const dirs[] = {"cartouches", "cassettes", "disquettes", "roms", "rom", STATE_DIR, "."};
     char own[PATH_CAP];
     const char *now = n->cursor == I_STATE ? "" : path_of(n->c, n->cursor);
     bool seen = false;
     n->nfiles = n->file = n->top = 0;
+    int fixed = n->cursor == I_ROM ? 2 : 0;                   /* les deux ROM intégrées, en tête */
+    if (fixed) { strcpy(n->files[0], ROM_OPEN); strcpy(n->files[1], ROM_BOOT); n->nfiles = fixed; }
     snprintf(own, sizeof own, "%s", now);
     char *slash = strrchr(own, '/');       /* et le dossier du fichier déjà en place */
     if (slash) slash[slash == own] = 0; else strcpy(own, ".");
     for (size_t i = 0; i < sizeof dirs / sizeof *dirs; i++) { scan(n, dirs[i]); seen |= !strcmp(own, dirs[i]); }
     if (!seen) scan(n, own);
-    qsort(n->files, (size_t)n->nfiles, sizeof *n->files, by_name);
+    qsort(n->files + fixed, (size_t)(n->nfiles - fixed), sizeof *n->files, by_name);
     for (int i = 0; i < n->nfiles; i++) if (!strcmp(n->files[i], now)) n->file = i + 1;
     clamp(n);
     n->browsing = true;
@@ -265,7 +267,7 @@ static void file_line(const menu_t *n, grid_t *g, int y, int item, const char *l
 
 static void draw_browser(const menu_t *n, grid_t *g)
 {
-    const char *title = n->cursor == I_ROM ? "Choisir un moniteur" : n->cursor == I_CART ? "Choisir une cartouche" : n->cursor == I_TAPE ? "Choisir une cassette"
+    const char *title = n->cursor == I_ROM ? "Choisir la ROM" : n->cursor == I_CART ? "Choisir une cartouche" : n->cursor == I_TAPE ? "Choisir une cassette"
                       : n->cursor == I_STATE ? "Instantanés" : n->cursor == I_DISK1 ? "Choisir la disquette 1" : "Choisir la disquette 2";
     char t[80];
     snprintf(t, sizeof t, "%s (%d)", title, n->nfiles);
@@ -274,11 +276,12 @@ static void draw_browser(const menu_t *n, grid_t *g)
         int y = 5 + i - n->top;
         bool sel = i == n->file;
         uint8_t at = A(sel ? BLACK : i ? WHITE : YELLOW, sel ? CYAN : NAVY);
-        const char *p = i ? n->files[i - 1] : n->cursor == I_ROM ? "Moniteur par défaut" : n->cursor == I_STATE ? "Enregistrer un nouvel instantané" : "Retirer", *b = base(p);
+        const char *p = i ? n->files[i - 1] : n->cursor == I_ROM ? "Par défaut : l'original, à défaut le libre" : n->cursor == I_STATE ? "Enregistrer un nouvel instantané" : "Retirer", *b = base(p);
+        if (i && n->cursor == I_ROM) b = !strcmp(p, ROM_OPEN) ? "SQLMON 2026.1, moniteur libre intégré" : !strcmp(p, ROM_BOOT) ? "ROM d'amorçage maison, cartouches seulement" : b;
         fill(g, y, 3, COLS - 6, at);
         if (sel) g->ch[y][4] = FONT_TRI_R;
         put(g, y, 6, 50, at, b);
-        if (i && b > p) { snprintf(t, sizeof t, "%.*s", (int)(b - p - 1 > 16 ? 16 : b - p - 1), p); put(g, y, 58, 16, at, t); }
+        if (i && strchr(p, '/')) { snprintf(t, sizeof t, "%.*s", (int)(b - p - 1 > 16 ? 16 : b - p - 1), p); put(g, y, 58, 16, at, t); }
     }
     if (!n->nfiles && n->cursor == I_STATE) put(g, 7, 6, 70, A(CYAN, NAVY), "Aucun instantané dans " STATE_DIR "/ ni dans le dossier courant.");
     else if (!n->nfiles) {
@@ -293,7 +296,7 @@ static void draw_main(const menu_t *n, grid_t *g)
     const squale_t *m = n->m;
     char t[80];
     box(g, 3, 4, "Machine");
-    line(n, g, 4, I_ROM, "Moniteur", m->internal ? YELLOW : GREEN, *c->rom ? base(c->rom) : m->internal ? "ROM d'amorçage maison" : base(DEFAULT_ROM), "relance la machine");
+    line(n, g, 4, I_ROM, "ROM", m->internal ? YELLOW : GREEN, media_rom_name(m, c), "relance la machine");
     file_line(n, g, 5, I_CART, "Cartouche", c->cart, "relance la machine");
     box(g, 8, 8, "Cassette et disquettes");
     file_line(n, g, 9, I_TAPE, "Cassette", c->tape, "");

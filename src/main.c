@@ -14,8 +14,8 @@ static void usage(void)
 {
     puts("Phosquale " PHOSQUALE_VERSION " - émulateur du Squale d'Apollo 7\n"
          "Usage : phosquale [options]\n"
-         "  -r, --rom FICHIER       moniteur, 4 ou 8 Kio (défaut : roms/sqmon_2r1.bin, sinon ROM d'amorçage maison)\n"
-         "      --boot-rom          ROM d'amorçage maison, même si le moniteur est présent\n"
+         "  -r, --rom FICHIER       moniteur, 4 ou 8 Kio, ou « libre » (défaut : roms/sqmon_2r1.bin, sinon le moniteur libre)\n"
+         "      --boot-rom          ROM d'amorçage maison, pour cartouches seulement\n"
          "      --charset FICHIER   caractères de l'EF9365, 480 octets (défaut : roms/charset_ef9365.rom)\n"
          "  -c, --cart FICHIER      cartouche, 64 Kio au plus\n"
          "  -t, --tape FICHIER      cassette .wav ; taper E, sa lecture part seule\n"
@@ -130,9 +130,8 @@ int main(int argc, char **argv)
     if (scale) c.scale = (int)scale;
     c.turbo |= turbo;
     c.protect |= protect;
-    if (rom && !squale_load_rom(m, rom)) { fprintf(stderr, "ROM refusée (4 ou 8 Kio attendus) : %s\n", rom); goto out; }
-    if (!rom && !boot) squale_load_rom(m, "roms/sqmon_2r1.bin");
-    if (m->internal) fputs("Moniteur d'origine absent : ROM d'amorçage maison, cartouches seulement\n", stderr);
+    if (rom && !media_set_rom(m, rom)) { fprintf(stderr, "ROM refusée (4 ou 8 Kio attendus) : %s\n", rom); goto out; }
+    if (!rom && !boot) media_set_rom(m, NULL);
     if (charset && !squale_load_charset(m, charset)) { fprintf(stderr, "Jeu de caractères refusé (480 octets attendus) : %s\n", charset); goto out; }
     if (!charset && !squale_load_charset(m, "roms/charset_ef9365.rom")) fputs("Caractères de l'EF9365 absents : dessin de remplacement\n", stderr);
     if (cart && !squale_load_cart(m, cart)) { fprintf(stderr, "Cartouche refusée (64 Kio au plus) : %s\n", cart); goto out; }
