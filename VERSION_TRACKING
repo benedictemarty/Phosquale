@@ -50,3 +50,4 @@
 0.32.0  2026-12-29  Cartouche de démonstration, petites lettres, tracés perdus après le bord droit corrigés
 0.33.0  2026-12-29  SQLMON 2026.8 : motifs (SWI 36) tracés en vecteurs courts, aussi vite que le moniteur d'origine
 0.34.0  2026-12-29  Menu F1 : parcourir tous les dossiers et lecteurs de la machine
+0.34.1  2026-12-29  Caractères de l'EF9365 trouvés aussi à côté du programme

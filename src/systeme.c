@@ -19,6 +19,8 @@ void system_start(int argc, char **argv)
     for (int i = 1; i < argc; i++) if (strcmp(argv[i - 1], "--type-keys") && strncmp(argv[i], "--type-keys=", 12)) system_path(argv[i]);
 }
 
+static bool system_exe(char *path, size_t cap) { DWORD k = GetModuleFileNameA(NULL, path, (DWORD)cap); system_path(path); return k && k < cap; }
+
 bool system_replace(const char *from, const char *to) { return MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH); }
 void system_folder(const char *path) { _mkdir(path); }
 unsigned system_drives(void) { return GetLogicalDrives(); }
@@ -42,6 +44,14 @@ bool system_same(const char *a, const char *b)         /* st_ino vaut toujours 0
 
 void system_path(char *path) { (void)path; }
 void system_start(int argc, char **argv) { (void)argc; (void)argv; }
+static bool system_exe(char *path, size_t cap)
+{
+    ssize_t k = readlink("/proc/self/exe", path, cap);
+    if (k <= 0 || (size_t)k >= cap) return false;
+    path[k] = 0;
+    return true;
+}
+
 bool system_replace(const char *from, const char *to) { return !rename(from, to); }
 void system_folder(const char *path) { mkdir(path, 0777); }
 unsigned system_drives(void) { return 0; }
@@ -53,3 +63,11 @@ bool system_same(const char *a, const char *b)
     return !stat(a, &x) && !stat(b, &y) && x.st_dev == y.st_dev && x.st_ino == y.st_ino;
 }
 #endif
+
+bool system_beside(char *path, size_t cap, const char *name)
+{
+    char *slash = system_exe(path, cap) ? strrchr(path, '/') : NULL;
+    if (!slash || (size_t)(slash - path) + strlen(name) + 2 > cap) return false;
+    strcpy(slash + 1, name);
+    return true;
+}

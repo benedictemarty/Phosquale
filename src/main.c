@@ -17,7 +17,7 @@ static void usage(void)
          "Usage : phosquale [options]\n"
          "  -r, --rom FICHIER       moniteur, 4 ou 8 Kio, ou « libre » (défaut : roms/sqmon_2r1.bin, sinon le moniteur libre)\n"
          "      --boot-rom          ROM d'amorçage maison, pour cartouches seulement\n"
-         "      --charset FICHIER   caractères de l'EF9365, 480 octets (défaut : roms/charset_ef9365.rom)\n"
+         "      --charset FICHIER   caractères de l'EF9365, 480 octets (défaut : charset_ef9365.rom, cherché dans roms/, ici et à côté du programme)\n"
          "  -c, --cart FICHIER      cartouche, 64 Kio au plus\n"
          "  -t, --tape FICHIER      cassette .wav ; taper E, sa lecture part seule\n"
          "      --turbo-tape        accélère pendant la lecture de la cassette\n"
@@ -62,6 +62,16 @@ static void wav_header(FILE *f, uint32_t samples)
     fputs("RIFF", f); put32(f, 36 + samples * 2); fputs("WAVEfmt ", f);
     put32(f, 16); put32(f, 1 | (1 << 16)); put32(f, AUDIO_RATE); put32(f, AUDIO_RATE * 2); put32(f, 2 | (16 << 16));
     fputs("data", f); put32(f, samples * 2);
+}
+
+#define CHARSET "charset_ef9365.rom"
+static bool find_charset(squale_t *m)      /* dans roms/ puis ici, d'abord du dossier courant, ensuite de celui du programme */
+{
+    static const char *const names[] = {"roms/" CHARSET, CHARSET};
+    char p[PATH_CAP];
+    for (int i = 0; i < 2; i++) if (squale_load_charset(m, names[i])) return true;
+    for (int i = 0; i < 2; i++) if (system_beside(p, sizeof p, names[i]) && squale_load_charset(m, p)) return true;
+    return false;
 }
 
 int main(int argc, char **argv)
@@ -135,7 +145,7 @@ int main(int argc, char **argv)
     if (rom && !media_set_rom(m, rom)) { fprintf(stderr, "ROM refusée (4 ou 8 Kio attendus) : %s\n", rom); goto out; }
     if (!rom && !boot) media_set_rom(m, NULL);
     if (charset && !squale_load_charset(m, charset)) { fprintf(stderr, "Jeu de caractères refusé (480 octets attendus) : %s\n", charset); goto out; }
-    if (!charset && !squale_load_charset(m, "roms/charset_ef9365.rom")) fputs("Caractères de l'EF9365 absents : dessin de remplacement\n", stderr);
+    if (!charset && !find_charset(m)) fputs("Caractères de l'EF9365 absents : dessin de remplacement. Mettre " CHARSET " (480 octets) à côté du programme pour les avoir\n", stderr);
     if (cart && !squale_load_cart(m, cart)) { fprintf(stderr, "Cartouche refusée (64 Kio au plus) : %s\n", cart); goto out; }
     if (tape && !squale_load_tape(m, tape)) { fprintf(stderr, "Cassette refusée (WAV, 8 ou 16 bits attendu) : %s\n", tape); goto out; }
     for (int i = 0; i < 2; i++) {

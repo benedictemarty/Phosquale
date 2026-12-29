@@ -21,6 +21,11 @@ essai() { n=$1; f=$2; shift 2
 mkdir -p "$T/menu/roms" "$T/menu/rom" "$T/menu/cassettes" "$T/menu/disquettes"
 wine "$M" "$(winepath -w "$T/menu")" 2>&1 | tr -d '\r' > "$T/menu.txt"
 grep -q '^menu : OK' "$T/menu.txt" && grep '^lecteurs' "$T/menu.txt" && echo "  menu F1 : OK" || { cat "$T/menu.txt"; rate "menu F1"; }
+# les caractères de l'EF9365, à côté de l'exécutable lancé d'un autre dossier
+mkdir -p "$T/à côté" "$T/ici"; cp "$W" "$T/à côté/phosquale.exe"
+absents() { (cd "$T/ici" && wine "$T/à côté/phosquale.exe" -n --rom libre -f 2 2>&1) | grep -c "EF9365 absents"; }
+a=$(absents); head -c 480 /dev/zero > "$T/à côté/charset_ef9365.rom"; b=$(absents)
+[ "$a$b" = 10 ] && echo "  caractères à côté du programme : OK" || rate "caractères à côté du programme ($a, $b)"
 essai invasion "son.wav i.sqs" -f 1500 --rom libre -c invasion.rom --audio-wav son.wav --save-state i.sqs
 essai reprise "" -f 300 --state i.sqs
 essai accents "Été.imd" -f 1500 --rom libre --disk "Été.imd"
