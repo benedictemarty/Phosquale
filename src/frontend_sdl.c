@@ -4,6 +4,8 @@
 #include "menu.h"
 #include "pads.h"
 #include "state.h"
+#include "systeme.h"
+#define SDL_MAIN_HANDLED                   /* main() reste celui de main.c, sous Windows aussi */
 #include <SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -86,6 +88,7 @@ int sdl_run(squale_t *m, config_t *c, const char *cfg_path)
     static menu_t menu;
     static uint8_t mrgb[MENU_W * MENU_H * 3];
     char msg[MSG_CAP];
+    SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) { fprintf(stderr, "SDL : %s\n", SDL_GetError()); return 1; }
     if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER)) fprintf(stderr, "Manettes indisponibles : %s\n", SDL_GetError());
     int rc = 1;
@@ -116,6 +119,7 @@ int sdl_run(squale_t *m, config_t *c, const char *cfg_path)
                 release_all(m);
             }
             if (e.type == SDL_DROPFILE) {
+                system_path(e.drop.file);
                 bool ok = media_drop(m, c, e.drop.file, msg);
                 fprintf(ok ? stdout : stderr, "%s\n", msg);
                 if (menu.open) { menu.error = !ok; strcpy(menu.msg, msg); }

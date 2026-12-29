@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 #include "pads.h"
+#include <stdio.h>
 
 #define SEUIL 12000
 

@@ -2,6 +2,7 @@
 #include "config.h"
 #include "debug.h"
 #include "state.h"
+#include "systeme.h"
 #include <getopt.h>
 #include <signal.h>
 #include <stdio.h>
@@ -77,6 +78,7 @@ int main(int argc, char **argv)
     bool headless = false, boot = false, turbo = false, debug = false, protect = false;
     long frames = 500, type_at = 100, scale = 0;
     int o, rc = 1, pen[2] = {-1, -1};
+    system_start(argc, argv);
     while ((o = getopt_long(argc, argv, "r:c:t:dnf:hV", opts, NULL)) != -1) {
         bool ok = true;
         switch (o) {

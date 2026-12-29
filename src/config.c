@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 #include "config.h"
+#include "systeme.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -171,9 +172,8 @@ void media_protect(squale_t *m, const config_t *c)
 bool media_disk(squale_t *m, config_t *c, int drive, const char *path, char msg[MSG_CAP])
 {
     const disk_t *other = m->fdc.disk[!drive];
-    struct stat a, b;
     char note[MSG_CAP];
-    if (path && other && other->path && !stat(path, &a) && !stat(other->path, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino)
+    if (path && other && other->path && system_same(path, other->path))
         return say(msg, false, "Cette disquette est déjà dans l'autre lecteur", "");
     disk_t *test = path ? disk_open(path) : NULL;
     if (path && !test) return say(msg, false, "Disquette refusée (.dsk ou .imd attendu) : ", path);

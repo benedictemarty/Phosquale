@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 #include "disk.h"
+#include "systeme.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -208,7 +209,7 @@ bool disk_save(disk_t *d, const char *path)
     FILE *f = fopen(tmp, "wb");
     bool ok = f && (dsk ? save_dsk(d, f) : save_imd(d, f));
     if (f && fclose(f)) ok = false;
-    if (ok) ok = !rename(tmp, path);
+    if (ok) ok = system_replace(tmp, path);
     if (f && !ok) remove(tmp);
     free(tmp);
     if (ok) d->dirty = false;

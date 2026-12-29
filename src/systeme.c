@@ -1,0 +1,48 @@
+/* SPDX-License-Identifier: EUPL-1.2 */
+#include "systeme.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+#include <io.h>
+#include <windows.h>
+
+void system_path(char *path) { for (; *path; path++) if (*path == '\\') *path = '/'; }
+
+void system_start(int argc, char **argv)
+{
+    SetConsoleOutputCP(CP_UTF8);
+    /* --type-keys garde ses \n ; toutes les autres valeurs sont des chemins, des nombres ou une adresse */
+    for (int i = 1; i < argc; i++) if (strcmp(argv[i - 1], "--type-keys") && strncmp(argv[i], "--type-keys=", 12)) system_path(argv[i]);
+}
+
+bool system_replace(const char *from, const char *to) { return MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH); }
+void system_folder(const char *path) { _mkdir(path); }
+
+bool system_same(const char *a, const char *b)         /* st_ino vaut toujours 0 sous Windows */
+{
+    BY_HANDLE_FILE_INFORMATION x[2];
+    const char *p[2] = {a, b};
+    for (int i = 0; i < 2; i++) {
+        HANDLE h = CreateFileA(p[i], 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h == INVALID_HANDLE_VALUE) return false;
+        bool ok = GetFileInformationByHandle(h, &x[i]);
+        CloseHandle(h);
+        if (!ok) return false;
+    }
+    return x[0].dwVolumeSerialNumber == x[1].dwVolumeSerialNumber && x[0].nFileIndexHigh == x[1].nFileIndexHigh && x[0].nFileIndexLow == x[1].nFileIndexLow;
+}
+#else
+void system_path(char *path) { (void)path; }
+void system_start(int argc, char **argv) { (void)argc; (void)argv; }
+bool system_replace(const char *from, const char *to) { return !rename(from, to); }
+void system_folder(const char *path) { mkdir(path, 0777); }
+
+bool system_same(const char *a, const char *b)
+{
+    struct stat x, y;
+    return !stat(a, &x) && !stat(b, &y) && x.st_dev == y.st_dev && x.st_ino == y.st_ino;
+}
+#endif

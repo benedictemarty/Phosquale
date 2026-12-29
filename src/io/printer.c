@@ -3,6 +3,7 @@
  * Matricielle : x en 1/720 de pouce, y en 1/432, papier à 216 points par pouce. */
 #include "printer.h"
 #include "font.h"
+#include "systeme.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,7 +75,7 @@ static void folder(const char *path)       /* crée le dossier du fichier, sur u
     char d[512];
     snprintf(d, sizeof d, "%s", path);
     char *s = strrchr(d, '/');
-    if (s && s > d) { *s = 0; mkdir(d, 0777); }
+    if (s && s > d) { *s = 0; system_folder(d); }
 }
 
 static void fail(printer_t *p, const char *path)

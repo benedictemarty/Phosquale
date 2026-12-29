@@ -9,7 +9,7 @@ ifdef SANITIZE
 override CFLAGS += -fsanitize=address,undefined -fno-sanitize-recover=all
 LDFLAGS += -fsanitize=address,undefined
 endif
-CORE := src/machine.c src/bootrom.c src/cpu/m6809.c src/video/ef9365.c src/audio/ay8910.c src/io/pia6821.c src/io/keyboard.c src/io/acia6850.c src/storage/tape.c src/storage/disk.c src/storage/state.c src/io/modem.c src/io/printer.c src/io/png.c src/io/wd1770.c src/debug/disasm.c src/debug/debug.c src/config.c src/ui/menu.c build/moniteur.c
+CORE := src/systeme.c src/machine.c src/bootrom.c src/cpu/m6809.c src/video/ef9365.c src/audio/ay8910.c src/io/pia6821.c src/io/keyboard.c src/io/acia6850.c src/storage/tape.c src/storage/disk.c src/storage/state.c src/io/modem.c src/io/printer.c src/io/png.c src/io/wd1770.c src/debug/disasm.c src/debug/debug.c src/config.c src/ui/menu.c build/moniteur.c
 APP := src/main.c
 ifeq ($(SDL2),1)
 APP += src/frontend_sdl.c src/pads_sdl.c
@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_rom_libre
 
-.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos travail test_sqdos test-sqdos-long test-sqdos-origine contre-dos dist dist-squale tests test-cli test-rom test-libre clean FORCE $(TESTS)
+.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos travail test_sqdos test-sqdos-long test-sqdos-origine contre-dos dist dist-squale windows test-windows tests test-cli test-rom test-libre clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -211,6 +211,16 @@ dist: phosquale dos cartouches/invasion.rom
 	for f in INSTALL.txt NOTICE.txt desc.yaml; do sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/$$f > $D/phosquale/$$f; done
 	sh tests/test_paquet.sh $D/phosquale
 	mkdir -p $D/couvertures && python3 paquet/couverture.py $D/couvertures/phosquale.png PHOSQUALE "Apollo 7 Squale emulator" paquet/images/phosquale.jpg paquet/images/squale.png 10 74
+# exécutable pour Windows, d'un seul fichier : make windows WINSDL=dossier x86_64-w64-mingw32 de SDL2-devel
+WINCC ?= x86_64-w64-mingw32-gcc
+WINDRES ?= x86_64-w64-mingw32-windres
+windows: build/moniteur.c
+	@mkdir -p build/windows
+	$(WINDRES) -Ipaquet paquet/windows.rc build/windows/manifeste.o
+	$(WINCC) -O2 -std=gnu11 -D__USE_MINGW_ANSI_STDIO=1 -Wall -Wextra -Iinclude -I$(WINSDL)/include/SDL2 -DHAVE_SDL2 -s -static -o build/windows/phosquale.exe $(CORE) $(APP) build/windows/manifeste.o $(WINSDL)/lib/libSDL2.a -lws2_32 -lpthread -lm -ldinput8 -ldxguid -ldxerr8 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lshell32 -lsetupapi -lversion -luuid
+# compare l'exécutable Windows, sous Wine, à la version Linux
+test-windows: phosquale windows cartouches/invasion.rom supports
+	sh tests/test_windows.sh ./phosquale build/windows/phosquale.exe
 # les programmes du Squale lui-même, un dossier chacun dans build/paquet/squale
 dist-squale: phosquale dos supports cartouches/invasion.rom rom/moniteur.bin
 	rm -rf $D/squale && mkdir -p $D/squale/invasion-squale $D/squale/sqdos $D/squale/sqlmon

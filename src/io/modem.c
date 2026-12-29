@@ -1,26 +1,47 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 /* V23, côté terminal : 75 bauds à l'émission, 1 200 à la réception ; 7 bits et parité paire sur la ligne, comme le Minitel.
- * La recherche du nom et la connexion se font dans un fil à part, qui rend la prise réseau par une paire de prises. */
+ * La recherche du nom et la connexion se font dans un fil à part ; « state » dit lequel des deux, fil ou émulateur, libère l'appel. */
 #include "modem.h"
 #include <errno.h>
-#include <netdb.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#define MSG_NOSIGNAL 0
+#define SOCK_CLOEXEC 0
+static void hang(int fd) { closesocket((SOCKET)fd); }
+static bool again(void) { int e = WSAGetLastError(); return e == WSAEWOULDBLOCK || e == WSAEINTR; }
+static bool no_wait(int fd) { u_long on = 1; return !ioctlsocket((SOCKET)fd, FIONBIO, &on); }
+static bool network_ready(void) { static int ready = -1; WSADATA w; if (ready < 0) ready = !WSAStartup(MAKEWORD(2, 2), &w); return ready; }
+#else
+#include <fcntl.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
+static void hang(int fd) { close(fd); }
+static bool again(void) { return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR; }
+static bool no_wait(int fd) { return !fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK); }
+static bool network_ready(void) { return true; }
+#endif
 
 enum { CPU = 875000, TICK = 875, CARRIER_LEAD = CPU / 2, TIMEOUT = 15 };
+
+enum { CALL_RUNS, CALL_DONE, CALL_LEFT };  /* en cours, réponse prête, abandonné */
+typedef struct { atomic_int state; int fd; char host[256], port[8]; } call_t;
 
 struct modem {
     char host[256], port[8];
     line_t state;
     bool taken;
-    int fd, job;                           /* -1 : aucune ; job : réponse du fil d'appel */
+    int fd;                                /* -1 : aucune */
+    call_t *job;                           /* appel en cours */
     uint32_t wait;                         /* cycles avant la prochaine visite du réseau */
     uint32_t lead;                         /* porteuse seule, avant le premier caractère */
     uint16_t rx, tx;                       /* trame en cours, bit suivant en bas */
@@ -32,8 +53,6 @@ struct modem {
 
 /* ---------- appel ---------- */
 
-typedef struct { int reply; char host[256], port[8]; } call_t;
-
 static void *call(void *arg)
 {
     call_t *c = arg;
@@ -41,65 +60,69 @@ static void *call(void *arg)
     int fd = -1;
     if (!getaddrinfo(c->host, c->port, &hints, &list))
         for (struct addrinfo *a = list; a && fd < 0; a = a->ai_next) {
-            struct timeval t = {TIMEOUT, 0};
             int now = 1;
-            fd = socket(a->ai_family, a->ai_socktype | SOCK_CLOEXEC, a->ai_protocol);
+            fd = (int)socket(a->ai_family, a->ai_socktype | SOCK_CLOEXEC, a->ai_protocol);
             if (fd < 0) continue;
+#ifndef _WIN32                             /* Windows garde son propre délai de connexion */
+            struct timeval t = {TIMEOUT, 0};
             setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &t, sizeof t);
-            setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &now, sizeof now);      /* à 75 bauds, ne pas attendre pour grouper */
-            if (connect(fd, a->ai_addr, a->ai_addrlen)) { close(fd); fd = -1; }
+#endif
+            setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, (const char *)&now, sizeof now);      /* à 75 bauds, ne pas attendre pour grouper */
+            if (connect(fd, a->ai_addr, a->ai_addrlen) || !no_wait(fd)) { hang(fd); fd = -1; }
         }
     if (list) freeaddrinfo(list);
-    if (send(c->reply, &fd, sizeof fd, MSG_NOSIGNAL) != sizeof fd && fd >= 0) close(fd);
-    close(c->reply);
-    free(c);
+    c->fd = fd;
+    if (atomic_exchange(&c->state, CALL_DONE) == CALL_LEFT) {
+        if (fd >= 0) hang(fd);
+        free(c);
+    }
     return NULL;
 }
 
 static void dial(modem_t *m)
 {
-    int pair[2];
     pthread_t thread;
     call_t *c = calloc(1, sizeof *c);
     m->state = LINE_FAILED;
-    if (!c || socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, pair)) { free(c); return; }
+    if (!c || !network_ready()) { free(c); return; }
     memcpy(c->host, m->host, sizeof c->host);
     memcpy(c->port, m->port, sizeof c->port);
-    c->reply = pair[1];
-    if (pthread_create(&thread, NULL, call, c)) { close(pair[0]); close(pair[1]); free(c); return; }
+    atomic_init(&c->state, CALL_RUNS);
+    c->fd = -1;
+    if (pthread_create(&thread, NULL, call, c)) { free(c); return; }
     pthread_detach(thread);
-    m->job = pair[0];
+    m->job = c;
     m->state = LINE_CALLING;
 }
 
 static void drop(modem_t *m, line_t why)
 {
-    if (m->fd >= 0) close(m->fd);
-    if (m->job >= 0) close(m->job);        /* le fil verra sa réponse refusée et fermera sa prise */
-    m->fd = m->job = -1;
+    if (m->fd >= 0) hang(m->fd);
+    if (m->job && atomic_exchange(&m->job->state, CALL_LEFT) == CALL_DONE) {               /* sinon le fil fera ce ménage */
+        if (m->job->fd >= 0) hang(m->job->fd);
+        free(m->job);
+    }
+    m->fd = -1;
+    m->job = NULL;
     m->state = why;
     m->pending = false;
     m->rx_n = m->tx_n = m->iac = 0;
 }
 
-static bool again(void) { return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR; }
-
 static void network(modem_t *m)            /* un millième de seconde s'est écoulé */
 {
     if (m->state == LINE_CALLING) {
-        int fd;
-        ssize_t n = recv(m->job, &fd, sizeof fd, MSG_DONTWAIT);
-        if (n < 0 && again()) return;
-        close(m->job);
-        m->job = -1;
-        if (n != sizeof fd || fd < 0) { m->state = LINE_FAILED; return; }
-        m->fd = fd;
+        if (atomic_load(&m->job->state) != CALL_DONE) return;
+        m->fd = m->job->fd;
+        free(m->job);
+        m->job = NULL;
+        if (m->fd < 0) { m->state = LINE_FAILED; return; }
         m->state = LINE_OPEN;
         m->lead = CARRIER_LEAD;
     }
     while (m->state == LINE_OPEN && !m->pending && !m->lead) {
         uint8_t v;
-        ssize_t n = recv(m->fd, &v, 1, MSG_DONTWAIT);
+        long n = (long)recv(m->fd, (char *)&v, 1, 0);
         if (n < 0 && again()) return;
         if (n <= 0) { if (!m->rx_n) drop(m, LINE_LOST); return; }            /* le dernier caractère finit d'abord */
         /* Telnet : FF FB à FE puis une option, ou FF et une commande. FF suivi d'autre chose est un DEL avec parité */
@@ -125,7 +148,7 @@ static uint16_t frame(uint8_t v)           /* départ, 7 bits, parité paire, ar
 
 static void sent(modem_t *m, uint8_t v)
 {
-    if (m->state == LINE_OPEN && send(m->fd, &v, 1, MSG_NOSIGNAL | MSG_DONTWAIT) < 0 && !again()) drop(m, LINE_LOST);
+    if (m->state == LINE_OPEN && send(m->fd, (const char *)&v, 1, MSG_NOSIGNAL) < 0 && !again()) drop(m, LINE_LOST);
 }
 
 static void transmit(modem_t *m, uint32_t cycles, bool txd)
@@ -199,7 +222,7 @@ modem_t *modem_open(const char *address)
 {
     modem_t *m = calloc(1, sizeof *m);
     if (!m) return NULL;
-    m->fd = m->job = -1;
+    m->fd = -1;
     if (split(address, m->host, m->port)) return m;
     free(m);
     return NULL;

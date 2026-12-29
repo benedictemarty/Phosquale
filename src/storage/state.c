@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 #include "state.h"
+#include "systeme.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -179,7 +180,7 @@ bool state_save(squale_t *m, const config_t *c, const char *path, char msg[MSG_C
     config_t names = *c;
     char tmp[PATH_CAP + 8];
     uint8_t head[HEAD];
-    if (!strncmp(path, STATE_DIR "/", sizeof STATE_DIR)) mkdir(STATE_DIR, 0777);
+    if (!strncmp(path, STATE_DIR "/", sizeof STATE_DIR)) system_folder(STATE_DIR);
     all(&io, m, &names);
     bool ok = io.ok && io.n < MAX_FILE && snprintf(tmp, sizeof tmp, "%s.tmp", path) < (int)sizeof tmp;
     FILE *f = ok ? fopen(tmp, "wb") : NULL;                  /* l'ancien fichier reste entier si l'écriture échoue */
@@ -190,7 +191,7 @@ bool state_save(squale_t *m, const config_t *c, const char *path, char msg[MSG_C
         for (int i = 0; i < 12; i++) head[4 + i] = (uint8_t)(v[i / 4] >> 8 * (i % 4));
         ok = fwrite(head, 1, HEAD, f) == HEAD && fwrite(io.d, 1, io.n, f) == io.n;
         ok = !fclose(f) && ok;
-        ok = ok && !rename(tmp, path);
+        ok = ok && system_replace(tmp, path);
         if (!ok) remove(tmp);
     }
     free(io.d);
