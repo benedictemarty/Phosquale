@@ -4,7 +4,7 @@
 ERRSEL  equ     $0F             ; unité absente
 ERRINT  equ     $10             ; introuvable
 ERRPROT equ     $40             ; protégée
-CHOIXF  equ     4               ; fonction qui place la tête sans plus
+CHOIXF  equ     5               ; fonction qui place la tête sans plus ; impaire : une écriture peut suivre, voir deplace
 
 * A = unité : Y = son bloc, ou C = 1 si elle n'existe pas. Garde X, U, perd D.
 bloc    cmpa    #3
@@ -36,9 +36,8 @@ dassoc  bsr     bloc
         ldx     #$4A10          ; vitesse 1, 10 et 16 secteurs
         bra     .range
 .cart   lda     #3
-        fcb     $8C             ; saute l'instruction suivante
+        fcb     $21             ; BRN : saute l'octet suivant
 .aucun  clra
-        nop
         clrb
         ldx     #0
         bra     .range
@@ -146,6 +145,7 @@ lecteurs fcb    8,4,2,1
 * SWI 13 : choisit l'unité A et revient en piste 0
 dzero   bsr     choisit
         ldb     #ERRSEL
+        stb     fonction        ; impair : attend le moteur, une écriture peut suivre
         lbcs    rendd
         clr     piste
         lda     ,y
@@ -214,9 +214,8 @@ acces   sta     fonction
         sta     4,y
         dec     essais
         bgt     .essai
-        fcb     $8C             ; garde B
+        fcb     $21             ; BRN : garde B
 bond    clrb
-        nop
 * Rend l'état B, et Z = 1 s'il est nul
 rendd   stb     2,u
         jmp     rendz
@@ -261,11 +260,16 @@ origine clra
         clr     4,y
         rts
 * Commande de déplacement A, à la vitesse de l'unité ; attend la fin. B = 0 ou ERRINT. Perd D, X.
-deplace ldb     2,y
+* Sans attendre que le moteur soit lancé (bit 3), sauf avant une écriture : une lecture ratée est refaite.
+deplace ldb     fonction
+        lsrb                    ; C = 1 : écriture ou formatage
+        ldb     2,y
         rolb
         rolb
-        rolb
-        andb    #3
+        rolb                    ; C en bit 2, vitesse en bits 1-0
+        andb    #7
+        subb    #4
+        andb    #$0B            ; bit 3 = 1 sauf pour écrire
         pshs    b
         ora     ,s+
         bsr     ordre
@@ -327,10 +331,7 @@ transfert
         bne     .octet
         decb
         bne     .att
-        lda     FDC
-        bita    #2
-        bne     .octet
-        lsra
+        lsra                    ; dernier état lu
         bcc     .fin
         leay    -1,y
         bne     .att
@@ -374,11 +375,11 @@ ecritoct ldb    ,x+
         bra     ecritoct
         setdp   VARS/256
 CPUMS   equ     875
-ordres  fcb     $80
+ordres  fcb     $88
         fdb     litoct
         fcb     $A0
         fdb     ecritoct
-        fcb     $80
+        fcb     $88
         fdb     veroct
         fcb     $F0
         fdb     ecritoct
@@ -394,7 +395,7 @@ cartou  lda     piste
         ldb     #ERRPROT
         bra     .rend
 * Bloc de 256 octets : secteur / 2 en piste 0, sinon 10 x piste + secteur - 8
-.lire   lda     piste
+.lire   tsta                    ; la piste
         bne     .autre
         ldb     secteur
         lsrb
@@ -406,19 +407,20 @@ cartou  lda     piste
         subd    #8
         tsta
         bne     .hors
-.compte equ     *
-        lda     fonction
+.compte lda     fonction
         bne     .bon
-        lda     #$3C            ; compteur à zéro
+        pshs    b
+        addb    rebours         ; C = 1 et B = 0 : c'est le bloc qui suit le dernier lu
+        bcc     .debut
+        beq     .ici
+.debut  lda     #$3C            ; compteur à zéro
         sta     CLAVCB
         lda     #$34
         sta     CLAVCB
-        tstb
+        ldb     ,s
         beq     .ici
-.page   lda     #64
+.page   lda     #128
 .saute  tst     CARTE
-        tst     CARTE
-        tst     CARTE
         tst     CARTE
         deca
         bne     .saute
@@ -429,7 +431,10 @@ cartou  lda     piste
         sta     ,x+
         decb
         bne     .octet
+        puls    b
+        comb
+        stb     rebours
 .bon    clrb
-        bra     .rend
+        fcb     $8C             ; saute l'instruction suivante
 .hors   ldb     #ERRINT
 .rend   jmp     rendd

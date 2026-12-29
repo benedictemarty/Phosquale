@@ -339,7 +339,7 @@ static void e_dessins(void)                                   /* à faire avant 
 static void e_texte(void)
 {
     demarre();
-    V(!strcmp(lis(1), "SQLMON 2026.3 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
+    V(!strcmp(lis(1), "SQLMON 2026.4 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
     V(lis(2)[0] == '*', "invite");
     V(point(0, 0) == FOND && point(255, 255) == FOND && point(255, 0) == FOND, "bords");
     regs(0x42, 0x24, 0x9999);
@@ -1238,7 +1238,7 @@ static void e_commandes(void)
     /* R, touche tenue */
     m->ram[0xEFE0] = 5; m->ram[0x4001] = 9;
     squale_type(m, "r"); images(9); for (int i = 0; i < 4 && m->type[m->type_pos]; i++) images(1); key_set(m, 1, 3, true); m->type[0] = 0; m->type_pos = 0; images(150);
-    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.3 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
+    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.4 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
     key_set(m, 1, 3, false); images(5);
     tape_("d"); images(20); V(ecran_dit("Disquette illisible"), "D sans carte"); V(lis(4)[0] == '*', "D : invite");
 }
@@ -1373,6 +1373,15 @@ static void e_disque(void)
         lit(29, 1, true); lit(31, 1, true);
         image_piste(0x7000, 0, 0, 1, 10, false); regs(0, 0, 0x7000); swi(0x17, MZ | MB, 6000000); V(z() && !r.b && !m->fdc.disk[u]->t[0][0]->dd && m->fdc.disk[u]->t[0][0]->count == 10, "17, piste 0");
     }
+    /* moteur arrêté : lire n'attend pas les six tours, écrire si, même après un déplacement */
+    choisit(0, true); lit(7, 7, true);
+    m->fdc.motor = false; long te = lit(9, 3, true); V(te < 4 * FDC_REV, "lecture, moteur arrêté : %ld cycles", te);
+    static const int avant_ecrire[] = {0, 0x13, 0x18};
+    for (int i = 0; i < 3; i++) {
+        lit(5, 3, true); m->fdc.motor = false; te = 0;                /* TAMPON garde le secteur : rien ne change sur la disquette */
+        if (avant_ecrire[i]) { regs(avant_ecrire[i] == 0x13 ? 0 : 5, 3, TAMPON); te = swi(avant_ecrire[i], MZ | MB, 20000000); }
+        regs(5, 3, TAMPON); te += swi(0x15, MZ | MB, 20000000); V(z() && te > 6 * FDC_REV, "écriture après %02X, moteur arrêté : %ld cycles", avant_ecrire[i], te);
+    }
     /* F113 */
     choisit(0, true); memset(m->ram + TAMPON, 0, 256); regs(7, 7, TAMPON); jsr(0xF113, MZ | MB | MMEM, 5000000); V(z() && !r.b && m->ram[TAMPON + 100] == motif(7, 7, 100), "F113");
     /* secteur 0 de la piste 0 */
@@ -1429,6 +1438,11 @@ static void e_cartouche(void)
     static const int blocs[][3] = {{0, 3, 1}, {0, 5, 2}, {1, 1, 3}, {1, 10, 12}, {2, 1, 13}, {25, 10, 252}};      /* SIR, répertoire et données de FLEX */
     for (int i = 0; i < 6; i++) lit_comme(blocs[i][0], blocs[i][1], true, blocs[i][2] / 10, blocs[i][2] % 10 + 1);
     lit_bloc(3, 11, true); lit_bloc(26, 3, true); lit_bloc(26, 4, false); V(r.b == 0x10, "cartouche, hors : %02X", r.b); lit_bloc(255, 10, false);
+    /* le bloc qui suit le dernier lu ne fait pas repartir du début ; tout autre, si, même quand un programme a déplacé le compteur */
+    lit_bloc(20, 1, true); regs(20, 2, TAMPON); long suite = swi(0x14, MZ | MB | MMEM, 5000000); V(z() && m->ram[TAMPON + 7] == motif(19, 5, 7) && suite < 8000, "secteur suivant : %ld cycles", suite);
+    regs(20, 10, TAMPON); suite = swi(0x14, MZ | MB | MMEM, 5000000); V(z() && suite < 8000 * 80, "secteur lointain : %ld cycles", suite);
+    lit_bloc(20, 10, true); lit_bloc(21, 1, true);
+    m->cart_addr = 0x1A00; lit_bloc(0, 5, true); m->cart_addr = 0x1A00; lit_bloc(20, 4, true); lit_bloc(25, 11, true); lit_bloc(26, 3, true); lit_bloc(0, 2, true);
     regs(3, 3, TAMPON); swi(0x15, MZ | MB, 5000000); V(!z() && r.b & 0x40, "écriture sur cartouche : %02X", r.b);
     regs(3, 3, 0x7000); swi(0x17, MZ | MB, 5000000); V(!z(), "formatage de cartouche");
     lit_bloc(3, 4, true); regs(1, 2, 3); swi(0x16, MZ | MB, 5000000); V(z() && !r.b, "16 sur cartouche"); regs(4, 4, 3); swi(0x18, MZ | MB, 5000000); V(z() && !r.b, "18 sur cartouche"); regs(0, 4, 3); swi(0x13, MZ | MB, 5000000); V(z() && !r.b, "13 sur cartouche");
@@ -1524,7 +1538,7 @@ static void e_colonnes(void)
     memcpy(m->ram + 0x3000, prog, 5); tape_("g3000"); V(!strcmp(lis64(1), "*G3000X") && !strcmp(lis64(2), "*"), "G en 64 colonnes : « %s »", lis64(1));
     tape_("m3000"); images(80); V(!strncmp(lis64(1), "3000   6 58 3F 01 39", 20) && m->ram[0xEF61] == 1 && m->ram[0xEF62] == 7, "M en 64 colonnes : « %s »", lis64(1)); tape_("q"); V(!strcmp(lis64(1), "*"), "M, Q en 64 colonnes");
     tape_("w"); V(!strcmp(lis(1), "*"), "W, retour : « %s »", lis(1)); V(largeur() == 40, "W, retour : largeur");
-    invite(); tape_("W"); tape_("r"); images(60); V(!strcmp(lis(1), "SQLMON 2026.3 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R rend 40 colonnes : « %s »", lis(1));
+    invite(); tape_("W"); tape_("r"); images(60); V(!strcmp(lis(1), "SQLMON 2026.4 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R rend 40 colonnes : « %s »", lis(1));
     invite(); tape_("w"); squale_reset(m); images(60); V(!strcmp(lis(2), "*"), "RESET rend 40 colonnes : « %s »", lis(2));
     static const uint8_t boucle[] = {0x20, 0xFE};
     monte(); m->fdc_on = true; images(400); insere(0, disquette(40, 10, false, false, 2)); memcpy(secteur(0, 0, 0, 1)->data, boucle, 2);

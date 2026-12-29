@@ -40,3 +40,4 @@
 0.26.0  2026-12-29  SQDOS : commande RECUP, place perdue après une coupure
 0.27.0  2026-12-29  Version Windows : make windows, make test-windows (essayée sous Wine seulement)
 0.27.1  2026-12-29  SQLMON 2026.3 : la cartouche est lue comme un disque FLEX, STARTUP.TXT est exécuté
+0.27.2  2026-12-29  SQLMON 2026.4 : lectures plus rapides, cartouche et démarrage sur disquette

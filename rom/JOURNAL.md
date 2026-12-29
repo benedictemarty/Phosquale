@@ -19,7 +19,7 @@
 
 ## Octets libres
 
-Banque 0 : 1. Banque 1 : 1. Pour loger les 64 colonnes, du code a été resserré sans changer d'effet (accents aux fins communes, SWI 47 passé en banque 1, petites réécritures). Toute addition demandera d'abord de la place.
+Banque 0 : 1. Banque 1 : 0. Pour loger les 64 colonnes, du code a été resserré sans changer d'effet (accents aux fins communes, SWI 47 passé en banque 1, petites réécritures). Toute addition demandera d'abord de la place.
 
 ## Choix faits quand la spécification se tait
 
@@ -47,6 +47,7 @@ Banque 0 : 1. Banque 1 : 1. Pour loger les 64 colonnes, du code a été resserr�
 - **Air d'essai** : 1,70 s mesurée, pour 1,7 s demandée. La contradiction de la version précédente de la spécification est levée.
 - **Commande M** : la page $F000-$F0FF est montrée à $FF sans être lue.
 - **Cartouche vue comme un disque** (2026.3) : trois écarts, trouvés avec des cartouches FLEX qui n'exécutaient pas leur `STARTUP.TXT` : l'ordre des unités, la place des secteurs dans la cartouche, et B après une réussite. Les règles viennent de mesures faites sur l'original exécuté comme une boîte noire (SWI 11 à 1F, cartouche dont chaque bloc porte son numéro), sans lecture de son code.
+- **Vitesse des lectures** (2026.4) : deux retards sur l'original, mesurés de l'extérieur. La cartouche repartait du début à chaque secteur : 66 000 à 100 000 cycles en moyenne par secteur dans les cartouches SQpix, contre 6 000 environ pour un secteur qui suit. Le démarrage sur disquette attendait le moteur : 1 164 330 cycles, 114 365 maintenant, 257 587 pour l'original. **Jamais essayé avec un vrai lecteur** : si le disque n'a pas pris sa vitesse, la première lecture peut échouer ; elle est refaite, quatre fois en tout.
 - **D** : le message d'échec est « Disquette illisible ».
 - **$1F en 64 colonnes** : le code qui suit un autre `$1F` est traité comme le premier, donc `$1F $1F $36` change la largeur. Demander la largeur déjà en service efface l'écran.
 - **06 en 40 colonnes** : une colonne nulle reste une fenêtre impossible.
@@ -64,6 +65,8 @@ Banque 0 : 1. Banque 1 : 1. Pour loger les 64 colonnes, du code a été resserr�
 - **Remplissage et texte, en 40 colonnes** : un très gros remplissage prend la place des cases du bas de l'écran ; elles redeviennent des espaces quand elles sont redessinées, et deux cases voisines dans cet état ne sont pas repeintes par un défilement.
 - **Arcs** : segments de trois degrés, à 1,25 point près (plus 0,08 % du rayon).
 - **Cloche et Shift** : tout ce qui touche au clavier demande qu'un programme lise ou teste ; une touche appuyée et relâchée pendant un long calcul est perdue.
+- **Imprimante absente** : SWI 04 la dit prête et SWI 02 revient jusqu'au premier octet parti ; l'original la dit occupée et attend.
+- **Essais et description** : les essais suivent SPEC.md ; une erreur de celle-ci leur échappe, comme la place des secteurs de la cartouche jusqu'à la version 2026.2.
 - Rien n'a été essayé sur une vraie machine.
 
 ## Outils

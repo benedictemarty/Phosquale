@@ -109,7 +109,7 @@ trace   lda     crayon
         beq     .boucle
         cmpd    nn
         bhi     .fin
-        jsr     saute
+        bsr     saute
 .boucle lda     mj
         bne     .fin            ; sorti de l'écran par le grand axe
         lda     mn
@@ -556,7 +556,7 @@ garcs   ldd     ,x
         stx     acc
         stx     acc+2
         ldx     #$1234
-        jsr     cumule
+        bsr     cumule
         ldd     acc+1
         pshs    d
         jsr     sinus

@@ -122,9 +122,9 @@ musique ldy     ,x
         puls    x
         leas    1,s
         cmpx    #0
-        lbeq    .suite
+        beq     .sans
         bsr     .attente
-        lbra    .suite
+.sans   lbra    .suite
 * D = A x B / 64, moins le temps de préparer la note : durée en unités de 432 cycles. Garde X.
 .temps  pshs    x
         mul

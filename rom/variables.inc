@@ -168,5 +168,6 @@ mpage   rmb     2
 mdemi   rmb     1
 kdelai  rmb     1               ; cassette : attente du prochain octet, en fois deux secondes
 inverse rmb     1               ; couleurs échangées, pour le curseur
+rebours rmb     1               ; 256 moins le bloc suivant de la cartouche ; 0 : place inconnue, repartir du début
 large   rmb     1               ; colonnes au-delà de 40 : 0 ou 24
 FINVARS equ     *

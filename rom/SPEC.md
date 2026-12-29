@@ -100,8 +100,11 @@ densité avec 10 secteurs par face. [O] Il y a exception : le secteur 0 de la pi
 Valeurs par défaut : piste 0 en simple densité, pas simple, densité courante simple, vitesse 1, 10 secteurs par face en simple densité, 16 en double. La densité de la piste 0 vient du bit 6, celle des autres du bit 3. [O]
 
 Cartouche : blocs de 256 octets, lecture seule. Piste 0 : bloc = secteur / 2, arrondi en dessous, donc 1 donne le bloc 0, 3 le bloc 1, 5 le bloc 2. Autres pistes : bloc = 10 x piste + secteur - 8, donc piste 1 secteur 1
-donne le bloc 3 ; le numéro de secteur n'est pas borné. [O, mesuré avec une cartouche dont chaque bloc porte son numéro ; la règle donnée ici jusqu'à la version 2026.2, 10 secteurs pleins dès la piste 0, était fausse.] Au-delà du bloc 255 : erreur [C : l'original
+donne le bloc 3 ; le numéro de secteur n'est pas borné. [O, mesuré avec une cartouche dont chaque bloc porte son numéro ; la règle donnée ici jusqu'à la version 2026.2, 10 secteurs pleins dès la piste 0, était fausse.] Lire le bloc qui suit le dernier lu par SWI 14 ne remet pas le compteur à zéro ; tout autre bloc, si, car un programme peut avoir déplacé
+le compteur (l'amorce de FLEX le fait) [O : l'original se fie au compteur dans tous les cas où SQLMON le fait, et dans quelques autres]. Au-delà du bloc 255 : erreur [C : l'original
 reprend au bloc 0]. L'original rend l'erreur $90 quand les 256 octets lus ont tous le bit 7 à 1, comme sans cartouche [O] ; facultatif.
+
+Moteur arrêté : lire et se déplacer pour lire n'attendent pas les six tours du WD1770 (bit 3 de la commande), une lecture ratée étant refaite [O pour le démarrage]. Écrire et formater les attendent, comme 13 et 18, qu'une écriture peut suivre [C].
 
 Tout lecteur sélectionné reste choisi. L'absence de disquette se traduit par une attente sans fin du WD1770 sur certaines commandes : prévoir une durée limite [C].
 
