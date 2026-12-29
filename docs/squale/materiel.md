@@ -15,6 +15,7 @@
 | F080-F087 | WD1770, si la carte contrôleur est présente |
 | F088-F08F | PIA de la carte contrôleur |
 | F090 | carte de conversion analogique, d'après la documentation du moniteur ; aucun schéma connu |
+| F0A0-F0AF | carte Wi-Fi picowifi2ext, si elle est présente : quatre registres répétés ; projet de 2026, pas d'époque |
 | F100-FFFF | ROM, deux banques de 4 Ko avec SQMON V2 |
 
 Les bits d'adresse bas ne sont pas tous décodés : les registres se répètent dans leur plage de 16 octets. F04C-F04F est interdite en lecture, car les deux

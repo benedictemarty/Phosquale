@@ -296,6 +296,8 @@ state_result_t state_load(squale_t *m, config_t *c, const char *path, char msg[M
     t->printer = m->printer; m->printer = NULL;
     t->modem = m->modem; m->modem = NULL;
     if (t->modem) modem_hangup(t->modem);                    /* une communication ne se reprend pas */
+    t->wifi = m->wifi; m->wifi = NULL;
+    if (t->wifi) wifi_reset(t->wifi);
     t->recording = m->recording;
     t->audio_dc = m->audio_dc;
     squale_free(m);

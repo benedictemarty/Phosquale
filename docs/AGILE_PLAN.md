@@ -17,5 +17,6 @@
 | E13 | Version Windows : 1. exécutable, 2. paquet avec notices, 3. essai sur un vrai Windows | étapes 1 et 2 faites (0.27.0), essayées sous Wine seulement ; publiée le 2026-12-29 (GitHub, Prophet) |
 | E14 | Bibliothèque de sprites pour les programmeurs : 1. tracé progressif dans l'émulateur, 2. bibliothèque et outil de conversion, 3. cartouche de démonstration, 4. essai sur un vrai Squale | étape 1 faite (0.30.0) ; étape 2 faite (0.31.0) ; étape 3 faite (0.32.0) |
 | E15 | Poker, porté de Poker pour Neo6502 : 1. jeu complet en cartouche, cassette et disquette, 2. réglages après essai par l'utilisateur, 3. paquets et publication, 4. essai sur un vrai Squale | étape 1 faite (0.35.0) ; cartes redessinées après essai par l'utilisateur (0.35.1) |
+| E16 | Carte Wi-Fi picowifi2ext : 1. émulation par `--wifi`, 2. essai avec SQMINITEL, 3. comparaison avec la vraie carte quand elle existera | étape 1 faite (0.36.0) |
 
 Une histoire est terminée quand ses tests passent (`make tests`, puis avec `SANITIZE=1`), et que la documentation et le journal sont à jour.

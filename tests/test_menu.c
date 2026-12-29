@@ -48,11 +48,11 @@ static void test_config(void)
     config_init(&c); config_init(&r);
     CHECK(c.scale == 3 && c.volume == 100);
     strcpy(c.cart, "roms/a.rom"); strcpy(c.disk[1], "disquettes/a.imd"); strcpy(c.tape, "absente.wav");
-    c.turbo = c.protect = true; c.scale = 2; c.volume = 40; c.printer = PRN_EPSON; strcpy(c.modem, "[::1]:516");
+    c.turbo = c.protect = c.wifi = true; c.scale = 2; c.volume = 40; c.printer = PRN_EPSON; strcpy(c.modem, "[::1]:516");
     CHECK(config_save(&c, "essai.cfg"));
     CHECK(config_load(&r, "essai.cfg"));
     CHECK(!strcmp(r.cart, c.cart) && !strcmp(r.disk[1], c.disk[1]) && !*r.disk[0] && !*r.tape);          /* cassette absente écartée */
-    CHECK(r.turbo && r.protect && !r.full && r.scale == 2 && r.volume == 40 && r.printer == PRN_EPSON && !strcmp(r.modem, c.modem));
+    CHECK(r.turbo && r.protect && r.wifi && !r.full && r.scale == 2 && r.volume == 40 && r.printer == PRN_EPSON && !strcmp(r.modem, c.modem));
     FILE *f = fopen("faux.cfg", "w");
     fprintf(f, "# rien\nsans egal\n=\ntaille=9\nvolume=-3\nimprimante=laser\nmodem=x\ninconnu=1\ncartouche=\n");
     for (int i = 0; i < 2000; i++) fputc('x', f);

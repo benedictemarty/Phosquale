@@ -13,7 +13,7 @@ enum { LINE_CAP = 64, PATH_CAP = 512, MSG_CAP = 320 };
 typedef struct {
     char rom[PATH_CAP], cart[PATH_CAP], tape[PATH_CAP], disk[2][PATH_CAP];     /* "" : moniteur par défaut, ou rien */
     char modem[LINE_CAP];                  /* HOTE:PORT, ou "" */
-    bool turbo, protect, full;
+    bool turbo, protect, full, wifi;       /* wifi : carte Wi-Fi présente */
     int scale, volume, printer;            /* 1 à 6 ; 0 à 100 ; PRN_... */
 } config_t;
 

@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.35.1** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.36.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -126,6 +126,13 @@ c'est le calcul du moniteur 2R1 : `(XPEN-4)/2` donne la colonne, à quatre point
 
 Le modem V23 du Squale (réception à 1 200 bauds, émission à 75) appelle ici une adresse TCP. La donner par la ligne « Modem » du menu F1 (`HOTE:PORT`,
 Entrée pour valider, Suppr pour débrancher) ou par `--modem HOTE:PORT`. **L'appel ne part que lorsqu'un programme du Squale prend la ligne** ; rien n'est chiffré.
+
+### Carte Wi-Fi
+
+`--wifi` branche la carte Wi-Fi picowifi2ext (un Raspberry Pi Pico W sur la prise d'extension, projet de 2026 pas encore construit) en F0A0-F0AF, pour essayer sans matériel les programmes qui s'en servent. Absente par défaut ; pour l'avoir à chaque lancement avec fenêtre, écrire `wifi=oui` dans `phosquale.cfg`.
+Le programme compose lui-même par `ATDT hôte:port` ; **rien ne part avant**. Le Wi-Fi est le réseau de l'ordinateur : toujours joint, tout nom et tout mot de passe sont acceptés et rien n'en est gardé sur le disque. Pas de liaison chiffrée : un appel vers un port donné par `AT+TLSPORT` finit par `NO CARRIER`, sans rien envoyer. Pas d'appel reçu.
+
+### Terminal
 
 `make` fabrique `cartouches/terminal.rom`, un petit terminal, pour le moniteur 2R1 ou SQLMON :
 

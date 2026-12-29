@@ -11,9 +11,10 @@
 #include "printer.h"
 #include "tape.h"
 #include "wd1770.h"
+#include "wifi.h"
 #include <stddef.h>
 
-#define PHOSQUALE_VERSION "0.35.1"
+#define PHOSQUALE_VERSION "0.36.0"
 #define CPU_HZ 875000u                     /* quartz de 14 MHz / 4 sur EXTAL, divisé par 4 dans le 6809 */
 #define FRAME_CYCLES (EF_LINE * EF_LINES / 2)
 #define AUDIO_RATE 44100
@@ -42,6 +43,7 @@ typedef struct {
     uint32_t cart_size;
     uint16_t cart_addr;                    /* compteurs U73 et U74 */
     modem_t *modem;                        /* NULL : prise téléphonique vide */
+    wifi_t *wifi;                          /* carte Wi-Fi en F0A0 ; NULL : absente */
     printer_t *printer;                    /* NULL : rien sur la prise ; un programme qui imprime attend alors sans fin */
     uint32_t ack;                          /* cycles avant l'acquittement de l'octet en cours */
     uint8_t key[8];                        /* colonnes PB, bits PA ; 1 = touche enfoncée */
@@ -69,6 +71,7 @@ bool squale_load_disk(squale_t *m, int drive, const char *path);    /* branche a
 bool squale_eject(squale_t *m, int drive);                 /* écrit la disquette si elle a changé ; faux si l'écriture échoue */
 void squale_plug_printer(squale_t *m, printer_t *p);       /* remplace la précédente ; NULL : débranche */
 void squale_plug_modem(squale_t *m, modem_t *line);        /* de même */
+void squale_plug_wifi(squale_t *m, wifi_t *card);
 void squale_remove_cart(squale_t *m);
 void squale_remove_tape(squale_t *m);
 void squale_rewind(squale_t *m);

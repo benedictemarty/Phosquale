@@ -42,6 +42,7 @@ ok "imprimante" "$P" -n --boot-rom -f 5 --printer "$T/p.txt"
 ok "crayon" "$P" -n --boot-rom -f 5 --pen 255,0
 ko "crayon hors de l'écran" "$P" -n --boot-rom -f 5 --pen 256,0
 ok "modem sans appel" "$P" -n --boot-rom -f 5 --modem localhost:1
+ok "carte Wi-Fi sans appel" "$P" -n --boot-rom -f 5 --wifi
 ko "adresse de modem invalide" "$P" -n --boot-rom -f 5 --modem localhost
 ko "nombre d'images invalide" "$P" -n -f 0
 ko "texte impossible" "$P" -n --type-keys '~'
