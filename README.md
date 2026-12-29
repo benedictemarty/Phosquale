@@ -21,7 +21,7 @@ make run TAPE=demo.wav ARGS="--turbo-tape --type-keys e"     # cassette, chargé
 ./phosquale -n -f 400 --type-keys mf100 --screenshot page.ppm
 ```
 
-Un paquet prêt à l'emploi pour Linux x86-64 est sur https://prophet.3617.fr/ : chercher « Phosquale » dans la liste (`make dist` le construit et l'essaie). Les programmes pour le Squale lui-même, Invasion, SQDOS et SQLMON, y ont leur plateforme « squale » (`make dist-squale`). Les illustrations des couvertures (`paquet/images`) sont faites avec Gemini (Google) ; le logo Squale, repris d'un prospectus d'époque, est celui d'Apollo 7.
+Des paquets prêts à l'emploi pour Linux x86-64 et Windows 64 bits sont sur https://prophet.3617.fr/ (chercher « Phosquale » dans la liste) et sur https://github.com/benedictemarty/Phosquale/releases (`make dist` et `make dist-windows` les construisent et les essaient). Les programmes pour le Squale lui-même, Invasion, SQDOS et SQLMON, y ont leur plateforme « squale » (`make dist-squale`). Les illustrations des couvertures (`paquet/images`) sont faites avec Gemini (Google) ; le logo Squale, repris d'un prospectus d'époque, est celui d'Apollo 7.
 
 **Windows** 64 bits (Windows 10 version 1903 ou plus récent) : `make windows WINSDL=dossier` construit `build/windows/phosquale.exe`, un seul fichier, avec `gcc-mingw-w64-x86-64` et le dossier `x86_64-w64-mingw32` de SDL2-devel (mingw).
 `make test-windows` le compare à la version Linux sous Wine ; `make dist-windows` fait l'archive à distribuer, avec les licences. **Il n'a jamais été essayé sur un vrai Windows** ; le son dans la fenêtre, les manettes et le glisser-déposer n'y ont pas été essayés du tout.
