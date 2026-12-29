@@ -17,62 +17,45 @@ bloc    cmpa    #3
 .non    orcc    #1
         rts
 
-* SWI 10 : associe l'unité A et le pilote B
+* SWI 10 : associe l'unité A au numéro physique B ; X et Y sont les quatre premiers octets de son bloc
 dassoc  bsr     bloc
         bcs     .rien
         ldd     1,u
         ldx     #numeros
         stb     a,x
-        cmpb    #9
-        bhi     .libre
-        beq     .cart
-        tstb
-        beq     .aucun
-        subb    #2              ; 1 : lecteur 1, 2 : lecteur 0, 3 : lecteur 3...
-        negb
-        andb    #3
-        orb     #$20            ; pas simple
-        lda     #1
-        ldx     #$4A10          ; vitesse 1, 10 et 16 secteurs
-        bra     .range
-.cart   lda     #3
-        fcb     $21             ; BRN : saute l'octet suivant
-.aucun  clra
-        clrb
-        ldx     #0
-        bra     .range
-.libre  ldd     6,u
-        tfr     d,x
         ldd     4,u
-.range  std     ,y
-        stx     2,y
+        std     ,y
+        ldd     6,u
+        std     2,y
         lda     #$FF            ; tête à une place inconnue
         sta     4,y
 .rien   rts
 
-* SWI 11 : dit le pilote de l'unité A, ou change sa densité courante
+* SWI 11 : A = pilote de l'unité A, B = numéro physique de l'unité courante. Bit 7 de B à 1 : X et Y = son bloc ; à 0 : change
+* sa densité courante.
 dinfo   bsr     bloc
         bcs     .absente
-        ldb     2,u
-        bne     .change
-        ldd     ,y
-        std     4,u
-        ldd     2,y
-        std     6,u
-        bra     .rend
-.change lda     ,y
+        lda     2,u
+        bmi     .dit
+        lda     ,y
         cmpa    #1
         bne     .rend
         lda     1,y
         eora    #8
         sta     1,y
-.rend   lda     1,u
-        ldx     #numeros
-        ldb     a,x
-        lda     ,y
-        fcb     $8C
+        bra     .rend
+.dit    ldd     ,y
+        std     4,u
+        ldd     2,y
+        std     6,u
+.rend   lda     ,y
+        fcb     $8C             ; saute l'instruction suivante
 .absente clra
-        clrb
+        nop
+        ldb     unite
+        ldx     #numeros
+        abx
+        ldb     ,x
         std     1,u
         rts
 
@@ -150,8 +133,10 @@ dzero   bsr     choisit
         clr     piste
         lda     ,y
         cmpa    #3
-        beq     bond
-        jsr     origine
+        bne     .tete
+        clr     secteur         ; cartouche : SWI 1F lira le premier bloc
+        bra     bond
+.tete   jsr     origine
         bra     rendd
 
 * SWI 14 à 18 et 1F : fonction dans A, puis travail commun
@@ -388,11 +373,10 @@ ordres  fcb     $88
 cartou  lda     piste
         sta     4,y
         ldb     fonction
+        beq     .lire
         cmpb    #CHOIXF
         beq     .bon
-        bitb    #1              ; écriture ou formatage
-        beq     .lire
-        ldb     #ERRPROT
+        ldb     #ERRPROT        ; écriture, formatage, et vérification comme sur l'original
         bra     .rend
 * Bloc de 256 octets : secteur / 2 en piste 0, sinon 10 x piste + secteur - 8
 .lire   tsta                    ; la piste
@@ -407,9 +391,7 @@ cartou  lda     piste
         subd    #8
         tsta
         bne     .hors
-.compte lda     fonction
-        bne     .bon
-        pshs    b
+.compte pshs    b
         addb    rebours         ; C = 1 et B = 0 : c'est le bloc qui suit le dernier lu
         bcc     .debut
         beq     .ici
@@ -434,6 +416,12 @@ cartou  lda     piste
         puls    b
         comb
         stb     rebours
+        ldb     secteur         ; SWI 1F lira le bloc suivant
+        incb
+        tst     piste
+        bne     .suivant
+        incb
+.suivant stb    secteur
 .bon    clrb
         fcb     $8C             ; saute l'instruction suivante
 .hors   ldb     #ERRINT

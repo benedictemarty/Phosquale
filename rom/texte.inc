@@ -75,7 +75,7 @@ accent  pshs    x
         ldb     EFYL
         pshs    d
 .suite  ldb     ,x+
-.pret   lda     EFCMD           ; attend sur place : 1 900 cycles au plus par caractère
+.pret   lda     EFCMD           ; attend sur place : 2 200 cycles au plus par caractère
         bita    #4
         beq     .pret
         tstb
@@ -111,45 +111,52 @@ accent  pshs    x
 cache   lda     cvu
         beq     .fin
         clr     cvu
-        tst     large
-        lbne    cache64
+        bsr     teinter
         jsr     case
         jmp     dessine
 .fin    rts
 
 * Dessine le curseur s'il est permis : la case, dans les couleurs courantes échangées. Perd D, X.
 montre  lda     curseur
-        beq     .fin
+        beq     rien
         sta     cvu
-        tst     large
-        lbne    montre64
         jsr     case
-        ldb     inverse
+        lda     couleurs        ; après 04, le curseur garde l'ancienne couleur jusqu'au code suivant
+        ldb     #16
+        mul
+        orb     crayon
         lda     ,x
-        jmp     peint
-.fin    rts
+        jsr     peint
+* Un texte affiché laisse aux tracés sa couleur, et le bas de la case suivante comme point courant, à l'exemple de l'original.
+* Perd D.
+encre   lda     ligne
+        ldb     #9
+        mul
+        negb
+        addb    #249
+        std     py              ; A = 0
+        lda     colonne
+        ldb     #6
+        mul
+        addb    #8
+        std     px
+* La couleur du texte devient celle des tracés. Perd A.
+teinter lda     couleurs
+        lsra
+        lsra
+        lsra
+        lsra
+        sta     crayon
+rien    rts
 
 * Affiche ou exécute A. Perd D, X.
 sortie  ldb     seqn
         bne     .param
         cmpa    #$20
         bhs     ecrit
-        ldb     #1
-        cmpa    #$1F
-        beq     .debut
-        cmpa    #$18
-        bhi     .rien
-        cmpa    #$06
-        bhi     .fait
-        beq     .quatre
-        cmpa    #$04
-        bhs     .debut
-        cmpa    #$01
-        bne     .fait
-        incb
-        fcb     $8C             ; saute l'instruction suivante
-.quatre ldb     #4
-        bra     .debut
+        ldx     #genres
+        ldb     a,x
+        bne     .debut
 .fait   pshs    a
         bsr     cache
         puls    a
@@ -166,49 +173,94 @@ sortie  ldb     seqn
         dec     seqn
         bne     .rien
         lda     seqcode
-        cmpa    #$1F
-        bne     .fait
-* $1F puis 4 ou 6 : 40 ou 64 colonnes ; puis autre chose : $1F ne compte pas
-        lda     seqp+3
-        suba    #'4'
-        bita    #$FD            ; 0 ou 2
-        beq     .largeur
-        adda    #'4'
-        bra     sortie
-.largeur ldb    #12
-        mul
-        stb     large
-        jsr     fenent
-        jsr     vide
-        jmp     montre
+        bra     .fait
+
+* 12 n : écrit n modulo 64 fois le caractère de la case d'avant le curseur ; 0 : 256 fois ; en haut à gauche, des espaces
+repete  jsr     case
+        lda     blanc
+        cmpx    #ECRAN
+        beq     .pret
+        lda     -2,x
+.pret   ldb     seqp+3
+        andb    #63
+        pshs    d
+.encore lda     ,s
+        bsr     pose
+        dec     1,s
+        bne     .encore
+        puls    d,pc
 
 * Écrit le caractère A sur la case du curseur et avance
-ecrit   cmpa    #$94
+ecrit   bsr     pose
+        jmp     montre
+pose    cmpa    #$94
         blo     .ok
         lda     #$20
-.ok     tst     large
-        lbne    ecrit64
-        pshs    a
+.ok     pshs    a
         jsr     case
         puls    a
         ldb     couleurs
         std     ,x
         clr     cvu
         jsr     dessine
-        bsr     avance
-        jmp     montre
+        ldb     curseur         ; montré, il donnera le point courant
+        beq     .cache
+        jsr     teinter
+        jmp     avance
+.cache  jsr     encre
+        jmp     avance
 
 codes   fdb     rien,vaen,ditou,rien,coult,coulf,fenetre,cloche
         fdb     recule,avance,descend,remonte,vide,debut,finlig,finfen
-        fdb     touteli,rien,rien,rien,curoui,curnon,rouleau,enpage,finlig
+        fdb     touteli,rien,repete,rien,curoui,curnon,rouleau,enpage
+        fdb     finlig,rien,rien,rien,rien,rien,coin,vaus
+* Par code : nombre de paramètres
+genres  fcb     0,2,0,0,1,1,4,0,0,0,0,0,0,0,0,0
+        fcb     0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,2
 
-avance  inc     colonne
+* Le curseur peut être hors de la fenêtre, où SWI 01 le place librement : il s'y déplace sans défiler ni changer de ligne.
+* C = 1 s'il est dehors. Perd A.
+dehors  lda     ligne
+        cmpa    fen0
+        blo     .fin
+        lda     fen1
+        cmpa    ligne
+        blo     .fin
         lda     colonne
+        cmpa    fen0+1
+        blo     .fin
+        lda     fen1+1
+        cmpa    colonne
+.fin    rts
+* A = première, ou dernière colonne permise au curseur ; C comme dehors
+premc   bsr     dehors
+        lda     #1
+        bcs     .fin
+        lda     fen0+1
+.fin    rts
+dernc   bsr     dehors
+        bcc     .fin            ; A = fen1+1
+        lda     #COLONNES
+.fin    rts
+
+avance  lda     colonne
         cmpa    fen1+1
-        bls     fait1
+        beq     .voir
+        cmpa    #COLONNES
+        bne     .plus
+.voir   bsr     dernc
+        cmpa    colonne
+        beq     .bout
+.plus   inc     colonne
+        rts
+.bout   bcs     fait1           ; la comparaison laisse C = 0
+        bsr     dehors
+        bcs     fait1
         bsr     debut
-* Ligne suivante ; au bas de la fenêtre, défile ou repart en haut
-descend lda     ligne
+* Ligne suivante ; au bas de la fenêtre, défile ou repart en haut. De dehors : à la place « suite »
+descend bsr     dehors
+        bcs     perdu
+        lda     ligne
         cmpa    fen1
         blo     .plus
         lda     fen0
@@ -218,52 +270,89 @@ descend lda     ligne
         rts
 .plus   inc     ligne
 fait1   rts
-debut   lda     fen0+1
+perdu   ldd     suite
+        bra     va
+debut   bsr     premc
         sta     colonne
-rien    rts
-recule  dec     colonne
-        lda     colonne
-        cmpa    fen0+1
-        bhs     fait1
-        lda     fen1+1
-        sta     colonne
-remonte dec     ligne
-        lda     ligne
-        cmpa    fen0
-        bhs     fait1
+        rts
+recule  bsr     premc
+        cmpa    colonne
+        beq     .bord
+        dec     colonne
+        rts
+.bord   bsr     dehors
+        bcs     fait1
+        sta     colonne         ; A = fen1+1
+remonte lda     fen0
+        cmpa    ligne
+        bhs     .haut
+        dec     ligne
+        rts
+.haut   bsr     dehors
+        bcs     fait1
         lda     fen1
         sta     ligne
+        rts
+* 1E : en haut à gauche de la fenêtre
+coin    ldd     fen0
+va      std     ligne
         rts
 * Appelées avec A non nul
 curoui  sta     curseur
         rts
-curnon  clr     curseur
-        rts
+curnon  lda     curseur
+        beq     .fin
+        clr     curseur
+        jmp     encre
+.fin    rts
 enpage  sta     page
         rts
 rouleau clr     page
         rts
 
-* 01 l c. Colonne trop grande ou ligne avant la première : rien. Ligne trop grande : la colonne seule.
-* Colonne avant la première : la première.
+* 01 l c, dans l'écran, sans égard à la fenêtre. Colonne trop grande ou ligne 0 : rien. Ligne trop grande : la colonne seule.
+* Colonne 0 : la première.
 vaen    ldd     seqp+2
         anda    #63
+        beq     .fin
         andb    #63
-        bne     .juge
-        tst     large
-        beq     .juge
-        ldb     #64             ; 0 vaut 64 en 64 colonnes
-.juge   cmpb    fen1+1
+        cmpb    #COLONNES
         bhi     .fin
-        cmpa    fen0
-        blo     .fin
-        cmpa    fen1
+        cmpa    #LIGNES
         bhi     .col
         sta     ligne
-.col    cmpb    fen0+1
-        bhs     .pose
-        ldb     fen0+1
+.col    tstb
+        bne     .pose
+        incb
 .pose   stb     colonne
+.fin    rts
+
+* 1F l c, comme sur Minitel. c >= $40 : ligne l modulo 64 plus 1, colonne c - $40. Sinon les deux chiffres du numéro
+* de la ligne, plus 1, et la colonne 2, comme sur l'original. Hors de l'écran : rien.
+vaus    ldd     seqp+2
+        anda    #$7F
+        cmpb    #$40
+        bhs     .col
+        anda    #15
+        andb    #15
+        pshs    b
+        ldb     #10
+        mul
+        addb    ,s+
+        tfr     b,a
+        ldb     #2
+        bra     .pose
+.col    andb    #63
+        beq     .fin
+        cmpb    #COLONNES
+        bhi     .fin
+        tsta
+        beq     .fin
+        anda    #63
+.pose   inca
+        cmpa    #LIGNES
+        bhi     .fin
+        std     ligne
 .fin    rts
 
 * 02 : la place du curseur, à lire comme au clavier
@@ -273,7 +362,9 @@ ditou   ldd     ligne
         lda     colonne
         adda    #$40
 * Ajoute A aux caractères à lire. Perd B, X.
-ajoute  ldb     nfile
+ajoute  tsta                    ; 0 : rien à lire
+        beq     .plein
+        ldb     nfile
         cmpb    #NFILE
         bhs     .plein
         ldx     #file
@@ -295,49 +386,26 @@ mets    pshs    b
         ora     ,s+
 * Prend les couleurs A. Perd D.
 metsa   sta     couleurs
-        ldb     #16
-        mul
-        pshs    a
-        orb     ,s+
-        stb     inverse
         rts
 
-* 06 l0 c0 l1 c1. Une fenêtre impossible est ignorée.
+* 06 l0 c0 l1 c1. Une borne nulle ou trop grande rend l'écran entier. Bornes inversées : le curseur est toujours dehors.
 fenetre ldx     #seqp
-        ldb     #4
-.mod    lda     ,x
+        ldb     #LIGNES
+.borne  lda     ,x
         anda    #63
+        lbeq    fenent
         sta     ,x+
-        decb
-        bne     .mod
-        lda     seqp+3          ; en 64 colonnes, 0 vaut 1 à gauche et 64 à droite
-        bne     .gauche
-        lda     #64             ; trop grand en 40 colonnes, comme 0
-        sta     seqp+3
-.gauche ldd     seqp
-        tsta
-        beq     .non
-        tstb
-        bne     .juge
-        ldb     large
-        beq     .non
-        ldb     #1
-        stb     seqp+1
-.juge   cmpa    seqp+2
-        bhi     .non
-        cmpb    seqp+3
-        bhi     .non
-        jsr     dims
-        cmpa    seqp+2
-        blo     .non
-        cmpb    seqp+3
-        blo     .non
+        pshs    b
+        cmpa    ,s+
+        lbhi    fenent
+        eorb    #49             ; LIGNES et COLONNES tour à tour
+        cmpx    #seqp+4
+        bne     .borne
         ldd     seqp+2
         std     fen1
         ldd     seqp
         std     fen0
-        std     ligne
-.non    rts
+        jmp     va
 
 cloche  ldx     #sonnette
 * Envoie à l'AY les paires (registre, donnée) en X, jusqu'à un registre négatif. Perd D, X.
@@ -350,6 +418,7 @@ son     ldd     ,x++
 * Efface la fenêtre, curseur en haut à gauche
 vide    ldd     fen0
         std     ligne
+        std     suite
         cmpd    #$0101
         bne     videpar
         jsr     dims
@@ -367,8 +436,6 @@ efftout tfr     b,a
         andb    #$F0
         orb     ,s+
         ldx     #ECRAN
-        tst     large
-        lbne    remplit64
         lda     #$20
 .case   std     ,x++
         cmpx    #ECRANF
@@ -378,36 +445,89 @@ efftout tfr     b,a
 videpar bsr     finfen
         ldd     fen0
         std     ligne
+        std     suite
         rts
 
 touteli ldx     ligne
         pshs    x
-        jsr     debut
-        bsr     finlig
-        bra     rends
-finfen  ldx     ligne
+        lda     fen0+1
+        sta     colonne
+        jsr     finlig
+        jmp     rends
+* Du curseur à la fin de la fenêtre. Les lignes entières sont pleines, sans joints. De dehors : la fin de la ligne seule.
+finfen  ldd     fen0            ; de dehors, le code 0A ira au début de la ligne suivante, comme sur l'original
+        lda     ligne
+        cmpa    #LIGNES
+        bhs     .suite
+        inca
+.suite  std     suite
+        jsr     dehors
+        bcs     finlig
+        ldx     ligne
         pshs    x
-.ligne  bsr     finlig
+        lda     colonne
+        cmpa    fen0+1
+        beq     .plein
+        bsr     finlig
         jsr     debut
         inc     ligne
         lda     ligne
         cmpa    fen1
+        bhi     rends
+.plein  lda     couleurs
+        anda    #15
+        jsr     couleur
+        clr     EFCTRL2
+        clr     EFDY
+.ligne  jsr     place
+        pshs    b
+        ldb     fen1+1
+        subb    colonne
+        incb
+        pshs    b
+        lda     #6
+        mul
+        decb
+        stb     EFDX
+        jsr     case
+        ldy     blanc
+        puls    b
+.case   sty     ,x++
+        decb
+        bne     .case
+        lda     #9
+        ldb     ,s
+.trait  jsr     attend
+        stb     EFXL
+        pshs    a
+        lda     #$10
+        sta     EFCMD
+        jsr     attend
+        inc     EFYL
+        puls    a
+        deca
+        bne     .trait
+        leas    1,s
+        inc     ligne
+        lda     ligne
+        cmpa    fen1
         bls     .ligne
+        lda     trait
+        sta     EFCTRL2
 rends   puls    x
         stx     ligne
         rts
 
 * Efface du curseur à la fin de la ligne, pavé par pavé : la puce avance seule d'une case. Perd D, X, Y.
-finlig  tst     large
-        lbne    finlig64
-        jsr     place
+finlig  jsr     place
         lda     couleurs
         anda    #15
         jsr     couleur
         jsr     case
         ldy     blanc
-        ldb     fen1+1
-        subb    colonne
+        jsr     dernc
+        suba    colonne
+        tfr     a,b
 .case   sty     ,x++
         jsr     attend
         lda     #$0A
@@ -418,9 +538,7 @@ finlig  tst     large
 
 * Monte la fenêtre d'une ligne ; le curseur ne bouge pas. Une case change à l'écran si son code ou ses couleurs changent.
 * Boucle serrée : 1 000 cases en moins de 200 000 cycles.
-defile  tst     large
-        lbne    defile64
-        ldx     ligne
+defile  ldx     ligne
         pshs    x
         lda     fen0
         sta     ligne
@@ -494,10 +612,11 @@ defbas  jsr     debut
         jmp     rends
 * Reprend la fenêtre entière et l'état de départ du texte, sans effacer
 entier  clr     seqn
-        clr     page
         lda     #$20
         sta     blanc
         sta     curseur
+        ldd     #$0101
+        std     suite
 fenent  ldd     #$0101
         std     fen0
         std     ligne
@@ -506,19 +625,23 @@ fenent  ldd     #$0101
         rts
 * D = dernière ligne et dernière colonne de l'écran
 dims    ldd     #LIGNES*256+COLONNES
-        addb    large
         rts
 
-* SWI 20 et 21 : mode graphique, écran noir ; les couleurs du texte et des tracés restent
+* SWI 20 et 21 : mode graphique, écran noir ; les couleurs du texte et des tracés restent ; point courant en (0, 0)
 graphe  clr     curseur
         clra
+        clrb
+        std     px
+        std     py
         bsr     typetr
         ldb     #15
         jmp     efftout
 * SWI 22 : mode texte
-modetxt bsr     entier
+modetxt bsr     entier          ; le curseur attend le prochain caractère pour paraître
+        jsr     teinter
         jsr     vide
-        jmp     montre
+        sta     cvu             ; comme s'il était dessiné : le prochain code rend aux tracés la couleur du texte
+        rts
 * SWI 23 : remplit l'écran
 plein   ldb     crayon
         jsr     efftout

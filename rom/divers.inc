@@ -287,7 +287,7 @@ smode   tfr     a,b
         beq     .ligne
         andb    #$F8
         cmpb    #$20
-        bne     .rien
+        bne     .zero
         asla
         asla
         anda    #$1C
@@ -306,4 +306,4 @@ smode   tfr     a,b
         ora     ,s+
         jsr     ecrreg1
 .zero   clr     1,u
-.rien   rts
+        rts

@@ -72,15 +72,6 @@
         sta     REG1
         rts
 
-* Appelle Y dans la banque 1 depuis la banque 0. Y reçoit B et X.
-.vers1  lda     reg1
-        ora     #$80
-        sta     REG1
-        jsr     ,y
-        lda     reg1
-        sta     REG1
-        rts
-
 * Attend que l'EF9365 soit prêt. Garde A, B, X, Y, U.
 .attend pshs    a
 .att1   lda     EFCMD

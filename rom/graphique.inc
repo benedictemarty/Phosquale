@@ -222,7 +222,8 @@ saute   ldd     kk
 .fait   rts
 
 * SWI 2F : couleur du point ; celle du fond hors de l'écran
-gcoul   lda     ,x
+gcoul   jsr     gdepl
+        lda     ,x
         ora     2,x
         bne     .dehors
         lda     1,x
@@ -357,18 +358,7 @@ grempll clra
         lda     droite
         sta     avantd
         bra     .graine
-.termine lda    large           ; en 64 colonnes, les graines reprises laissent des espaces
-        beq     .texte
-        ldx     #GRAINES
-.case   ldd     ,--x
-        subb    couleurs
-        bne     .texte
-        tsta
-        bne     .texte
-        ldd     #$2020
-        std     ,x
-        bra     .case
-.texte  jsr     attend
+.termine jsr    attend
         lda     trait
         sta     EFCTRL2
 .rend   leas    2,s
@@ -772,7 +762,11 @@ gtexte  lda     crayon
         bne     .fin            ; au-delà du bord : plus rien à voir
 .encore leax    -1,x
         bra     .car
-.fin    jsr     attend
+.fin    ldd     tgx             ; la fin de la chaîne devient le point courant
+        std     px
+        ldd     tgy
+        std     py
+        jsr     attend
         lda     #$11
         sta     EFCSIZE
         lda     trait
@@ -786,12 +780,8 @@ gtexte  lda     crayon
         cmpa    #4
         rts
 
-* SWI 36 : motif, lettre modulo 8 et chiffres modulo 4. Le point courant ne change pas.
-gmotif  ldd     px
-        pshs    d
-        ldd     py
-        pshs    d
-        pshs    u
+* SWI 36 : motif, lettre modulo 8 et chiffres modulo 4. L'arrivée devient le point courant.
+gmotif  pshs    u
         jsr     gdepl
         ldu     4,x
         ldx     6,x
@@ -818,12 +808,7 @@ gmotif  ldd     px
         puls    x
         leau    3,u
         bra     .trait
-.fin    puls    u
-        puls    d
-        std     py
-        puls    d
-        std     px
-        rts
+.fin    puls    u,pc
 * Ajoute à X le chiffre B, selon les bits 7-6 de A. Garde A.
 .bouge  bita    #$40
         beq     .reste

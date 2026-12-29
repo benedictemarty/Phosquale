@@ -65,9 +65,9 @@ wait
 epreuve hors-disquette defauts disques.inc 's/^        BHI \.hors/        BRN .hors/;s/^        BLO \.hors/        BRN .hors/' &
 epreuve choix-lecteur deux disques.inc 's/^DUNITE  LDA FLECT,X/DUNITE  CLRA/' &
 # ancien usage de X, que la fonction 11 du moniteur ne rend pas toujours
-epreuve amorce-lit-X densite amorce.asm '/^        LDX #TAMPON$/,/^\.lu/{s/LDD PREMSEC$/LDD #3/;s/^        BEQ \.lu$/        LBNE ECHOUE\n        LDB TAMPON+39\n        CMPB #11\n        BLO .lu\n        CMPB #20\n        BEQ .lu\n        CLRA\n        CLRB\n        SWI\n        FCB MUNITE\n        TFR X,D\n        BITB #$08\n        BNE .lu/;s/^\.lu .*/.lu     LDD PREMSEC/}' &
-epreuve systeme-lit-X densite disques.inc 's/^        LDA ,X$/        PSHS B\n        LDA UNITE\n        CLRB\n        SWI\n        FCB MUNITE\n        TFR X,D\n        ANDB #$08\n        TFR B,A\n        PULS B\n        LDX #DENS/' &
-epreuve format-lit-X densite format.asm 's/^PISTES  JSR UNEPISTE/        LDA LECT\n        CLRB\n        SWI\n        FCB MUNITE\n        TFR X,D\n        BITB #$08\n        BNE PISTES\n        LDA LECT\n        LDB #1\n        SWI\n        FCB MUNITE\nPISTES  JSR UNEPISTE/;/^        LBEQ ZERO0/,/^        BEQ \.reussie/{/ZERO0/!d}' &
+epreuve amorce-lit-X densite amorce.asm '/^        LDX #TAMPON$/,/^\.lu/{s/LDD PREMSEC$/LDD #3/;s/^        BEQ \.lu$/        LBNE ECHOUE\n        LDB TAMPON+39\n        CMPB #11\n        BLO .lu\n        CMPB #20\n        BEQ .lu\n        CLRA\n        LDB #$80\n        SWI\n        FCB MUNITE\n        TFR X,D\n        BITB #$08\n        BNE .lu/;s/^\.lu .*/.lu     LDD PREMSEC/}' &
+epreuve systeme-lit-X densite disques.inc 's/^        LDA ,X$/        PSHS B\n        LDA UNITE\n        LDB #$80\n        SWI\n        FCB MUNITE\n        TFR X,D\n        ANDB #$08\n        TFR B,A\n        PULS B\n        LDX #DENS/' &
+epreuve format-lit-X densite format.asm 's/^PISTES  JSR UNEPISTE/        LDA LECT\n        LDB #$80\n        SWI\n        FCB MUNITE\n        TFR X,D\n        BITB #$08\n        BNE PISTES\n        LDA LECT\n        LDB #1\n        SWI\n        FCB MUNITE\nPISTES  JSR UNEPISTE/;/^        LBEQ ZERO0/,/^        BEQ \.reussie/{/ZERO0/!d}' &
 epreuve format-B-1 densite format.asm 's/^        JSR FAITIMAGE\.numero.*/        CLRB/' &
 wait
 epreuve touche-breve pages noyau.inc 's/^        JSR TESTE/        NOP/' &

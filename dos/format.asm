@@ -84,7 +84,7 @@ DEPART  LDA FCBSYS+FLECT
 .choix  JSR DCHOIX
         BNE .absent
         LDA LECT
-        CLRB
+        LDB #$80        ; bit 7 : dit le type sans changer la densité
         SWI
         FCB MUNITE
         LDX #FCBSYS

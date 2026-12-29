@@ -35,8 +35,6 @@ RAM     equ     $E600
 PILE    equ     $E6C8           ; 200 octets dessous, 64 au-dessus
 ECRAN   equ     $E708           ; 25 x 40 cases : code, couleurs (texte, fond)
 ECRANF  equ     ECRAN+2000      ; $EED8
-CASES   equ     ECRAN+$78       ; multiple de 64 ; en 64 colonnes : 25 x 3 octets de couleurs (jeu 0, jeu 1, état), puis 25 x 64 codes
-CASESF  equ     CASES+1600      ; bit 7 d'un code : jeu de couleurs de la case
 GRAINES equ     $EF30           ; la pile des graines descend d'ici, et au besoin dans les cases
 CHARGE  equ     $C100
 DATE    equ     $EFE0
@@ -107,16 +105,6 @@ col40   equ     nn+1            ; colonne de points, en 40 colonnes
 r1haut  equ     pt              ; REG1 sans couleur, pour le fond et pour le texte
 r1fond  equ     pt+1
 r1texte equ     sm              ; doit suivre r1fond
-* En 64 colonnes, de plus ; mj n'est pas libre pendant un affichage (hexa)
-ybas    equ     sm+1            ; sous le bas de la case
-colh    equ     sn              ; toujours 0 ; colx doit suivre
-colx    equ     sn+1
-force   equ     nn+1            ; non nul : toute la ligne est à redessiner
-voisin  equ     force           ; caractère de la case voisine
-teinte0 equ     kk              ; fond et texte de chaque jeu de la ligne, pour REG1
-teinte1 equ     qq
-bit0    equ     km              ; nouveau bit 7 des cases de chaque jeu ; bit1 doit suivre
-bit1    equ     km+1
 
 * ---- Variables gardées ----
         org     $EF60
@@ -167,7 +155,6 @@ madr    rmb     2               ; commande M : octet montré, début de la page,
 mpage   rmb     2
 mdemi   rmb     1
 kdelai  rmb     1               ; cassette : attente du prochain octet, en fois deux secondes
-inverse rmb     1               ; couleurs échangées, pour le curseur
+suite   rmb     2               ; où va le code 0A quand le curseur est hors de la fenêtre
 rebours rmb     1               ; 256 moins le bloc suivant de la cartouche ; 0 : place inconnue, repartir du début
-large   rmb     1               ; colonnes au-delà de 40 : 0 ou 24
 FINVARS equ     *

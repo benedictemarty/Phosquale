@@ -1,5 +1,5 @@
 * SPDX-License-Identifier: EUPL-1.2
-* SQLMON 2026.4, moniteur libre du Squale, écrit d'après SPEC.md et MATERIEL.md, sans connaître la ROM d'origine.
+* SQLMON 2026.5, moniteur libre du Squale, écrit d'après SPEC.md et MATERIEL.md, sans connaître la ROM d'origine.
 * Banque 0 : répartiteur, écran, clavier, démarrage, commandes. Banque 1 : graphiques, disques, son, cassette.
 * Conventions : DP = page des variables ; U = registres de l'appelant, voir commun.inc.
 
@@ -18,7 +18,6 @@ pause   equ     C0.pause
 rendz   equ     C0.rendz
         include "systeme.inc"
         include "texte.inc"
-        include "texte64.inc"
         include "clavier.inc"
         include "commandes.inc"
         org     BANQUE
@@ -32,7 +31,6 @@ C1      equ     *
         include "disque.inc"
         include "graphique.inc"
         include "divers.inc"
-        include "police.inc"
         org     BANQUE
         fcb     $80,$FF
         fdb     C1.vswi3,C1.vswi2,C1.vfirq,C1.virq,C1.vswi,C1.vnmi,C1.froid

@@ -48,8 +48,6 @@ commande fcb    'C'
         fdb     cmdd
         fcb     'R'
         fdb     C0.froid
-        fcb     'W'
-        fdb     cmdw
         fcb     0
 
 * Attend une touche, la rend en majuscule dans A
@@ -111,18 +109,6 @@ nombre  lda     #4
 cmdg    bsr     nombre
 executer jsr    ,x
         jmp     $F100
-
-* W : 40 ou 64 colonnes
-cmdw    lda     #$1F
-        swi
-        fcb     $01
-        lda     #'6'
-        ldb     large
-        beq     .ok
-        lda     #'4'
-.ok     swi
-        fcb     $01
-        rts
 
 * D : démarre sur la disquette, même si la cartouche était l'unité 0
 cmdd    jsr     demdisq

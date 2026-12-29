@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.27.2** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.28.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -38,7 +38,7 @@ Sans les caractères, un dessin de remplacement est utilisé.
 
 ## SQLMON, le moniteur libre
 
-SQLMON 2026.4 rend les mêmes services que le SQMON V2R1 : démarrage sur cartouche ou disquette, commandes, texte, tracés, disquettes, cassette, modem, imprimante, musique.
+SQLMON 2026.5 rend les mêmes services que le SQMON V2R1 : démarrage sur cartouche ou disquette, commandes, texte, tracés, disquettes, cassette, modem, imprimante, musique.
 Il a été écrit d'après une description du comportement de l'original (`rom/SPEC.md`), sans voir son code : méthode dans `docs/adr/0002-moniteur-libre.md`.
 SBASIC, Squash, FLEX, Forth-83 et le flocon de __sam__ tournent dessus dans l'émulateur. **Il n'a jamais été essayé sur un vrai Squale.**
 
@@ -54,13 +54,11 @@ make rom/moniteur.bin      # 8 Kio, assemblé depuis rom/moniteur.asm par tools/
 
 **Jeux** : `make jeu` démarre SQDOS sur la disquette `roms/jeux.imd` (non fournie) et affiche son menu ; taper le nom du jeu, puis Ret.
 
-**64 colonnes** : taper `W` à l'invite `*` passe de 40 à 64 colonnes et inversement ; `W` puis `D` lance FLEX ainsi. Depuis un programme, envoyer le code 31 puis `6` (64) ou `4` (40) :
-`PRINT CHR$(31);"6"` en SBASIC. Les lettres font 3 points de large et perdent leurs accents. RESET revient à 40 colonnes. L'original n'a pas ce mode.
-
 Pour essayer une ROM modifiée : changer les sources dans `rom/`, lancer `make`, puis choisir `moniteur.bin` dans le menu F1.
 
 Différences voulues avec l'original : ce qui sort de l'écran est coupé au lieu de revenir de l'autre côté ; la position du crayon n'est pas doublée ; les touches se répètent
 plus vite ; pas de ligne vide en trop quand l'écran défile ; les réglages de la musique sont gardés d'un appel à l'autre. Les arcs sont tracés un peu autrement, et plus lentement.
+`make comparaison` soumet les deux moniteurs aux mêmes appels tirés au hasard et relève les écarts (il faut `roms/sqmon_2r1.bin`) ; ceux qui sont gardés sont dans `rom/JOURNAL.md`.
 
 ## Clavier
 

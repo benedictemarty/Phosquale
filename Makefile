@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_rom_libre
 
-.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos travail test_sqdos test-sqdos-long test-sqdos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre clean FORCE $(TESTS)
+.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos travail test_sqdos test-sqdos-long test-sqdos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -192,6 +192,11 @@ contre-dos: test_sqdos
 	sh dos/contre.sh $(B)/test_sqdos
 test-cli: $(B)/phosquale
 	sh tests/test_cli.sh $<
+# relevé des écarts entre le moniteur d'origine et SQLMON, appels au hasard : make comparaison [GROUPE=texte]
+$(B)/comparaison: $(B)/tests/comparaison.o $(COREO)
+	$(CC) $(LDFLAGS) -o $@ $^ -lm -lpthread
+comparaison: $(B)/comparaison rom/moniteur.bin
+	@[ ! -f roms/sqmon_2r1.bin ] && echo "comparaison : roms/sqmon_2r1.bin absent, essai sauté" || $< roms/sqmon_2r1.bin rom/moniteur.bin $(or $(GROUPE),tous)
 test-rom: $(B)/phosquale
 	sh tests/test_rom.sh $<
 test-flex: $(B)/phosquale

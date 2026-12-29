@@ -61,7 +61,7 @@ seulement s'il n'en a pas interrompu un autre [C].
 | 40 | affiche le message en X, terminé par $04 (non affiché) |
 | 41 | saut de ligne : CR et LF |
 | 42 | affiche A en deux chiffres hexadécimaux, majuscules |
-| 43 | ajoute A aux caractères à lire, avant ceux du clavier ; au moins 2 en attente [O], 8 souhaités [C] ; file pleine : perdu |
+| 43 | ajoute A aux caractères à lire, avant ceux du clavier ; au moins 2 en attente [O], 8 souhaités [C] ; file pleine : perdu ; A = 0 : rien [O] |
 
 ### 4.2 Disques
 
@@ -82,16 +82,16 @@ Des programmes en dépendent : FLEX, lancé d'une cartouche, cherche `STARTUP.TX
 
 | N° | Entrée | Effet et retour |
 |---|---|---|
-| 10 | A unité, B unité physique, X et Y | associe. B de 1 à 8 : disquettes par défaut (1 : lecteur 1, 2 : lecteur 0) ; 9 : cartouche ; au-delà de 9, ou bit 7 à 1 : X et Y deviennent les octets 0 à 3. [D, bit 7 : C] |
-| 11 | A unité, B | A = type du pilote, B = numéro physique ; type 1 et B non nul : la densité courante est inversée. Si B était nul, X et Y = octets 0 à 3 [D] |
+| 10 | A unité, B unité physique, X et Y | associe : X et Y deviennent les octets 0 à 3, tels quels, quel que soit B, qui n'est que le numéro physique [O] |
+| 11 | A unité, B | A = type du pilote, 0 si l'unité n'existe pas ; B = numéro physique de l'unité **courante**, même si A en désigne une autre. Bit 7 de B à 1 : X et Y = octets 0 à 3, rien ne change. Bit 7 à 0, **B nul compris** : la densité courante est inversée si le type est 1, X et Y sont gardés [O] |
 | 12 | A unité | sélectionne. C = 0 si bon (Z = 1, B = 0) ; C = 1 (B = $0F, Z = 0) si l'unité n'existe pas, n'est pas configurée ou si la carte est absente. A gardé |
-| 13 | A unité | sélectionne et revient en piste 0 |
+| 13 | A unité | sélectionne et revient en piste 0. Disquette : le secteur retenu pour 16 et 1F est gardé ; cartouche : 1F reprend au bloc 0 [O] |
 | 14 | A piste, B secteur, X | lit 256 octets vers X, sur l'unité courante |
 | 15 | A piste, B secteur, X | écrit 256 octets depuis X |
-| 16 | | relit le dernier secteur utilisé, sans rien ranger |
+| 16 | | relit le dernier secteur utilisé, sans rien ranger. Cartouche : Z = 0 et B = $40 [O] |
 | 17 | A piste, B premier secteur de la face (moniteur d'origine), X | formate la piste A : X désigne l'image complète de la piste, envoyée au WD1770 (commande d'écriture de piste) |
 | 18 | A piste, B secteur | place la tête |
-| 1F | X | lit le secteur courant vers X |
+| 1F | X | lit le secteur courant vers X. Cartouche : lit à la suite, du bloc visé par 18, du bloc 0 après 13 ou F103, puis les suivants [O] |
 
 De 13 à 1F : Z = 1 et B = 0 si tout va bien [O, FLEX en dépend], sinon Z = 0 et B = état du WD1770 (bits 7 protégée, 6 : écriture protégée, 4 introuvable, 3 somme, 2 octet perdu). A et X gardés. Essayer plusieurs
 fois avant d'échouer. Secteurs numérotés à partir de 1. Un secteur plus grand que le nombre par face est sur la face 1 et **garde son numéro** : 11 à 20 en simple
@@ -114,10 +114,10 @@ Tout lecteur sélectionné reste choisi. L'absence de disquette se traduit par u
 
 | N° | Bloc | Rôle |
 |---|---|---|
-| 20, 21 | | mode graphique : curseur éteint, écran effacé en noir ($F), trait continu ; les couleurs du texte et la couleur courante ne changent pas [O] |
-| 22 | | mode texte : comme après F103 pour l'écran (fenêtre entière, effacée), couleurs du texte gardées |
+| 20, 21 | | mode graphique : curseur éteint, écran effacé en noir ($F), trait continu, point courant en (0, 0) ; les couleurs du texte et la couleur courante ne changent pas [O] |
+| 22 | | mode texte : comme après F103 pour l'écran (fenêtre entière, effacée), couleurs du texte gardées ; ne sort pas du mode page ; la couleur courante devient celle du texte ; le curseur ne se montre qu'au code suivant [O] |
 | 23 | | remplit l'écran de la couleur courante |
-| 24 | | couleur courante = A, bits 3-0, code de REG1 (0 blanc, 1 jaune, 2 magenta, 3 rouge, 4 cyan, 5 vert, 6 bleu, 7 noir, plus 8 : sombre) |
+| 24 | | couleur courante = A, bits 3-0, code de REG1 (0 blanc, 1 jaune, 2 magenta, 3 rouge, 4 cyan, 5 vert, 6 bleu, 7 noir, plus 8 : sombre) ; c'est aussi la couleur que prendra le curseur, voir 6 [O] |
 | 25 | | trait = A : 0 continu, 1 pointillé, 2 tirets, 3 mixte ; ce sont les bits 1-0 de CTRL2 de l'EF9365 |
 | 29 | x0 y0 x1 y1 | fenêtre graphique : retenue, sans effet visible sur les tracés [O] |
 | 2A | x y | point ; devient le point courant |
@@ -125,14 +125,14 @@ Tout lecteur sélectionné reste choisi. L'absence de disquette se traduit par u
 | 2C | x y | segment depuis le point courant |
 | 2D | x y | déplace le point courant |
 | 2E | x y | **écrit** le point courant dans le bloc |
-| 2F | x y | A = couleur du point, 0 à 15 |
+| 2F | x y | A = couleur du point, 0 à 15 ; devient le point courant [O] |
 | 30 | x y | crayon : voir plus bas |
 | 31 | x y | remplit de la couleur courante la zone de couleur uniforme qui contient le point (4 voisins) |
 | 32 | x y, octet couleur | remplit depuis le point, jusqu'à la limite de la couleur donnée |
 | 33 | xc yc angle xd yd | arc autour du centre depuis le point de départ, angle signé en dixièmes de degré, positif dans le sens inverse des aiguilles d'une montre ; 3600 : cercle. L'arrivée devient le point courant |
 | 34 | xc yc angle | de même, depuis le point courant |
-| 35 | x y, octets largeur, hauteur, direction, puis adresse et longueur (mots) | écrit une chaîne avec les caractères de l'EF9365 : largeur et hauteur 1 à 15 (P et Q de CSIZE, 0 vaut 16), direction 0 horizontale, 1 horizontale penchée, 2 verticale, 3 verticale penchée ; (x, y) : bas gauche du premier caractère ; avance de 6 x largeur. [O pour le bloc] |
-| 36 | x y, adresse, longueur | motif : suite de traits de trois caractères, une lettre de direction puis deux chiffres de 0 à 3, **d'abord |dy|, ensuite |dx|** : `A03` trace trois pas à droite, `A30` ne bouge pas, `B12` monte d'un pas et avance de deux [O]. A droite, B droite-haut, C haut, D gauche-haut, E bas, F droite-bas, G gauche, H gauche-bas. Une chaîne mal formée s'arrête là [C] |
+| 35 | x y, octets largeur, hauteur, direction, puis adresse et longueur (mots) | écrit une chaîne avec les caractères de l'EF9365 : largeur et hauteur 1 à 15 (P et Q de CSIZE, 0 vaut 16), direction 0 horizontale, 1 horizontale penchée, 2 verticale, 3 verticale penchée ; (x, y) : bas gauche du premier caractère ; avance de 6 x largeur. La fin de la chaîne devient le point courant [O] |
+| 36 | x y, adresse, longueur | motif : suite de traits de trois caractères, une lettre de direction puis deux chiffres de 0 à 3, **d'abord |dy|, ensuite |dx|** : `A03` trace trois pas à droite, `A30` ne bouge pas, `B12` monte d'un pas et avance de deux [O]. A droite, B droite-haut, C haut, D gauche-haut, E bas, F droite-bas, G gauche, H gauche-bas. Une chaîne mal formée s'arrête là [C]. L'arrivée devient le point courant [O] |
 
 Ce qui sort de l'écran est coupé, sans jamais réapparaître de l'autre côté [C], y compris pour les segments très longs (jusqu'à ± 32767). 2F hors de l'écran rend la couleur
 de fond [C]. Quand tout le segment est visible, employer les vecteurs de l'EF9365 : ils sont rapides, et le pointillé en dépend. Plus de 255 points dans une direction : en plusieurs vecteurs. Les
@@ -162,7 +162,7 @@ après. Durées longues, T de 1 à 9 [O] : S0, son 32,2 x T ms puis silence fixe
 | 44 | attend un octet de l'ACIA, dans A |
 | 45 | émet A, après avoir attendu que l'émission soit libre |
 | 46 | Z = 0 si un octet est arrivé |
-| 47 | A = $2m : mode (0 7E2, 1 7O2, 2 7E1, 3 7O1, 4 8N2, 5 8N1, 6 8E1, 7 8O1), diviseur par 16, RTS actif. A = $40, $41 : raccroche ; $42, $43 : prend la ligne. Bit 0 de la commande : bit 4 de REG1, bit 1 : bit 5 de REG1. A = 0 au retour. Le reste ne fait rien |
+| 47 | A = $2m : mode (0 7E2, 1 7O2, 2 7E1, 3 7O1, 4 8N2, 5 8N1, 6 8E1, 7 8O1), diviseur par 16, RTS actif. A = $40, $41 : raccroche ; $42, $43 : prend la ligne. Bit 0 de la commande : bit 4 de REG1, bit 1 : bit 5 de REG1. Le reste ne fait rien. A = 0 au retour, toujours [O] |
 | 48 | Z = 0 si l'émission est libre |
 
 ## 5. Clavier
@@ -235,8 +235,8 @@ Ctrl+Shift+1 et Ctrl+Shift+- n'envoient rien, mais le a, e, i, o ou u qui suit d
 
 25 lignes de 40 colonnes, numérotées depuis 1. Case de 6 x 9 points. Le caractère occupe 5 x 8 points ; son coin haut gauche, compté depuis le haut gauche de l'écran, est en x = 6 x colonne + 2,
 y = 9 x ligne - 1. [O] Écrire un caractère repeint ce pavé de 5 x 8 dans la couleur de fond, puis dessine. Curseur : pavé de 5 x 8 dans la couleur du texte, fixe ; le
-caractère qu'il couvre y reste lisible, dans la couleur de fond [O], et reprend ses couleurs quand il part. Effacer une ligne, un bout de ligne ou une petite fenêtre repeint des pavés de 5 x 8, sans
-toucher aux points qui les séparent ; seul l'effacement d'une fenêtre qui couvre tout l'écran le remplit en entier [O].
+caractère qu'il couvre y reste lisible, dans la couleur de fond [O], et reprend ses couleurs quand il part. Effacer un bout de ligne (0E, 10, 18, ou
+la ligne du curseur pour 0F) repeint des pavés de 5 x 8, sans toucher aux points qui les séparent ; 0C et 0F remplissent en entier les lignes entières de la fenêtre, et 0C sur tout l'écran en remplit aussi les bords [O].
 
 Couleurs au démarrage : jaune ($1) sur bleu sombre ($E). Écran entier de la couleur de fond, bords compris. [O]
 
@@ -244,50 +244,34 @@ $20-$7E : caractères de la puce. $80-$93 : é, ñ, ¿, §, è, ù, ç, à, °, 
 
 | Code | Effet |
 |---|---|
-| 01 l c | place le curseur ; l et c acceptés tels quels ou plus $40 ; les deux sont prises modulo 64. Colonne au-delà de 40, ou ligne nulle : toute la commande est ignorée. Ligne trop grande : seule la colonne s'applique. Colonne 0 : comme 1 [C]. Mêmes règles avec les bords d'une fenêtre [C] [O pour le reste]. Coordonnées de l'écran, même avec une fenêtre |
+| 01 l c | place le curseur ; l et c acceptés tels quels ou plus $40 ; les deux sont prises modulo 64. Colonne au-delà de 40, ou ligne nulle : toute la commande est ignorée. Ligne trop grande : seule la colonne s'applique. Colonne 0 : comme 1 [C, l'original met le curseur hors de l'écran]. Coordonnées de l'écran : une fenêtre n'y change rien, le curseur peut en sortir, voir plus bas [O] |
 | 02 | met dans les caractères à lire la ligne + $40, puis la colonne + $40 |
-| 04 c, 05 c | couleur du texte, du fond |
-| 06 l0 c0 l1 c1 | fenêtre de texte, modulo 64 ; curseur en haut à gauche de la fenêtre |
+| 04 c, 05 c | couleur du texte, du fond. Après 04, le curseur garde l'ancienne couleur jusqu'au code suivant [O] |
+| 06 l0 c0 l1 c1 | fenêtre de texte, modulo 64 ; curseur en haut à gauche de la fenêtre. Une borne nulle, une ligne au-delà de 25 ou une colonne au-delà de 40 : fenêtre entière, curseur en (1, 1). Bornes inversées : acceptées, le curseur est alors toujours dehors [O] |
 | 07 | son bref (cloche), sans attendre la fin : enveloppe de l'AY |
 | 08, 09, 0A, 0B | gauche, droite, bas, haut. À gauche de la première colonne : dernière de la ligne précédente ; à droite de la dernière : première de la suivante. En haut, 0B passe à la dernière ligne |
 | 0C | efface la fenêtre dans la couleur de fond, curseur en haut à gauche |
 | 0D | début de ligne |
 | 0E, 18 | efface du curseur à la fin de la ligne ; le curseur ne bouge pas |
 | 0F | efface du curseur à la fin de la fenêtre |
-| 10 | efface toute la ligne ; le curseur ne bouge pas |
+| 10 | efface la ligne depuis la première colonne de la fenêtre ; le curseur ne bouge pas |
+| 12 n | écrit n fois (modulo 64, 0 : 256 fois) le caractère de la case d'avant le curseur, dans les couleurs courantes ; en (1, 1) : des espaces [O] |
 | 14, 15 | montre, cache le curseur |
 | 16 | mode rouleau, celui du démarrage : au bas de la fenêtre, le texte monte d'une ligne |
 | 17 | mode page : au bas de la fenêtre, le curseur revient en première ligne, sans effacer |
+| 1E | curseur en haut à gauche de la fenêtre [O] |
+| 1F l c | place le curseur, façon Vidéotex. c à partir de $40 : ligne l modulo 64, plus 1, l modulo 128 non nul, et colonne c modulo 64, de 1 à 40. Sinon deux chiffres : ligne 10 x (l modulo 16) + (c modulo 16) + 1, colonne 2. Hors de l'écran : rien [O] |
 | autres | ignorés |
 
 Après la dernière colonne, le curseur passe tout de suite au début de la ligne suivante (et fait défiler s'il le faut).
 
-Durées à ne pas dépasser, en cycles, trois fois celles de l'original [O] : caractère 1 900, LF simple 1 000, défilement de tout l'écran 200 000, effacement 130 000. **Le défilement doit garder les
+Curseur hors de la fenêtre [O] : les caractères s'écrivent ; 08 et 09 s'arrêtent aux bords de l'écran, 0B à la première ligne ; 0D va en colonne 1 ; 0E, 0F, 0C et 10 n'effacent qu'une ligne, jusqu'à la colonne 40 ; rien ne défile.
+0A va à l'endroit retenu par le dernier effacement : début de la fenêtre après 0C, première colonne de la fenêtre sur la ligne suivante après 0F, (1, 1) au départ.
+
+Texte et tracés partagent la couleur courante et le point courant [O] : un caractère écrit, ou un curseur montré, donne aux tracés la couleur du texte et le point (6 x colonne + 8, 249 - 9 x ligne).
+
+Durées à ne pas dépasser, en cycles : caractère 2 200, LF simple 1 200 (l'original : 1 714 au pire, 3 587 pour un accent, et 1 177) [O], défilement de tout l'écran 200 000, effacement 130 000. **Le défilement doit garder les
 couleurs de chaque caractère** : le plus simple est de garder en RAM le code et les couleurs des 1 000 cases et de redessiner celles qui changent.
-
-### 6.1 Mode 64 colonnes [C, n'existe pas sur l'original]
-
-25 lignes de 64 colonnes, cases de 4 x 9 points : x = 4 x (colonne - 1), y comme en 40 colonnes (haut du caractère à 9 x ligne - 1). Le dessin occupe 3 points de large, 7 de haut, plus une rangée pour les
-jambages (g j p q y et la virgule) ; le quatrième point reste au fond. Police propre à cette ROM, pour $20 à $7E, majuscules et minuscules distinctes ; les confusions à éviter en
-priorité : 0 O, 1 l I, 5 S, 8 B, 2 Z, u v, M N H W. $7F : pavé grisé. $80-$93 : la lettre sans accent (¿ donne ?, ¡ donne !, ° et § au mieux).
-
-| Entrée | Effet |
-|---|---|
-| `$1F` puis `$36` (« 6 ») | passe en 64 colonnes : fenêtre entière, écran effacé dans la couleur de fond, curseur en haut à gauche ; couleurs, mode rouleau ou page et curseur visible ou non gardés |
-| `$1F` puis `$34` (« 4 ») | revient en 40 colonnes, de même |
-| `$1F` puis autre chose | `$1F` est ignoré et l'autre code est traité normalement, comme sur l'original |
-| commande `W` à l'invite | passe de 40 à 64 colonnes et inversement, puis remontre l'invite |
-
-RESET et la commande R reviennent en 40 colonnes. F103, F100, SWI 09, 20, 21, 22 et le lancement d'un programme (G, E, D) gardent la largeur : `W` puis `D` lance donc FLEX en 64 colonnes.
-
-En 64 colonnes, tout le reste de la section 6 vaut, avec 64 au lieu de 40. Particularités :
-
-- 01 : colonne prise modulo 64, 0 valant 64 (`$40` et `$80` : colonne 64) ; 02 rend la colonne + $40, donc $41 à $80 ; 06 : colonne de gauche 0 comme 1, de droite 0 comme 64.
-- Couleurs : chaque ligne garde deux jeux (texte et fond) au plus. Un troisième jeu sur la même ligne remplace le plus anciennement introduit des deux : les caractères qui l'avaient restent
-  tels quels à l'écran, et prennent la nouvelle couleur quand un défilement les redessine. Un défilement garde les deux jeux de chaque ligne.
-- Curseur : pavé de 3 x 8 (le caractère reste lisible dessous), effacements en pavés de 4 x 8 au moins ou de toute la ligne, au choix, sans déborder d'une ligne sur l'autre.
-- Durées en cycles, à ne pas dépasser : caractère 1 500 en moyenne sur du vide (constaté : 1 381, 2 636 au pire devant du texte) ; LF simple 1 500 sur du vide (constaté : 2 452 sur du texte) ; effacement de l'écran 130 000 ; défilement d'un listage courant (25 lignes de 20 caractères différents) 351 000 (350 000 jusqu'à la version 2026.2 ; la mesure varie de 280 cycles avec l'instant du démarrage), d'un écran plein de texte 1 200 000.
-- Aucun octet de RAM système en plus de la zone actuelle, et rien ne change en 40 colonnes, durées comprises (à 3 % près).
 
 ## 7. Démarrage
 
@@ -313,7 +297,6 @@ Une lettre, minuscule ou majuscule, puis des nombres de quatre chiffres hexadéc
 | Mxxxx | montre 128 octets, 16 lignes de 8 en hexadécimal et en caractères ; flèches pour s'y déplacer, chiffres pour modifier, N page suivante, P page précédente, Q ou Échap pour sortir. Présentation libre [C] |
 | D | démarre sur la disquette, étape 4 ci-dessus ; en cas d'échec, message et invite. Après un démarrage sur cartouche, les unités reprennent l'ordre de la disquette ; sinon elles gardent leurs réglages, densité comprise [C : l'original refait tout le démarrage, cartouche d'abord] |
 | R | redémarre à froid |
-| W | 40 ou 64 colonnes, voir 6.1 [C] |
 
 Cassette : ACIA en 8N2, diviseur 16, soit 1 200 bauds avec le bit 4 de REG1 à 1 en écriture. Écriture : RTS actif, 3 s de porteuse, les octets, attendre la fin de l'émission et 0,5 s, RTS au repos. Lecture : attendre
 la porteuse (bit DCD à 0) au plus 60 s, puis les octets ; Échap abandonne. Une perte de porteuse, une erreur de format ou 2 s sans octet : erreur. Le format : début, fin, lancement (6 octets, poids fort d'abord), données

@@ -96,12 +96,23 @@ sbit    bitb    ACIAC
         jmp     rendz
 * F103 : toutes les puces et l'écran. SWI 4A en interne.
 initout bsr     puces
+        lda     unite           ; cartouche : SWI 1F repart du premier bloc
+        ldb     #5
+        mul
+        ldx     #unites
+        lda     b,x
+        cmpa    #3
+        bne     .couleur
+        clr     piste
+        clr     secteur
+.couleur
         lda     #$1E            ; jaune sur bleu sombre
         jsr     metsa
         jmp     modetxt
 
 * Met les puces dans leur état de départ, sans toucher à l'écran ni à REG1. Perd D, X, Y.
-puces   jsr     attend
+puces   clr     page
+        jsr     attend
         ldy     #reglages
         ldx     #$F080
 .suite  ldd     ,y++
@@ -177,18 +188,27 @@ demdisq ldx     #ordred
         rts
 
 * Pilotes des unités 0 à 2, les deux tables se recouvrent
-ordrec  fcb     9               ; sur cartouche : cartouche, lecteurs 0 et 1
-ordred  fcb     2,1,9           ; sur disquette : lecteurs 0 et 1, cartouche
+* Numéro physique, pilote, option
+ordrec  fcb     9,3,0           ; sur cartouche : cartouche, lecteurs 0 et 1
+ordred  fcb     2,1,$20,1,1,$21,9,3,0                           ; sur disquette : lecteurs 0 et 1, cartouche
 
 * Associe les unités selon la table X, sauf si l'unité 0 est déjà la bonne : elle garde alors ses réglages.
-* Puis lit piste 0, secteur 1 de l'unité 0 en $C100 ; Z = 1 si bon. Perd D, X.
+* Puis lit piste 0, secteur 1 de l'unité 0 en $C100 ; Z = 1 si bon. Perd D, X, Y.
 amorce  clra
         ldb     ,x
         cmpb    numeros
         beq     .lit
 .suite  ldb     ,x+
+        ldy     #0
+        cmpb    #9
+        beq     .cart
+        ldy     #$4A10          ; vitesse 1, 10 et 16 secteurs
+.cart   pshs    x
+        ldx     ,x
         swi
         fcb     $10
+        puls    x
+        leax    2,x
         inca
         cmpa    #3
         bne     .suite
@@ -213,4 +233,4 @@ lance   orcc    #$50
         ldx     #CHARGE
         jmp     ,x
 
-titre   fcb     "SQLMON 2026.4 PAR BMARTY - EUPL 1.2",13,10,4
+titre   fcb     "SQLMON 2026.5 PAR BMARTY - EUPL 1.2",13,10,4

@@ -28,7 +28,7 @@ static bool permis;                                           /* écrire sur les
 static bool arretee;                                          /* elle l'est */
 static bool mauvaise[128];                                    /* pistes où toute lecture échoue */
 static int rate;                                              /* relectures à faire échouer */
-static int muet;                                              /* fonction 11, B nul : 1, X et Y restent ; 2, ils valent $FFFF ; 3, 0 */
+static int muet;                                              /* fonction 11, bit 7 de B à 1 : 1, X et Y restent ; 2, ils valent $FFFF ; 3, 0 */
 static int inversions;                                        /* changements de densité demandés */
 static int coupe_a;                                           /* non nul : arrêter la machine avant cette écriture */
 static const char *groupe = "";
@@ -65,7 +65,7 @@ static int pas(void)
         if (n == 0x14 && mauvaise[c->a & 127] && m->fdc.drive == 1) { c->b = 8; c->cc &= (uint8_t)~CC_Z; c->pc += 2; return 0; }
         if (n == 0x16 && rate) { rate--; c->b = 8; c->cc &= (uint8_t)~CC_Z; c->pc += 2; return 0; }
         if (n == 0x03) sondages++;
-        if (n == 0x11 && c->b) inversions++;
+        if (n == 0x11 && !(c->b & 0x80)) inversions++;
         else if (n == 0x11 && muet) {
             uint16_t x = c->x, y = c->y;
             do { m->audio_len = 0; squale_step(m); } while (c->pc != (uint16_t)(pc + 2));
@@ -1459,10 +1459,6 @@ static void clavier(void)                                     /* de bout en bout
     squale_type(m, "gcd03"); images(120); montre("+++");
     vide(); squale_type(m, "mon\n"); images(100); 
     vide(); squale_type(m, "d"); images(400); montre("SQDOS 2026.1"); squale_type(m, "\n"); images(100); montre("+++");
-    /* 64 colonnes : W au moniteur, puis de même */
-    static uint8_t large[sizeof m->gdp.vram];
-    squale_type(m, "mon\n"); images(100); squale_type(m, "w"); images(60); squale_type(m, "gcd03"); images(120); vide(); squale_type(m, "cat .cmd\n"); images(500); montre("VERSION.CMD"); memcpy(large, m->gdp.vram, sizeof large); efface_ecran("64 colonnes", "abc", 3, 2);
-    squale_type(m, "mon\n"); images(100); squale_type(m, "w"); images(60); squale_type(m, "gcd03"); images(120); squale_type(m, "cat .cmd\n"); images(500); verifie(memcmp(large, m->gdp.vram, sizeof large) != 0, "64 colonnes : même écran qu'en 40");
     verifie(lit8(0xCC0E) == 7 && lit8(0xCC0F) == 14 && lit8(0xCC10) == 89, "date perdue au redémarrage");
     /* effacement à l'invite puis à la date, et entrée du moniteur par D3F3 */
     efface_ecran("invite", "abc", 3, 0); efface_ecran("invite", "abc", 3, 4);

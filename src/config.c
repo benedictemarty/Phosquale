@@ -91,7 +91,7 @@ bool media_set_rom(squale_t *m, const char *path)
 const char *media_rom_name(const squale_t *m, const config_t *c)
 {
     if (m->internal) return "ROM d'amorçage maison";
-    if (m->rom_banked && !memcmp(m->rom, open_rom, sizeof m->rom)) return "SQLMON 2026.4, moniteur libre";
+    if (m->rom_banked && !memcmp(m->rom, open_rom, sizeof m->rom)) return "SQLMON 2026.5, moniteur libre";
     const char *p = *c->rom ? c->rom : DEFAULT_ROM, *s = strrchr(p, '/');
     return s ? s + 1 : p;
 }

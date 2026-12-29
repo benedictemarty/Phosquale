@@ -1,11 +1,11 @@
-SQLMON 2026.4 for the Apollo 7 Squale - Phosquale @VERSION@ (beta)
+SQLMON 2026.5 for the Apollo 7 Squale - Phosquale @VERSION@ (beta)
 
   sqlmon.bin   8192 bytes, image of a 27C64 EPROM
 
 The Phosquale emulator already contains it:  ./phosquale --rom libre
 
 Commands at the "*" prompt: D boot a floppy disk, E load and run a tape,
-C load a tape, S save to tape, G run, M memory, R reset, W 40 or 64 columns.
+C load a tape, S save to tape, G run, M memory, R reset.
 
 REAL MACHINE: NEVER TRIED. Keep the original EPROM. According to the
 schematic redrawn by Jean-Francois Del Nero (chip U2), a Squale with a V2

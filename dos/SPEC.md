@@ -246,7 +246,7 @@ Commandes sur disquette, chacune à $C100, la première instruction un BRA suivi
 
 | Commande | Effet |
 |---|---|
-| CAT [lecteurs][,débuts de nom ou .extension] | par lecteur : numéro, nom et numéro de volume, puis nom, extension, taille, protections (D, W), secteurs libres. Présentation libre, lisible en 40 et en 64 colonnes [C] |
+| CAT [lecteurs][,débuts de nom ou .extension] | par lecteur : numéro, nom et numéro de volume, puis nom, extension, taille, protections (D, W), secteurs libres. Présentation libre, lisible en 40 colonnes [C] |
 | LIST fichier[,première[-dernière]][,+N] | montre un fichier texte ; +N numérote les lignes |
 | JUMP adresse | saute à une adresse |
 | DATE [mois,jour,année] | montre ou change la date |
@@ -297,6 +297,8 @@ fichier du système est libre, extension SYS.
 Mesuré le 2026-12-28 : avec le moniteur d'origine 2R1, la fonction 11 appelée avec B nul laisse X et Y inchangés. L'amorce y lit la densité : une disquette en double densité ne démarre donc pas avec ce moniteur.
 L'amorce et le système ne doivent plus rien attendre de X ni de Y au retour de cette fonction ; ils trouvent la densité autrement, par exemple en essayant une lecture dans chaque densité. Les deux moniteurs doivent
 démarrer les disquettes en simple et en double densité, à une et à deux faces, à l'allumage comme par la commande D.
+
+Précisé le 2026-12-29 : c'est le bit 7 de B qui compte. À 1, la fonction 11 rend X et Y et ne change rien ; à 0, **B nul compris**, elle inverse la densité. Pour lire le type d'une unité, appeler avec B = $80.
 
 Mesuré le 2026-12-28, moniteur d'origine : la fonction 17 choisit la face d'après B, et non d'après l'image. B est un numéro de secteur : jusqu'à 10, face 0 ; à partir de 11, face 1, en piste 0. FORMAT doit donc
 toujours donner dans B le numéro du premier secteur de la face à formater ; le moniteur libre ignore B et regarde l'image, les deux s'accordent alors.
