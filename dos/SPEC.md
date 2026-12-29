@@ -341,6 +341,7 @@ Même cadre qu'à la section 7. Extension par défaut et questions en français.
 | VERIFY [ON ou OFF] | règle ou montre D435 |
 | LINK fichier | rend la disquette amorçable avec ce système : octets 5 et 6 du secteur 1 ; refuser si le secteur 1 n'est pas un amorçage de SQDOS |
 | FORMAT lecteur[,nom][,numéro] | disquette neuve, format de la section 2 ; deux confirmations, la seconde en tapant FORMAT ; montre le nom du volume qui va disparaître s'il y en a un. Refuser le lecteur dont la commande a été chargée. Vérifier chaque secteur ; piste mauvaise : retirer ses secteurs de la place libre ; piste 0 mauvaise : abandon. Écrit un amorçage de SQDOS sans système, qui dit « PAS DE SYSTEME » |
+| RECUP lecteur | rend libres les secteurs qui ne sont ni libres, ni dans un fichier [C]. Lit d'abord toute la disquette ; un fichier ou le répertoire abîmé : rien n'est touché. Place libre abîmée : refaite. Demande avant d'écrire. Une piste où un secteur perdu est illisible est laissée. Refuse, erreur 2, si un fichier est ouvert. Emploie la mémoire des programmes de 0100 à 043F |
 | TTYSET [XX=valeur...] | BS, DL, EL, DP, WD, NL, TB, BE, EJ, PS, ES pour CC00 à CC0A dans cet ordre ; sans paramètre : montre tout. PS=Y ou N ; DP et WD en décimal ; caractères en hexadécimal |
 
 Avec le moniteur libre, SWI 17 choisit la face d'après le premier numéro de secteur trouvé dans l'image de piste : au-delà du nombre de secteurs par face, c'est la face 1. Une image par face, donc deux appels par piste ; image de 6 Kio environ en double densité.

@@ -7,14 +7,14 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 
 ## Construire et essayer
 
-`make` construit `systeme.imd` ; `make essai` lance les essais ; `make contre` introduit 86 défauts, un par un, et vérifie que chacun est vu (plusieurs minutes). Le titre n'est écrit que dans `titre.inc`.
+`make` construit `systeme.imd` ; `make essai` lance les essais ; `make contre` introduit 94 défauts, un par un, et vérifie que chacun est vu (plusieurs minutes). Le titre n'est écrit que dans `titre.inc`.
 
 | Fichier | Contenu |
 |---|---|
 | dos.asm | assemble le système : equ, variables, noyau, fms, ecriture, disques, fermer, effacer, froid, titre et date (.inc) |
 | amorce.asm | secteur d'amorçage, un seul secteur |
 | cat, list, jump, date, asn, version (.asm) | commandes de l'étape 1 |
-| copy, format, delete, rename, build, append, save, prot, link, verify, ttyset (.asm) | commandes de l'étape 2 |
+| copy, format, delete, rename, build, append, save, prot, link, verify, ttyset, recup (.asm) | commandes de l'étape 2 |
 | commun, nomme, remplace, filtres, voulu (.inc) | parties partagées par les commandes |
 | asmram.c | assemble pour la RAM, voir « Assembleur » |
 | disque.c | disquettes : création, fichiers, amorçage, contrôle, défauts volontaires |
@@ -45,6 +45,7 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 - **Fermer** : carte d'un fichier direct, SIR, dernier secteur, entrée.
 - **Effacer** : entrée, lien de la dernière place libre, SIR.
 - **Répertoire agrandi** : SIR, secteur mis à zéro, lien du dernier secteur.
+- **Récupérer** (RECUP) : tout est lu avant d'écrire. Les secteurs perdus sont reliés entre eux, puis la fin de la place libre y mène, puis le SIR. Place libre abîmée : le SIR est d'abord mis à zéro secteur libre.
 - **Remplacer** (COPY, SAVE) : le nouveau fichier est écrit sous le nom SQTEMP.TMP, puis l'ancien effacé, puis le nouveau renommé. L'un des deux est toujours entier.
 
 ## Densité, avec tous les moniteurs
@@ -113,6 +114,7 @@ Dans les trois modes qui imitent le moniteur d'origine, la face formatée est au
 38. **COPY d'un disque à l'autre** : continue après un fichier source abîmé ou une copie protégée, s'arrête si la copie ne peut plus s'écrire.
 39. **LINK** reconnaît un amorçage de SQDOS aux octets 3 et 4, « SQ ». Une disquette faite avec l'étape 1 ne les a pas : LINK la refuse.
 40. **FORMAT** emploie la mémoire des programmes de 0100 à 1BFF : un programme qui y était est perdu. Une disquette vierge et un lecteur vide ne se distinguent pas avant d'écrire.
+41. **RECUP** emploie la mémoire des programmes de 0100 à 043F. Il laisse une piste entière si un de ses secteurs perdus est illisible, comme FORMAT ; il l'annonce de nouveau à chaque passage. Un fichier vide, laissé par une coupure, reste au catalogue : DELETE l'enlève.
 
 ## Défauts constatés dans les fichiers fournis
 
@@ -122,7 +124,7 @@ Dans les trois modes qui imitent le moniteur d'origine, la face formatée est au
 ## Limites
 
 - Changer de disquette pendant qu'un fichier s'écrit : SQDOS le voit avant de toucher au SIR ou au répertoire, mais un secteur de données a pu être écrit entre-temps sur la mauvaise disquette.
-- Une coupure perd des secteurs (ni libres, ni dans un fichier). Aucune commande ne les récupère.
+- Une coupure perd des secteurs (ni libres, ni dans un fichier) : RECUP les rend. Il lit toute la disquette : 44 s pour 780 secteurs qui se suivent, 147 s pour 1248 secteurs en morceaux, 157 s pour 80 pistes. Un fichier abîmé l'arrête ; il ne répare pas les fichiers.
 - Les coupures sont essayées entre deux écritures, jamais au milieu d'un secteur.
 - Durées mesurées dans l'émulateur, 102 secteurs : COPY 73 s vers l'autre lecteur, 89 s sur la même disquette, 53 s sans vérification. FORMAT : 129 s, dont l'essai de la piste 1 dans la mauvaise densité.
 - Le moniteur ne voit une touche que si on l'interroge. PUTCHR le fait tous les quatre caractères, mais un appui bref pendant une lecture de disquette, une relance du moteur ou un défilement est perdu ; il faut insister. De même, ce qui est tapé pendant un chargement se perd.

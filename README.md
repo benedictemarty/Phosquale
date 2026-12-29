@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.25.1** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.26.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -45,7 +45,7 @@ make rom/moniteur.bin      # 8 Kio, assemblé depuis rom/moniteur.asm par tools/
 ```
 
 **SQDOS 2026.1**, DOS libre compatible FLEX : `make sqdos` le construit et le démarre (`build/dos/systeme.imd`). Il lit et écrit les disquettes FLEX et lance leurs programmes.
-`make travail` l'ouvre avec une disquette à soi : [mode d'emploi](docs/sqdos.md). Commandes : CAT, LIST, COPY, DELETE, RENAME, BUILD, APPEND, SAVE, FORMAT, LINK, PROT, VERIFY, TTYSET, DATE, ASN, VERSION, JUMP, GET, MON. Retour arrière, Suppr et la flèche gauche effacent. Spécification dans `dos/SPEC.md`, essais par `make test_sqdos`, `make test-sqdos-long`, `make test-sqdos-origine` et `make contre-dos`.
+`make travail` l'ouvre avec une disquette à soi : [mode d'emploi](docs/sqdos.md). Commandes : CAT, LIST, COPY, DELETE, RENAME, BUILD, APPEND, SAVE, FORMAT, LINK, PROT, VERIFY, TTYSET, RECUP, DATE, ASN, VERSION, JUMP, GET, MON. Retour arrière, Suppr et la flèche gauche effacent. Spécification dans `dos/SPEC.md`, essais par `make test_sqdos`, `make test-sqdos-long`, `make test-sqdos-origine` et `make contre-dos`.
 
 **Invasion** : `make invasion` construit et lance un jeu de tir spatial original, en cartouche ; `make invasion-cassette` et `make invasion-disquette` le chargent autrement ([règles](jeux/invasion/LISEZMOI.md)).
 

@@ -39,10 +39,16 @@ Dans XBASIC : `SAVE "1.PROG"` enregistre le programme sur sa disquette, `LOAD "1
 2. Taper `FORMAT` en entier, puis Ret. Toute autre réponse abandonne. Compter deux minutes.
 3. Pour qu'elle démarre seule : `COPY 0,1`, puis `LINK 1.SQDOS`.
 
+## Après une coupure
+
+`RECUP 1` contrôle la disquette du lecteur 1, ce qui prend d'une demi-minute à trois minutes, puis demande s'il faut rendre libre la place perdue : O, sans Ret. Les fichiers ne sont pas touchés.
+S'il répond « FICHIER ABIME », il ne change rien : copier les bons fichiers sur une autre disquette.
+RECUP emploie la mémoire des programmes : enregistrer d'abord un programme en cours.
+
 ## Limites connues
 
 - Essayé dans l'émulateur seulement, avec le moniteur libre et celui d'origine ; **jamais sur un vrai Squale**.
-- Une coupure de courant pendant une écriture peut perdre un peu de place, ou le fichier en cours. Les autres fichiers sont restés intacts dans les 122 coupures essayées.
+- Une coupure de courant pendant une écriture peut perdre un peu de place, que `RECUP` rend, ou le fichier en cours. Les autres fichiers sont restés intacts dans les 122 coupures essayées.
 - Avec le moniteur d'origine, le démarrage prend environ quatre secondes de plus. Copier une centaine de secteurs prend une bonne minute.
 - FORMAT, si la première piste après le répertoire est abîmée, peut laisser une disquette utilisable que l'outil de contrôle déclare pourtant mauvaise.
 

@@ -578,6 +578,7 @@ static void defaut(int argc, char **argv)
         for (int n = 1; n < x; n++) a = lien(a_l_adresse(a));
         relie(a_l_adresse(a), !strcmp(q, "libre-boucle") ? lien(sir() + 29) : !strcmp(q, "libre-hors") ? (adr_t){0, 5} : (adr_t){0, 0});
     } else if (!strcmp(q, "coupe") && argc == 5) relie(a_l_adresse(lien(trouve(argv[4]) + 13)), (adr_t){0, 0});
+    else if (!strcmp(q, "perdre") && argc == 5) trouve(argv[4])[0] |= 0x80;      /* effacé sans rendre sa place, comme après une coupure */
     else fatal("Défaut inconnu : %s", q);
 }
 
@@ -594,7 +595,7 @@ static void aide(void)
          "disque lister F.imd\n"
          "disque sommes F.imd                         contenu de chaque fichier, pour les essais\n"
          "disque controler F.imd [-c]                 rend 1 si la disquette est abîmée ; -c : après une coupure, des secteurs perdus sont permis\n"
-         "disque defaut F.imd illisible P S | boucle NOM | boucle-rep | numero NOM | coupe NOM\n"
+         "disque defaut F.imd illisible P S | boucle NOM | boucle-rep | numero NOM | coupe NOM | perdre NOM\n"
          "                    | libre-boucle N | libre-hors N | libre-coupe N | libre-compte N");
 }
 

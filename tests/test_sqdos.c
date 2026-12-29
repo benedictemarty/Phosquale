@@ -785,7 +785,7 @@ static void fichiers(void)
         int c = lit8(FCB1 + 4); if (!c) libres++; else if (c & 0x80) effaces++; else noms++;
         if (!memcmp(m->ram + FCB1 + 4, "PETIT\0\0\0BIN", 11)) verifie(!lit8(FCB1 + 47) && lit8(FCB1 + 48) == 5 + (noms + effaces - 1) / 10 && lit8(FCB1 + 49) == 16 + 24 * ((noms + effaces - 1) % 10) && lit16(FCB1 + 21) == 5 && lit8(FCB1 + 15) == 0xC0, "place de l'entrée %d,%d,%d", lit8(FCB1 + 47), lit8(FCB1 + 48), lit8(FCB1 + 49));
     }
-    verifie(e == 8 && noms == 31 && effaces == 1 && noms + effaces + libres == 160, "répertoire : %d, %d, %d, erreur %d", noms, effaces, libres, e);
+    verifie(e == 8 && noms == 32 && effaces == 1 && noms + effaces + libres == 160, "répertoire : %d, %d, %d, erreur %d", noms, effaces, libres, e);
     verifie(!lit16(0xD409), "le répertoire entre dans la chaîne");
     verifie(!fms(FCB1, 16, 0) && !memcmp(m->ram + FCB1 + 80, "SQDOS\0", 6) && lit8(FCB1 + 64 + 39) == 32, "SIR");
     nomme(FCB1, 0, ""); met16(FCB1 + 30, 3); verifie(!fms(FCB1, 9, 0) && lit8(FCB1 + 64 + 38) == 39, "secteur désigné");
@@ -1130,6 +1130,82 @@ static void op_maj(void) { nomme(FCB1, 0, "VICTIME.BIN"); fms(FCB1, 3, 0); fms(F
 
 static void op_copie(void) { met8(0xCC0B, 1); tape("COPY 1.LONG.TXT,0.VICTIME.BIN\nO\n"); cours(200); }
 
+static void sans_ecrire(const char *c)                       /* RECUP lit toute la disquette 1 : jusqu'à plusieurs minutes, sans rien écrire */
+{
+    bool avant = m->fdc.disk[1]->dirty; int e = ecritures;
+    m->fdc.disk[1]->dirty = false; commande(c, 1200);
+    verifie(!m->fdc.disk[1]->dirty && ecritures == e, "« %s » a écrit", c);
+    m->fdc.disk[1]->dirty |= avant;
+}
+static int avant_mot(const char *mot) { const char *p = strstr(sortie, mot); while (p && p > sortie && p[-1] >= '0' && p[-1] <= '9') p--; return p ? atoi(p) : -1; }
+static void recupere(const char *ou)                          /* RECUP 1 : plus rien de perdu, et les mêmes fichiers */
+{
+    static fiche_t a[400], b[400];
+    int na = fiches(1, a, 400), memes = 0;
+    commande("RECUP 1\nO", 1200);
+    verifie(strstr(sortie, "RENDU(S)") || strstr(sortie, "AUCUN SECTEUR PERDU"), "%s, puis RECUP : %.200s", ou, sortie);
+    controle(1, ou, false);
+    int nb = fiches(1, b, 400);
+    for (int i = 0; i < na; i++) memes += pareille(fiche(b, nb, a[i].nom), &a[i]);
+    verifie(na == nb && memes == na, "%s, puis RECUP : %d fichiers intacts sur %d", ou, memes, na);
+    commande("RECUP 1\nN", 1200); montre("AUCUN SECTEUR PERDU");
+}
+
+static void recup(void)
+{
+    static fiche_t t[400];
+    static const char *const f[] = {"simple.imd", "uneface.imd", "simple1.imd", "morceaux.imd", "p80.imd"};
+    char c[1100];
+    int k, perdus;
+    permis = true;
+    if (!demarre("cas.imd", NULL)) return;
+    /* chaque format : le direct et un autre fichier perdus ; refus, puis accord */
+    for (int i = 0; i < 5; i++) {
+        copie_image(f[i], "recup.imd"); disque("defaut recup.imd perdre DIRECT.DAT"); disque("defaut recup.imd perdre CAT.CMD"); insere(1, "recup.imd");
+        int l = libres(1); uint64_t debut = m->cycles; sans_ecrire("RECUP 1\nN"); printf("  RECUP, contrôle de %s : %.0f s\n", f[i], chrono(debut)); montre("PERDU(S) : RENDRE LIBRES"); montre("RIEN N'EST FAIT"); perdus = avant_mot(" PERDU(S)");
+        verifie(perdus > 102 && perdus < 115, "%s : %d perdus", f[i], perdus); recupere(f[i]); verifie(libres(1) == l + perdus, "%s : %d libres au lieu de %d", f[i], libres(1), l + perdus);
+        verifie(!depose(1, "NEUF.BIN", binaire, 30000, 0), "%s : écrire ensuite", f[i]); controle(1, f[i], false); voit(1, "NEUF.BIN", binaire, 30000, 0);
+        insere(1, f[i]); sans_ecrire("RECUP 1"); montre("AUCUN SECTEUR PERDU");
+    }
+    /* place libre nulle, puis tout perdu */
+    insere(1, NULL); disque("creer recup.imd -s -f 1"); disque("defaut recup.imd libre-compte 0"); insere(1, "recup.imd"); recupere("aucun libre"); verifie(libres(1) == 390, "aucun libre : %d", libres(1));
+    /* place libre abîmée : refaite */
+    static const char *const ab[] = {"libre-boucle 5", "libre-hors 1", "libre-hors 4", "libre-coupe 6", "libre-compte 3", "libre-compte 9999", "libre-boucle 1"};
+    for (int i = 0; i < 7; i++) {
+        insere(1, NULL); copie_image("simple.imd", "recup.imd"); insere(1, "recup.imd"); int l = libres(1); insere(1, NULL);
+        disque("defaut recup.imd %s", ab[i]); insere(1, "recup.imd"); sans_ecrire("RECUP 1\nN"); montre("PLACE LIBRE ABIMEE"); recupere(ab[i]); verifie(libres(1) == l, "%s : %d libres au lieu de %d", ab[i], libres(1), l);
+    }
+    /* un fichier ou le répertoire abîmé : rien n'est touché, même si des secteurs sont perdus */
+    static const char *const mal[][2] = {{"boucle LONG.TXT", "1.LONG.TXT : FICHIER ABIME"}, {"coupe LONG.TXT", "1.LONG.TXT : FICHIER ABIME"}, {"boucle-rep", "Enregistrement mal"}};
+    for (int i = 0; i < 3; i++) { insere(1, NULL); copie_image("simple.imd", "recup.imd"); disque("defaut recup.imd perdre CAT.CMD"); disque("defaut recup.imd %s", mal[i][0]); insere(1, "recup.imd"); sans_ecrire("RECUP 1\nO"); montre(mal[i][1]); tait("RENDU"); }
+    insere(1, NULL); copie_image("simple.imd", "recup.imd"); disque("defaut recup.imd perdre CAT.CMD");    /* protégée, absente */
+    insere(1, "recup.imd"); m->fdc.disk[1]->protect = true; m->fdc.disk[1]->dirty = false; commande("RECUP 1\nO", 200); montre(" contre l'"); tait("RENDU"); verifie(!m->fdc.disk[1]->dirty, "RECUP d'une disquette protégée"); m->fdc.disk[1]->protect = false;
+    insere(1, NULL); commande("RECUP 1", 60); montre("absent");
+    /* autre disquette mise pendant la question : elle n'est pas touchée */
+    insere(1, "recup.imd"); vide(); tape("RECUP 1\n"); cours(1200); montre("RENDRE LIBRES"); insere(1, "uneface.imd"); m->fdc.disk[1]->dirty = false; tape("O"); cours(200); montre("impossible"); tait("RENDU"); verifie(!m->fdc.disk[1]->dirty, "RECUP écrit sur une autre disquette"); insere(1, NULL);
+    /* répertoire prolongé hors de la piste 0 : ses secteurs ne sont pas perdus */
+    disque("creer recup.imd -s -f 1"); insere(1, "recup.imd"); for (int i = 1; i <= 80; i++) { char nom[13]; sprintf(nom, "N%d", i); if (!verifie(!depose(1, nom, binaire + i, 10, 0), "%s", nom)) break; }
+    controle(1, "80 noms", false); sans_ecrire("RECUP 1"); montre("AUCUN SECTEUR PERDU"); sauve(1, "recup.imd"); insere(1, NULL); disque("defaut recup.imd perdre N79"); insere(1, "recup.imd"); recupere("80 noms");
+    /* une piste illisible est laissée, le reste est rendu */
+    insere(1, NULL); disque("creer recup.imd -s -f 1"); disque("defaut recup.imd libre-compte 0"); insere(1, "recup.imd"); mauvaise[7] = true; commande("RECUP 1\nO", 900); montre("380 RENDU(S), 380 SECTEUR(S) LIBRE(S)"); montre("10 ILLISIBLE(S), LAISSE(S)"); mauvaise[7] = false; controle(1, "piste illisible", true); verifie(libres(1) == 380, "piste illisible : %d", libres(1));
+    /* un fichier ouvert en écriture par le programme qui l'appelle */
+    insere(1, NULL); copie_image("simple.imd", "recup.imd"); insere(1, "recup.imd"); verifie(!cree(FCB1, 1, "OUVERT.BIN", 1) && !ecrit(FCB1, binaire, 600), "OUVERT"); ligne("RECUP 1"); tape("O\n"); { int e = ecritures; appelle(0xCD4B, 0, 0, 0, "", 60); montre("ouvert"); verifie(ecritures - e <= 6, "RECUP écrit malgré un fichier ouvert"); } controle(1, "fichier ouvert", true);
+    /* RECUP coupé avant chacune de ses écritures : fichiers intacts, et un second RECUP finit le travail */
+    for (int cas = 0; cas < 2; cas++) {
+        for (k = 1; k < 100; k++) {
+            snprintf(c, sizeof c, "RECUP, cas %d, coupé avant l'écriture %d", cas, k);
+            if (!demarre("cas.imd", NULL)) return;
+            disque("creer recup.imd -s -f 1 -p 6 -m 7"); disque("ajouter recup.imd -b petit A.BIN"); disque("ajouter recup.imd -b petit B.BIN"); disque("ajouter recup.imd -t long.txt C.TXT"); disque("defaut recup.imd perdre B.BIN"); if (cas) disque("defaut recup.imd libre-boucle 2");
+            insere(1, "recup.imd"); ecritures = 0; coupe_a = k; tape("RECUP 1\nO\n"); cours(600); bool coupe = arretee; coupe_a = 0;
+            if (!coupe) break;
+            verifie(fiches(1, t, 400) == 2, "%s : fichiers", c); if (!cas || k > 1) controle(1, c, true);
+            sauve(1, "suite.imd"); if (!demarre("cas.imd", NULL)) return;
+            insere(1, "suite.imd"); recupere(c);
+        }
+        printf("  RECUP%s : %d coupures\n", cas ? ", place libre abîmée" : "", k - 1); verifie(k > (cas ? 15 : 6) && k < 100, "RECUP coupé : %d", k);
+    }
+}
+
 static void coupures(void)
 {
     static const struct { const char *quoi; void (*f)(void); const char *image; } ops[] = {
@@ -1158,8 +1234,11 @@ static void coupures(void)
             verifie(!perdus, "%s : %d autres fichiers changés", ou, perdus);
             if (o == 3) { const fiche_t *v = fiche(apres, n, "VICTIME.BIN"), *t = fiche(apres, n, "TRAVAIL.TMP"); verifie((v && v->secteurs) || (t && t->somme == somme(matiere, 1500)), "%s : ni l'ancien ni le nouveau", ou); }
             if (o == 7) { const fiche_t *v = fiche(apres, n, "VICTIME.BIN"), *t = fiche(apres, n, "SQTEMP.TMP"); verifie((v && v->secteurs) || (t && t->secteurs == 18), "%s : ni l'ancien ni le nouveau", ou); }
-            /* la machine repart avec cette disquette : toute la place libre doit pouvoir être prise, puis rendue */
+            /* RECUP rend tout ce que la coupure a perdu : la disquette passe alors le contrôle complet */
             sauve(0, "suite.imd"); if (!demarre("cas.imd", NULL)) return;
+            copie_image("suite.imd", "recup.imd"); insere(1, "recup.imd"); recupere(ou);
+            /* la machine repart avec cette disquette : toute la place libre doit pouvoir être prise, puis rendue */
+            if (!demarre("cas.imd", NULL)) return;
             insere(0, "suite.imd"); int l = libres(0), e = cree(FCB1, 0, "TOUT.BIN", 1); if (l < 2) continue;
             verifie(!e, "%s, puis créer : erreur %d", ou, e); n = 0; while (!(e = ecrit(FCB1, matiere, 252)) && n < 500) n++;
             verifie(e == 7 && n >= l - 1 && !fms(FCB1, 4, 0), "%s, puis remplir : %d secteurs sur %d, erreur %d", ou, n, l, e); controle(0, ou, true);
@@ -1244,7 +1323,7 @@ static void ecrire(void)
     static const char *const faux[] = {"SAVE", "SAVE A", "SAVE A,1000", "SAVE A,1000,XYZ", "SAVE A,2000,1000", "SAVE A,1000,2000,3000,4000", "SAVE 5.A,1000,2000", "SAVE A,10000,2000", "BUILD", "BUILD A,B", "BUILD 1A",
         "DELETE", "DELETE LONG", "DELETE LONG.TXT,PETIT", "DELETE LONG.TXT,5A.TXT", "RENAME", "RENAME LONG.TXT", "RENAME LONG.TXT,1.AUTRE", "RENAME LONG.TXT,A,B", "RENAME LONG.TXT,A.BCDE", "COPY", "COPY LONG.TXT", "COPY 0", "COPY 0,0", "COPY 0,LONG.TXT", "COPY 0,5",
         "COPY LONG.TXT,1,X", "COPY LONG.TXT,5", "COPY 0,1,ABCDEFGHI", "COPY 0,1,A*B", "APPEND", "APPEND LONG", "APPEND LONG,BRUT", "APPEND LONG,BRUT,1A", "PROT", "PROT LONG.TXT", "PROT LONG.TXT,Z", "PROT LONG.TXT,DWA", "VERIFY OUI", "VERIFY ONE", "VERIFY O", "VERIFY ON,1",
-        "LINK", "LINK SQDOS,1", "FORMAT", "FORMAT 5", "FORMAT A", "FORMAT 1,ABCDEFGHIJKL", "FORMAT 1,A.B", "FORMAT 1,A,B", "FORMAT 1,A,1,2", "FORMAT 1A", "TTYSET BS", "TTYSET XX=1", "TTYSET BS=100", "TTYSET DP=256", "TTYSET PS=Z", "TTYSET DL=5 BS=G", "TTYSET BS 8"};
+        "LINK", "LINK SQDOS,1", "FORMAT", "FORMAT 5", "FORMAT A", "FORMAT 1,ABCDEFGHIJKL", "FORMAT 1,A.B", "FORMAT 1,A,B", "FORMAT 1,A,1,2", "FORMAT 1A", "TTYSET BS", "TTYSET XX=1", "TTYSET BS=100", "TTYSET DP=256", "TTYSET PS=Z", "TTYSET DL=5 BS=G", "TTYSET BS 8", "RECUP", "RECUP 4", "RECUP A", "RECUP 1,2"};
     for (int i = 0; i < (int)(sizeof faux / sizeof *faux); i++) { intacte(0, faux[i]); if (!strstr(sortie, "Commande mal")) verifie(false, "« %s » accepté : %.150s", faux[i], sortie); }
     verifie(lit8(0xCC00) == 8 && lit8(0xCC01) == 0x18, "TTYSET change avant la faute");
     m->fdc.disk[0]->dirty = false;
@@ -1464,7 +1543,7 @@ int main(int argc, char **argv)
 {
     static const struct { const char *nom; void (*f)(void); } groupes[] = {
         {"demarrage", demarrage}, {"interprete", interprete}, {"saisie", saisie}, {"entrees", entrees}, {"pages", pages}, {"commandes", commandes},
-        {"fichiers", fichiers}, {"formats", formats}, {"defauts", defauts}, {"deux", deux}, {"densite", densite}, {"clavier", clavier}, {"ecriture", ecriture}, {"directs", directs}, {"ecrire", ecrire}, {"neuves", neuves}, {"limites", limites}, {"coupures", coupures}, {"hasard", au_hasard}};
+        {"fichiers", fichiers}, {"formats", formats}, {"defauts", defauts}, {"deux", deux}, {"densite", densite}, {"clavier", clavier}, {"ecriture", ecriture}, {"directs", directs}, {"ecrire", ecrire}, {"neuves", neuves}, {"limites", limites}, {"recup", recup}, {"coupures", coupures}, {"hasard", au_hasard}};
     if (argc < 2) { fprintf(stderr, "essai_dos DOSSIER [groupe | rapide]\n"); return 2; }
     setvbuf(stdout, NULL, _IOLBF, 0);
     dossier = argv[1];

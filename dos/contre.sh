@@ -27,7 +27,7 @@ juge()
     if cmp -s "$3" "$d/$3"; then echo "MANQUÉ  $1 : le défaut n'est pas introduit"; return; fi
     touch "$d"/construction/asmram "$d"/construction/disque
     if ! make -s -C "$d" B=construction OUTILS="$T" >"$d/journal" 2>&1; then echo "MANQUÉ  $1 : ne se construit pas"; return; fi
-    cp ../rom/moniteur.bin erreurs.txt "$d/construction/"
+    cp ../rom/moniteur.bin erreurs.txt lisezmoi.txt "$d/construction/"
     "$ESSAI" "$d/construction" "$2" >"$d/resultat" 2>&1
     if [ $? = 1 ]; then echo "vu      $1 : $(grep -c RATÉ "$d/resultat") raté(s), $(grep -m1 RATÉ "$d/resultat" | tr -d '\r' | cut -c1-90 | sed 's/^ *//')"
     else echo "MANQUÉ  $1 : l'essai « $2 » ne le voit pas"; fi
@@ -137,6 +137,16 @@ epreuve format-piste neuves format.asm 's/^\.relie  INCB/.relie  LDB PIST/' &
 epreuve format-lecteur neuves format.asm 's/CMPA ORIGINE/CMPA #9/' &
 epreuve format-mot neuves format.asm 's/^        INC ,S/        NOP/' &
 epreuve link-etranger neuves link.asm 's/CMPD #\$5351/CMPD FTAMP+3,X/' &
+epreuve recup-bout recup recup.asm 's/^        CMPD BOUT/        CMPD PREC/' &
+epreuve recup-suite recup recup.asm 's/^\.vide   LDD ADR .*/.vide   CLRA\n        CLRB/' &
+epreuve recup-repertoire recup recup.asm 's/^        JSR MARQUE$/        ANDCC #$FE/' &
+epreuve recup-boucle recup recup.asm 's/^        BNE SUIVRE\.non/        BRN SUIVRE.non/' &
+wait
+epreuve recup-piste recup recup.asm 's/^        CMPB #9$/        CMPB #99/' &
+epreuve recup-ouvert recup recup.asm 's/^DEPART  LDX OUVERTS/DEPART  LDX #0/' &
+epreuve recup-changee recup recup.asm 's/^        JSR MEMESIR$/        NOP/' &
+epreuve recup-ordre recup recup.asm '/^        STD LIBRES$/{n;s/JSR ECRISIR/NOP/}' &
+wait
 epreuve sans-systeme neuves amorce.asm 's/^        LBEQ DIT/        LBRN DIT/;s/^        BEQ DIT/        BRN DIT/' &
 wait
 } | sort >$M/bilan

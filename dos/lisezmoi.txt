@@ -25,6 +25,8 @@ SAVE PROG,1000,1FFF,1000
             mémoire vers PROG.BIN
 FORMAT 1,NOM,5
             disquette neuve
+RECUP 1     rend la place perdue
+            après une coupure
 LINK 1.SQDOS
             pour qu'elle démarre,
             SQDOS.SYS copié dessus
