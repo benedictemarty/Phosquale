@@ -9,7 +9,7 @@ essayés dans l'émulateur par `make test_exemples`. **Aucun n'a encore tourné 
 2. [Premier programme en cinq minutes](#2-premier-programme-en-cinq-minutes)
 3. [Commencer en BASIC](#3-commencer-en-basic)
 4. [Comprendre l'assembleur](#4-comprendre-lassembleur)
-5. [Les six exemples](#5-les-six-exemples)
+5. [Les sept exemples](#5-les-sept-exemples)
 6. [Écrire son programme](#6-écrire-son-programme)
 7. [Trouver une erreur](#7-trouver-une-erreur)
 8. [Aide-mémoire de la machine](#8-aide-mémoire-de-la-machine)
@@ -132,7 +132,7 @@ nom     LDA #5          ; commentaire, ignoré
 **Les directives**, pour l'assembleur et non pour le processeur : `FCB` range des octets, `FDB` des nombres de deux octets, `FCC "TEXTE"` des lettres, `RMB 1` réserve une case,
 `NOM EQU 5` donne un nom à une valeur, `INCLUDE "fichier"` insère un autre fichier.
 
-## 5. Les six exemples
+## 5. Les sept exemples
 
 À lire dans l'ordre : chacun ajoute une idée.
 
@@ -144,6 +144,7 @@ nom     LDA #5          ; commentaire, ignoré
 | `gamme` | le son, une liste de notes | écrire un air avec le tableau de la partie 8 |
 | `soucoupe` | son propre dessin, en 8 lignes de 8 points | dessiner un visage avec des 0 et des 1 |
 | `attrape` | un vrai petit jeu : hasard, collision, score, vies | quatre vies ; une étoile rouge |
+| `flotte` | plusieurs [sprites](sprites.md) en couleurs, sans clignotement | changer un dessin dans `flotte.txt` |
 
 ### La recette d'une animation
 
@@ -192,7 +193,9 @@ la dernière, `INCLUDE "outils.inc"`, apporte ces sous-programmes :
 | `JSR note` | X = période, B = volume 0 à 15 | note sur la première voie |
 | `JSR silence` | | coupe le son |
 
-Les noms de `depart.inc` et d'`outils.inc` sont déjà pris : l'assembleur dit « déjà défini » si vous en réutilisez un.
+Pour des dessins en plusieurs couleurs, des disques, des polygones ou des copies de zones : [sprites.md](sprites.md).
+
+Les noms de `depart.inc`, d'`outils.inc` et de `sprites.inc` sont déjà pris : l'assembleur dit « déjà défini » si vous en réutilisez un.
 
 ## 7. Trouver une erreur
 
