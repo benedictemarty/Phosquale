@@ -21,7 +21,7 @@ make run TAPE=demo.wav ARGS="--turbo-tape --type-keys e"     # cassette, chargé
 ./phosquale -n -f 400 --type-keys mf100 --screenshot page.ppm
 ```
 
-Un paquet prêt à l'emploi pour Linux x86-64 est sur https://prophet.3617.fr/ : chercher « Phosquale » dans la liste (`make dist` le construit et l'essaie). Les programmes pour le Squale lui-même, Invasion, SQDOS et SQLMON, y ont leur plateforme « squale » (`make dist-squale`).
+Un paquet prêt à l'emploi pour Linux x86-64 est sur https://prophet.3617.fr/ : chercher « Phosquale » dans la liste (`make dist` le construit et l'essaie). Les programmes pour le Squale lui-même, Invasion, SQDOS et SQLMON, y ont leur plateforme « squale » (`make dist-squale`). Les illustrations des couvertures (`paquet/images`) sont faites avec Gemini (Google) ; le logo Squale, repris d'un prospectus d'époque, est celui d'Apollo 7.
 
 Aucune ROM n'est à télécharger : **SQLMON**, un moniteur libre écrit pour ce projet, est intégré au programme. Les fichiers d'origine, s'ils sont dans `roms/`, sont préférés :
 

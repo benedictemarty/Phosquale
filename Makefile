@@ -210,6 +210,7 @@ dist: phosquale dos cartouches/invasion.rom
 	cp cartouches/invasion.rom $D/phosquale/ && cp build/dos/systeme.imd $D/phosquale/sqdos.imd && cp LICENSE $D/phosquale/LICENSE.txt
 	for f in INSTALL.txt NOTICE.txt desc.yaml; do sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/$$f > $D/phosquale/$$f; done
 	sh tests/test_paquet.sh $D/phosquale
+	mkdir -p $D/couvertures && python3 paquet/couverture.py $D/couvertures/phosquale.png PHOSQUALE "Apollo 7 Squale emulator" paquet/images/phosquale.jpg paquet/images/squale.png 10 74
 # les programmes du Squale lui-même, un dossier chacun dans build/paquet/squale
 dist-squale: phosquale dos supports cartouches/invasion.rom rom/moniteur.bin
 	rm -rf $D/squale && mkdir -p $D/squale/invasion-squale $D/squale/sqdos $D/squale/sqlmon
@@ -219,6 +220,9 @@ dist-squale: phosquale dos supports cartouches/invasion.rom rom/moniteur.bin
 	  sed 's/@VERSION@/$(VERSION)/g' paquet/squale/$$p.txt > $D/squale/$$p/README.txt; \
 	  sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/squale/$$p.yaml > $D/squale/$$p/desc.yaml; done
 	sh tests/test_paquet_squale.sh ./phosquale $D/squale
+	mkdir -p $D/couvertures && python3 paquet/couverture.py $D/couvertures/invasion-squale.png INVASION "Space shooter for the Squale" paquet/images/invasion.jpg paquet/images/squale.png 218 204
+	python3 paquet/couverture.py $D/couvertures/sqdos.png SQDOS "Free FLEX-compatible DOS" paquet/images/sqdos.jpg paquet/images/squale.png 8 204
+	python3 paquet/couverture.py $D/couvertures/sqlmon.png SQLMON "Free monitor ROM" paquet/images/sqlmon.jpg paquet/images/squale.png 14 80
 clean:
 	rm -rf build phosquale rom/moniteur.bin
 -include $(shell find build -name '*.d' 2>/dev/null)

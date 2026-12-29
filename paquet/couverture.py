@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: EUPL-1.2
-# Images de 320 x 240 pour le catalogue.
-# couverture.py SORTIE.png TITRE SOUS-TITRE CENTRE.ppm [GAUCHE.ppm DROITE.ppm]
+# Images de 320 x 240 pour le catalogue : une illustration 4:3, sombre en haut, et son titre.
+# couverture.py SORTIE.png TITRE SOUS-TITRE ILLUSTRATION LOGO X Y : coin haut gauche du logo, large de 96 points
 import sys
 from PIL import Image, ImageDraw, ImageFont
-o = Image.new('RGB', (320, 240), (0, 0, 40))
+sortie, titre, sous_titre, source, marque, x, y = sys.argv[1:]
+o = Image.open(source).convert('RGB').resize((320, 240), Image.LANCZOS)
+voile = Image.new('L', (1, 240))
+for i in range(240): voile.putpixel((0, i), max(0, 190 - max(0, i - 40) * 6))
+o.paste((0, 0, 30), (0, 0), voile.resize((320, 240)))
 d = ImageDraw.Draw(o)
-for y in range(240): d.line((0, y, 320, y), fill=(y // 8, 0, 30 + y // 3))
 gras = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
-d.text((160, 24), sys.argv[2], font=ImageFont.truetype(gras, 36), fill=(255, 220, 40), anchor='mm', stroke_width=2, stroke_fill=(160, 0, 90))
-d.text((160, 50), sys.argv[3], font=ImageFont.truetype(gras, 13), fill=(120, 230, 255), anchor='mm')
-places = [(82, 66, 156), (6, 88, 116), (198, 88, 116)][:len(sys.argv) - 4]
-for f, (x, y, t) in reversed(list(zip(sys.argv[4:], places))):
-    d.rectangle((x - 3, y - 3, x + t + 2, y + t + 2), fill=(20, 20, 28), outline=(150, 150, 170))
-    o.paste(Image.open(f).resize((t, t), Image.LANCZOS), (x, y))
-o.save(sys.argv[1])
+d.text((160, 24), titre, font=ImageFont.truetype(gras, 36), fill=(255, 220, 40), anchor='mm', stroke_width=2, stroke_fill=(160, 0, 90))
+d.text((160, 53), sous_titre, font=ImageFont.truetype(gras, 13), fill=(120, 230, 255), anchor='mm', stroke_width=1, stroke_fill=(0, 0, 40))
+m = Image.open(marque)
+m = m.resize((96, 96 * m.height // m.width), Image.LANCZOS)
+o.paste(m, (int(x), int(y)), m)
+o.save(sortie)
