@@ -14,6 +14,6 @@
 | E10 | SQDOS, DOS libre, compatible FLEX : 1. lire et lancer, 2. écrire et formater, 3. logiciels d'époque un par un | étapes 1 (0.12.0) et 2 (0.25.0) faites, place perdue récupérée (0.26.0), avec le moniteur libre et celui d'origine ; jamais essayé sur une vraie machine |
 | E11 | Invasion, jeu original sur cartouche : 1. version jouable, 2. réglages après essai par l'utilisateur | étape 1 faite (0.13.0) ; cassette et disquette (0.14.0) ; thème spatial et titre illustré, demandés par l'utilisateur (0.15.0) ; image du titre par Gemini (0.16.0) ; musique du titre (0.17.0) ; nom Invasion, réglage des touches, manette, meilleurs scores avec pseudo, crédits, demandés par l'utilisateur (0.18.0) ; démonstration, volume, touche des crédits (0.19.0) ; dessins en deux couleurs, soucoupe animée (0.21.0) ; quatre tableaux (0.23.0) ; deux joueurs, chacun son tour (0.24.0) |
 | E12 | Manuel de développement avec exemples : 1. outils, premiers programmes, petit jeu ; 2. disquette, essais par des débutants | étape 1 faite (0.20.0) ; cartographie de la mémoire (0.21.1) ; outil cassette (0.22.0) |
-| E13 | Version Windows : 1. exécutable, 2. paquet avec notices, 3. essai sur un vrai Windows | étape 1 faite (0.27.0), essayée sous Wine seulement |
+| E13 | Version Windows : 1. exécutable, 2. paquet avec notices, 3. essai sur un vrai Windows | étapes 1 et 2 faites (0.27.0), essayées sous Wine seulement |
 
 Une histoire est terminée quand ses tests passent (`make tests`, puis avec `SANITIZE=1`), et que la documentation et le journal sont à jour.

@@ -1,0 +1,14 @@
+title: Phosquale — Apollo 7 Squale emulator for Windows (beta)
+author: Bénédicte Marty
+platform: windows
+date: @DATE@
+version-number: @VERSION@
+description: >
+  Emulator of the Apollo 7 Squale, a French 8-bit computer of 1984, for 64-bit
+  Windows: 6809, EF9365 graphics, AY-3-8910 sound, cartridges, tapes (.wav),
+  WD1770 floppy disks, printer, light pen, modem, F1 menu, snapshots,
+  debugger. No original ROM is needed: a free monitor, SQLMON, is built in.
+  Comes with Invasion, an original space shooter, and SQDOS, a free
+  FLEX-compatible DOS. Menus and programs in French. A single program, nothing
+  to install. Tested under Wine only, never on a real Windows.
+tags: [emulateur, squale, 6809, windows, beta]

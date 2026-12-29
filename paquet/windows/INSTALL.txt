@@ -1,0 +1,76 @@
+Phosquale @VERSION@ (beta) - Apollo 7 Squale emulator for Windows
+============================================================
+
+This program was tested under Wine only, never on a real Windows.
+
+Files of this package
+---------------------
+  phosquale.exe the emulator (Windows, 64-bit x86-64), nothing to install
+  invasion.rom  Invasion, an original space shooter (cartridge)
+  sqdos.imd     SQDOS, a free FLEX-compatible DOS (floppy disk image)
+  LICENSE.txt   licence (EUPL 1.2)
+  NOTICE.txt    licences of the parts built into the program
+  licences      full texts for SDL2, mingw-w64 and the GCC runtime
+  INSTALL.txt   this manual
+
+The Squale is a French 8-bit computer of 1984 (6809 processor, EF9365
+graphics). No original ROM is needed or included: SQLMON, a free monitor
+written for this project, is built in. The menus of the emulator, the monitor,
+SQDOS and the game are in French.
+
+Sources: https://github.com/benedictemarty/Phosquale (version @VERSION@).
+
+1. Requirements
+---------------
+- 64-bit Windows on an x86-64 PC. No other file or library is needed.
+- Windows 10 version 1903 or newer for file names with accented letters.
+
+2. Installation
+---------------
+Extract all the files into a folder where you can write, for example
+Documents\Phosquale. Do not run the program from inside the zip file.
+
+The program is not digitally signed: Windows may show a warning the first
+time. A console window opens with the emulator; it shows its messages.
+
+3. Running
+----------
+Double-click phosquale.exe for the monitor; F1 opens the menu, where a
+cartridge or a disk can be chosen. Or, from a command prompt in the folder:
+
+    phosquale.exe -c invasion.rom                  the game
+    phosquale.exe --rom libre --disk sqdos.imd     SQDOS
+    phosquale.exe                                  the monitor
+
+Invasion: 1 = one player, 2 = two players, arrows to move, space to fire;
+R = settings (keys, gamepad), C = credits. High scores are lost at power off.
+
+SQDOS: press Return at the date question, then CAT 0 lists the files and
+LIST LISEZMOI shows the help (in French). The disk image is written back
+when you quit the emulator, if it was changed: keep a copy.
+
+At the monitor prompt "*", D boots a floppy disk, E loads and runs a tape.
+
+4. Emulator keys
+----------------
+  F1          menu: cartridge, tape, disks, monitor, printer, snapshots...
+  F2 / F4     quick save / quick restore
+  F5          reset
+  F6 / F7     tape: play or pause / rewind
+  F10         quit
+  F11         full screen
+  F12         screenshot
+PC gamepads are used as Squale joysticks. "phosquale.exe --help" lists the
+options.
+
+5. Status
+---------
+Beta. Under Wine, the screens and files are the same as those of the Linux
+version. Not tested at all: a real Windows, the sound of the window, gamepads,
+dropping files on the window.
+SQLMON, SQDOS and Invasion were tested in the emulator only, never on a real
+Squale.
+
+Known problems, also present on Linux:
+- FLEX started from a cartridge with SQLMON does not run its STARTUP.TXT.
+- With the terminal cartridge, the modem loses some characters.

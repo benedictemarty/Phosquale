@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_rom_libre
 
-.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos travail test_sqdos test-sqdos-long test-sqdos-origine contre-dos dist dist-squale windows test-windows tests test-cli test-rom test-libre clean FORCE $(TESTS)
+.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos travail test_sqdos test-sqdos-long test-sqdos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -221,6 +221,21 @@ windows: build/moniteur.c
 # compare l'exécutable Windows, sous Wine, à la version Linux
 test-windows: phosquale windows cartouches/invasion.rom supports
 	sh tests/test_windows.sh ./phosquale build/windows/phosquale.exe
+# paquet Windows, build/paquet/phosquale-VERSION-windows-x64.zip, essayé sous Wine ; après make dist, qui vide build/paquet
+W := $D/phosquale-$(VERSION)-windows-x64
+dist-windows: windows dos cartouches/invasion.rom
+	rm -rf $W $W.zip && mkdir -p $W/licences $D/couvertures
+	cp build/windows/phosquale.exe cartouches/invasion.rom $W/ && cp build/dos/systeme.imd $W/sqdos.imd
+	sed 's/@VERSION@/$(VERSION)/g;s/$$/\r/' paquet/windows/INSTALL.txt > $W/INSTALL.txt
+	sed 's/phosquale binary/phosquale.exe program/;s/^- SDL2 is not included.*/- SDL2 2.28.5, mingw-w64 and the GCC runtime are built in: see "licences".\n  libgcc: GPL 3 with the GCC Runtime Library Exception 3.1./;/^  *library of the system/d;/the binary uses the library/d' paquet/NOTICE.txt | sed 's/$$/\r/' > $W/NOTICE.txt
+	sed 's/$$/\r/' LICENSE > $W/LICENSE.txt
+	sed 's/$$/\r/' paquet/windows/SDL2.txt > $W/licences/SDL2.txt
+	sed 's/$$/\r/' /usr/share/doc/mingw-w64-common/copyright > $W/licences/mingw-w64.txt
+	sed 's/$$/\r/' /usr/share/doc/gcc-mingw-w64-base/copyright > $W/licences/gcc.txt
+	cd $D && zip -q -r -X $(notdir $W).zip $(notdir $W)
+	sh tests/test_paquet_windows.sh $W.zip
+	sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/windows/desc.yaml > $W.yaml
+	python3 paquet/couverture.py $D/couvertures/phosquale-windows.png PHOSQUALE "Squale emulator for Windows" paquet/images/phosquale.jpg paquet/images/squale.png 10 74
 # les programmes du Squale lui-même, un dossier chacun dans build/paquet/squale
 dist-squale: phosquale dos supports cartouches/invasion.rom rom/moniteur.bin
 	rm -rf $D/squale && mkdir -p $D/squale/invasion-squale $D/squale/sqdos $D/squale/sqlmon
