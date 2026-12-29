@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.34.1** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.35.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -51,6 +51,8 @@ make rom/moniteur.bin      # 8 Kio, assemblé depuis rom/moniteur.asm par tools/
 `make travail` l'ouvre avec une disquette à soi : [mode d'emploi](docs/sqdos.md). Commandes : CAT, LIST, COPY, DELETE, RENAME, BUILD, APPEND, SAVE, FORMAT, LINK, PROT, VERIFY, TTYSET, RECUP, DATE, ASN, VERSION, JUMP, GET, MON. Retour arrière, Suppr et la flèche gauche effacent. Spécification dans `dos/SPEC.md`, essais par `make test_sqdos`, `make test-sqdos-long`, `make test-sqdos-origine` et `make contre-dos`.
 
 **Invasion** : `make invasion` construit et lance un jeu de tir spatial original, en cartouche ; `make invasion-cassette` et `make invasion-disquette` le chargent autrement ([règles](jeux/invasion/LISEZMOI.md)).
+
+**Poker** : `make poker` construit et lance un vidéo-poker en français et en anglais, portage de Poker pour Neo6502 ; `make poker-cassette` et `make poker-disquette` le chargent autrement ([règles](jeux/poker/LISEZMOI.md)).
 
 **Jeux** : `make jeu` démarre SQDOS sur la disquette `roms/jeux.imd` (non fournie) et affiche son menu ; taper le nom du jeu, puis Ret.
 
