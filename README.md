@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.37.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.38.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -54,7 +54,7 @@ make rom/moniteur.bin      # 8 Kio, assemblé depuis rom/moniteur.asm par tools/
 
 **Invasion** : `make invasion` construit et lance un jeu de tir spatial original, en cartouche ; `make invasion-cassette` et `make invasion-disquette` le chargent autrement ([règles](jeux/invasion/LISEZMOI.md)).
 
-**Poker** : `make poker` construit et lance un vidéo-poker en français et en anglais, portage de Poker pour Neo6502 ; `make poker-cassette` et `make poker-disquette` le chargent autrement ([règles](jeux/poker/LISEZMOI.md)).
+**Poker** : ce vidéo-poker a son propre dépôt, [SqPoker](https://github.com/benedictemarty/SqPoker) ; mis à côté de Phosquale, il se lance par `make run` depuis son dossier.
 
 **Jeux** : `make jeu` démarre SQDOS sur la disquette `roms/jeux.imd` (non fournie) et affiche son menu ; taper le nom du jeu, puis Ret.
 

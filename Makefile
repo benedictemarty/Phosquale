@@ -21,8 +21,8 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_wifi test_rom_libre
 
-.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion poker poker-cassette poker-disquette supports-poker test_poker dos sqdos travail test_sqdos test-sqdos-long test-sqdos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
-all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports cartouches/poker.rom supports-poker
+.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos travail test_sqdos test-sqdos-long test-sqdos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
+all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
 $(B)/phosquale: $(COREO) $(APPO)
@@ -108,57 +108,6 @@ disquettes/invasion.imd: build/INVASION.CMD | dos
 build/invasion-sqdos.imd: build/INVASION.CMD | dos
 	cp build/dos/systeme.imd $@
 	build/dos/disque ajouter $@ -b $< INVASION.CMD
-# Poker, jeu sur cartouche : make poker ; cartes.txt vient de jeux/poker/cartes.py
-build/cartes: tools/cartes.c
-	@mkdir -p build
-	$(CC) $(CFLAGS) -o $@ $<
-build/cartes.inc: jeux/poker/cartes.txt build/cartes
-	build/cartes build/cartes.bin $@ $<
-build/poker.jeu: jeux/poker/poker.asm jeux/poker/textes.asm build/cartes.inc build/dos/asmram
-	build/dos/asmram $< build/poker.bin -r C100 E5FF -z poker C100 E5FF -s build/poker.sym -L build/poker.lst
-	head -c $$(( 0x$$(awk '$$1 == "fin" { print $$2 }' build/poker.sym) - 0xC100 )) build/poker.bin > $@
-cartouches/poker.rom: build/poker.jeu
-	@mkdir -p cartouches
-	cat build/poker.jeu build/cartes.bin > $@
-supports-poker: cassettes/poker.wav disquettes/poker.imd build/poker-sqdos.imd
-cassettes/poker.wav: build/poker.jeu build/cassette
-	@mkdir -p cassettes
-	build/cassette creer $@ -l $$(awk '$$1 == "debut" { print $$2 }' build/poker.sym) $<@C100 build/cartes.bin@4000
-build/POKER.CMD: jeux/poker/disquette.asm build/poker.jeu build/dos/asmram
-	awk '$$1 == "debut" { print "lance EQU $$" $$2 }' build/poker.sym > build/poker.equ
-	od -An -v -tx1 build/poker.jeu | sed 's/ \(..\)/,$$\1/g; s/^,/        FCB /' > build/poker.fcb
-	od -An -v -tx1 build/cartes.bin | sed 's/ \(..\)/,$$\1/g; s/^,/        FCB /' > build/cartes.fcb
-	build/dos/asmram $< $@ -l 1000 -z programme 1000 3FFF -z cartes 4000 BDFF
-disquettes/poker.imd: build/POKER.CMD | dos
-	@mkdir -p disquettes
-	build/dos/disque creer $@ -n POKER -v 1 -s
-	build/dos/disque ajouter $@ -b $< POKER.CMD
-	build/dos/disque amorce $@ build/dos/amorce.bin POKER.CMD
-	build/dos/disque controler $@
-build/poker-sqdos.imd: build/POKER.CMD | dos
-	cp build/dos/systeme.imd $@
-	build/dos/disque ajouter $@ -b $< POKER.CMD
-# make test_poker TOUT=TOUT : toutes les mains, au lieu d'une sur 41
-test_poker: $(B)/test_poker cartouches/poker.rom supports-poker
-	$(B)/test_poker cartouches/poker.rom build/poker.sym jeux/poker/cartes.txt $(TOUT)
-	$(B)/test_poker SUPPORTS build/poker.jeu build/poker.sym build/cartes.bin cassettes/poker.wav disquettes/poker.imd build/poker-sqdos.imd
-ifneq ($(filter poker,$(MAKECMDGOALS)),)
-CART := cartouches/poker.rom
-ROM ?= libre
-run: cartouches/poker.rom
-endif
-ifneq ($(filter poker-cassette,$(MAKECMDGOALS)),)
-TAPE := cassettes/poker.wav
-ROM ?= libre
-ARGS += --turbo-tape --type-keys e
-run: cassettes/poker.wav
-endif
-ifneq ($(filter poker-disquette,$(MAKECMDGOALS)),)
-ROM ?= libre
-ARGS += --disk disquettes/poker.imd --protect
-run: disquettes/poker.imd
-endif
-poker poker-cassette poker-disquette: run
 # make invasion (cartouche), make invasion-cassette, make invasion-disquette ; l'ancien nom, invader, marche encore
 ifneq ($(filter invasion invader,$(MAKECMDGOALS)),)
 CART := cartouches/invasion.rom
@@ -272,7 +221,7 @@ test-sbasic: $(B)/phosquale
 	sh tests/test_sbasic.sh $<
 test-libre: $(B)/phosquale
 	sh tests/test_libre.sh $<
-tests: $(TESTS) $(PADS) test_exemples test_cassette test_invasion test_poker test_sqdos test-sqdos-origine test-cli test-rom test-flex test-sbasic test-libre
+tests: $(TESTS) $(PADS) test_exemples test_cassette test_invasion test_sqdos test-sqdos-origine test-cli test-rom test-flex test-sbasic test-libre
 # paquet Linux x86-64 dans build/paquet/phosquale : programme pour glibc 2.34 au moins, jeu, SQDOS, notices en anglais, image du catalogue
 VERSION := $(shell sed -n 's/.*PHOSQUALE_VERSION "\(.*\)"/\1/p' include/squale.h)
 D := build/paquet
