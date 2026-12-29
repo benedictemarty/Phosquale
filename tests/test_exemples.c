@@ -6,7 +6,7 @@
 #include <string.h>
 
 static squale_t *m;
-static struct { char nom[32]; unsigned v; } s[512];
+static struct { char nom[32]; unsigned v; } s[1024];
 static int ns;
 static const char *dossier;
 
@@ -26,7 +26,7 @@ static void demarre(const char *nom)
     snprintf(ch, sizeof ch, "%s/%s.sym", dossier, nom);
     FILE *f = fopen(ch, "r");
     if (!f) { printf("%s illisible\n", ch); exit(1); }
-    for (ns = 0; ns < 512 && fscanf(f, "%31s %x", s[ns].nom, &s[ns].v) == 2; ns++) {}
+    for (ns = 0; ns < 1024 && fscanf(f, "%31s %x", s[ns].nom, &s[ns].v) == 2; ns++) {}
     fclose(f);
     snprintf(ch, sizeof ch, "%s/%s.rom", dossier, nom);
     squale_reset(m);
@@ -193,6 +193,101 @@ static void sprites(void)
     printf("cycles : vaisseau %ld, effacé %ld, glissé %ld ; motif %ld (dessin %ld) ; disque de 30 %ld ; losange de 256 %ld ; copie 16 x 16 %ld\n", d, e, g, tm / 60, td / 60, tk, tp, tc);
 }
 
+/* ---------- cartouche de démonstration ---------- */
+
+static int o2(const char *n) { unsigned a = adr(n); return m->ram[a] << 8 | m->ram[a + 1]; }
+static void jusqua(const char *n) { unsigned a = adr(n); long t = 0; do t += squale_step(m); while (m->cpu.pc != a && t < 40000000); CHECK_EQ(m->cpu.pc, a); m->audio_len = 0; }
+
+/* un tableau animé : aucune image perdue, et le compteur de la machine dit vrai */
+static void anime(const char *nom, int limite)
+{
+    unsigned entree = adr("mesure"), sortie = adr("mesure3");
+    long pire = 0, travail = 0;
+    int vus = 0, avant = -1;
+    bool au_travail = false;
+    jusqua(nom); jusqua("mesure3");
+    long t = 0;
+    for (int n = 0; n < 480; ) {                             /* du début d'une image à la fin de son travail */
+        if (m->cpu.pc == sortie) { travail = 0; au_travail = true; n++; }
+        if (m->cpu.pc == entree && au_travail) {
+            au_travail = false;
+            if (travail > pire) pire = travail;
+            int tours = o("tours");
+            if (avant >= 0) CHECK_EQ(tours, (avant + 1) & 255);
+            avant = tours;
+        }
+        int c = squale_step(m); travail += c; t += c;
+        if (m->cpu.pc == adr("mesure5")) { int lu = o2("maxi"); if (lu > vus) vus = lu; }
+        m->audio_len = 0;
+    }
+    CHECK(labs(t - 479L * 17472) < 17472);                   /* 480 images de suite */
+    CHECK(pire < limite); CHECK(abs((int)pire - vus) < 120);
+    printf("%s : %ld cycles au plus, %d affichés\n", nom, pire, vus);
+}
+
+static void vitrine(void)
+{
+    demarre("vitrine");
+    /* lettres : chaque signe, comparé à son dessin ; les minuscules comme les capitales ; la 64e au bord */
+    static int but[64];
+    char l[80], c;
+    FILE *f = fopen("exemples/lettres.txt", "r");
+    int n = 0;
+    while (f && fgets(l, sizeof l, f)) if (sscanf(l, "lettre %c", &c) == 1) { for (int y = 4; y >= 0 && fgets(l, sizeof l, f); y--) for (int x = 0; x < 3; x++) if (l[x] == '#') but[c - 32] |= 1 << (3 * y + x); n++; }
+    if (f) fclose(f);
+    CHECK_EQ(n, 63);
+    met("couleur", 0x43);
+    long pire = 0;
+    for (int ligne = 0; ligne < 3; ligne++) {
+        for (int i = 0; i < 64; i++) m->ram[0xA100 + i] = (uint8_t)(ligne == 1 && i >= 33 && i <= 58 ? i + 64 : ligne == 2 ? 'E' : i + 32);
+        m->ram[0xA100 + 64] = 0;
+        toile(7); m->gdp.reg[8] = 1;                         /* X laissé hors de l'écran par un tracé précédent */
+        long t = appel("petit", 0, 100, 0xA100, 0x1234); if (t > pire) pire = t;
+        int faux = 0;
+        for (int j = 0; j < 65536; j++) {
+            int x = j & 255, y = (j >> 8) - 100, i = m->ram[0xA100 + x / 4];
+            if (i >= 96) i -= 32;
+            int v = y >= 0 && y < 5 && x % 4 < 3 && but[i - 32] >> (3 * y + x % 4) & 1 ? 3 : 7;
+            faux += px(x, j >> 8) != v;
+        }
+        CHECK_EQ(faux, 0);
+    }
+    printf("petites lettres : %ld cycles l'une, au plus\n", pire / 64);
+    /* contre le bord droit, tout dessin, puis un autre ailleurs */
+    static const char *const nom[] = {"boule", "boule_e", "boule_g0", "boule_g1", "boule_g2", "boule_g3"};
+    lit_art("exemples/vitrine.txt", "boule");
+    for (int i = 0; i < 6; i++) {
+        toile(7);
+        appel("sprite", 224, 255, adr("boule"), 0); CHECK_EQ(ecarts(224, 255, 7), 0);
+        if (i == 1) appel("sprite", 224, 255, adr(nom[i]), 0);
+        if (i > 1) {
+            int dx = i & 1 ? -1 : 1, dy = i < 4 ? 1 : -1, x = dx > 0 ? 224 : 223;
+            toile(7); appel("sprite", x - dx, 200 - dy, adr("boule"), 0); appel("sprite", x, 200, adr(nom[i]), 0); CHECK_EQ(ecarts(x, 200, 7), 0);
+        }
+        toile(7); appel("sprite", 40, 90, adr("boule"), 0); CHECK_EQ(ecarts(40, 90, 7), 0);
+    }
+    /* les tableaux, du début */
+    demarre("vitrine");
+    jusqua("flotte5"); CHECK(points(0) > 3000); CHECK(points(4) > 200);
+    anime("flo5_1", 17000);
+    anime("flo10_1", 17000);
+    anime("boules1", 17000);
+    jusqua("bandes1");
+    jusqua("tissage");                                       /* 32 bandes de huit lignes, chacune d'une seule couleur, sans un point faux */
+    int faux = 0;
+    for (int j = 0; j < 65536; j++) faux += m->gdp.vram[j] != m->gdp.vram[j & ~2047];
+    CHECK_EQ(faux, 0);
+    jusqua("tissa5"); int teintes = 0; for (int i = 0; i < 16; i++) teintes += points(i) > 1000; CHECK_EQ(teintes, 12);
+    jusqua("vitesse"); jusqua("patiente");
+    int un = o2("v_un"), deux = o2("v_deux");
+    CHECK(un > 2300 && un < 2600); CHECK(deux > un * 14 / 10 && deux < 2 * un);
+    printf("traits de 256 points en une seconde : %d, écran coupé %d\n", un, deux);
+    for (int i = 0; i < 5; i++) jusqua("trame");
+    CHECK(points(1) > 50);
+    key_set(m, 4, 4, true); jusqua("encore"); key_set(m, 4, 4, false);                   /* espace : tableau suivant, ici le premier */
+    CHECK(o2("tis_x")); jusqua("page2");
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) return 2;
@@ -215,7 +310,8 @@ int main(int argc, char **argv)
     demarre("bouge");
     CHECK_EQ(o("x"), 124); CHECK_EQ(points(1), 64);
     key_set(m, 6, 7, true); images(50); key_set(m, 6, 7, false); CHECK_EQ(o("x"), 174);
-    key_set(m, 0, 7, true); images(300); key_set(m, 0, 7, false); CHECK_EQ(o("y"), 248);
+    key_set(m, 6, 7, true); images(100); key_set(m, 6, 7, false); CHECK_EQ(o("x"), 248); CHECK_EQ(points(1), 64);        /* contre le bord droit */
+    key_set(m, 0, 7, true); images(300); key_set(m, 0, 7, false); CHECK_EQ(o("y"), 248); CHECK_EQ(points(1), 64);
     key_set(m, 5, 7, true); key_set(m, 7, 7, true); images(300); key_set(m, 5, 7, false); key_set(m, 7, 7, false); CHECK_EQ(o("x"), 0); CHECK_EQ(o("y"), 0);
     m->joy[0] = JOY_RIGHT | JOY_UP; squale_inputs(m); images(20); m->joy[0] = 0; squale_inputs(m); images(2);
     CHECK_EQ(o("x"), 20); CHECK_EQ(o("y"), 20); CHECK_EQ(points(1), 64); CHECK_EQ(point(20, 20), 1); CHECK_EQ(point(28, 20), 7);
@@ -256,6 +352,7 @@ int main(int argc, char **argv)
     key_set(m, 4, 4, true); images(5); key_set(m, 4, 4, false); images(5); CHECK_EQ(o("vies"), 3); CHECK_EQ(o("score"), 0); CHECK_EQ(points(3), 0);
 
     sprites();
+    vitrine();
 
     demarre("modele");
     CHECK(points(4) > 100);

@@ -143,7 +143,7 @@ build/sprites: tools/sprites.c
 build/exemples/%.inc: exemples/%.txt build/sprites
 	@mkdir -p build/exemples
 	build/sprites $< $@
-build/exemples/%.rom: exemples/%.asm exemples/depart.inc exemples/outils.inc exemples/sprites.inc $(patsubst exemples/%.txt,build/exemples/%.inc,$(wildcard exemples/*.txt)) build/dos/asmram
+build/exemples/%.rom: exemples/%.asm exemples/depart.inc exemples/outils.inc exemples/sprites.inc exemples/petit.inc $(patsubst exemples/%.txt,build/exemples/%.inc,$(wildcard exemples/*.txt)) build/dos/asmram
 	@mkdir -p build/exemples
 	build/dos/asmram $< build/exemples/$*.bin -r C100 DFFF -z $* C100 DFFF -s build/exemples/$*.sym -L build/exemples/$*.lst
 	@awk '$$1 == "fin" && $$2 > "E000" { exit 1 }' build/exemples/$*.sym
@@ -177,7 +177,7 @@ test_cassette: build/cassette phosquale exemples build/INVASION.CMD
 	sh tests/test_cassette.sh build/cassette ./phosquale
 test_exemples: $(B)/test_exemples exemples
 	$(B)/test_exemples build/exemples
-	@for s in 'fond G' 'chat' 'sprite a 2' 'sprite a 40 2' 'sprite a 2 2\n0' 'sprite a 2 1\n000' 'sprite a 2 1\n0x' 'sprite a 2 1\nglisse 0 0\n00' 'sprite a 2 1\nglisse 17 0\n00' 'sprite a 2 1\n..' ''; do \
+	@for s in 'fond G' 'chat' 'sprite a 2' 'sprite a 40 2' 'sprite a 2 2\n0' 'sprite a 2 1\n000' 'sprite a 2 1\n0x' 'sprite a 2 1\nglisse 0 0\n00' 'sprite a 2 1\nglisse 17 0\n00' 'sprite a 2 1\n..' 'police p\nlettre a' 'police p\nlettre A\n##' 'police p\nlettre A\n...\n...\n...\n...\n...' ''; do \
 		printf "$$s\n" > build/faute.txt; if build/sprites build/faute.txt build/faute.inc 2>/dev/null; then echo "sprites : faute acceptée : $$s"; exit 1; fi; done; rm -f build/faute.txt; echo "outil sprites : OK"
 # SQDOS, le DOS libre : make dos fait build/dos/systeme.imd, make sqdos le démarre
 dos:

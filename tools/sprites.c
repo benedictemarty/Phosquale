@@ -2,6 +2,7 @@
 /* sprites source.txt sortie.inc : convertit des dessins en listes de traits et de pavés de l'EF9365, pour « sprite » (exemples/sprites.inc).
  * Source :  fond N                 couleur derrière les sprites, 0 à F (7, noir, si absent)
  *           sprite NOM L H         puis, au choix, des lignes « glisse DX DY » (y vers le haut), puis H lignes de L signes : « . » transparent, 0 à F couleur
+ *           police NOM             puis, pour chaque signe, une ligne « lettre C » et 5 lignes de 3 signes : « # » ou « . » ; pour « petit » (petit.inc)
  * Sortie :  NOM le dessin, NOM_e son effacement, NOM_g0, NOM_g1... ses glissements : tracés à la nouvelle place, ils ne touchent que les points
  *           qui changent ; NOM_l et NOM_h, largeur et hauteur. Chaque liste : couleur, traits (x, y, longueur ou agrandissement, commande) finis par
  *           quatre zéros, autre couleur..., 0. */
@@ -21,9 +22,11 @@ static const struct { int dx, dy, cmd; } sens[] = {{1, 0, 0x18}, {0, -1, 0x1A}, 
 /* cycles, en gros : la puce trace deux points par cycle, l'affichage l'arrête plus d'une fois sur deux */
 static double prix(int points) { double t = 12 + points * 1.0; return t > 52 ? t : 52; }
 
+enum { REPRISE = 86 };                                       /* fin d'une couleur et reprise */
+
 static void essaie(trait_t *m, double *note, trait_t t, int neufs, int points)
 {
-    double n = neufs / prix(points);
+    double n = neufs / (prix(points) + (t.q ? REPRISE : 0));
     if (neufs && (n > *note || (n == *note && points < m->points))) { *note = n; *m = t; m->points = points; }
 }
 
@@ -55,14 +58,18 @@ static int couche(FILE *o, int couleur, double *cycles)      /* tout ce qui rest
 {
     trait_t t = {0};
     int n = 0;
+    bool pave = false;
     while (meilleur(&t)) {
-        if (!n++) { fprintf(o, "        FCB $4%X\n", (unsigned)couleur); *cycles += 80; }
+        if (!n++ || pave) fprintf(o, "        FCB $4%X\n", (unsigned)couleur);
+        if (n == 1) *cycles += REPRISE;
         for (int i = 0, l = t.cmd == 0x0A ? 5 * t.p : 4 * t.p, h = t.cmd == 0x0A ? 8 * t.q : 4 * t.q; t.q && i < l * h; i++) reste[t.y - i / l][t.x + i % l] = false;
         for (int d = 0; d < 4; d++) if (t.cmd == sens[d].cmd) for (int i = 0; i <= t.p; i++) reste[t.y + i * sens[d].dy][t.x + i * sens[d].dx] = false;
         fprintf(o, "        FCB %d,%d,$%02X,$%02X\n", (t.x - BORD) & 255, (BORD - t.y) & 255, (unsigned)(t.q ? (t.p & 15) << 4 | (t.q & 15) : t.p), (unsigned)t.cmd);
         *cycles += prix(t.points);
+        pave = t.q;
+        if (pave) { fputs("        FCB 0,0,0,0\n", o); *cycles += REPRISE; }      /* au bord droit, X passe à 256 : la couleur reprend, et « sprite » remet XH à zéro */
     }
-    if (n) fputs("        FCB 0,0,0,0\n", o);
+    if (n && !pave) fputs("        FCB 0,0,0,0\n", o);
     return n;
 }
 
@@ -111,6 +118,42 @@ static void glisse(FILE *o, int fond, int dx, int dy)        /* le neuf d'abord,
     fin(o, n, cycles);
 }
 
+/* lettre de 3 x 5 : la suite de traits courts la plus rapide, cherchée parmi toutes. État : points déjà faits, place de la plume (15 : aucune) */
+static void lettre(FILE *o, int but)
+{
+    static const signed char dx[8] = {1, 1, 0, -1, 0, 1, -1, -1}, dy[8] = {0, 1, 1, 1, -1, -1, 0, -1};
+    enum { ETATS = 1 << 19 };
+    static uint16_t prix_de[ETATS];
+    static int avant[ETATS];
+    static uint8_t par[ETATS];
+    int fin_ = -1;
+    memset(prix_de, 0xFF, sizeof prix_de);
+    prix_de[15] = 0;
+    for (unsigned p = 0; fin_ < 0 && p < 600; p++) for (int e = 0; e < ETATS; e++) {      /* par prix croissant ; tout pas coûte au moins 1 */
+        if (prix_de[e] != p) continue;
+        int fait = e >> 4, ici = e & 15;
+        if (fait == but) { fin_ = e; break; }
+        for (int k = 0; k < 15 + 32; k++) {
+            int ou = ici, f = fait, code, cout;
+            if (k < 15) { if (!(but >> k & 1)) continue; ou = k; code = 0x40 | (k / 3) << 2 | k % 3; cout = 9; }
+            else {
+                int d = (k - 15) & 7, n = (k - 15) >> 3, x = ici % 3, y = ici / 3;
+                bool bon = ici != 15;
+                for (int i = 0; bon && i <= n; i++) { int u = x + i * dx[d], v = y + i * dy[d]; bon = u >= 0 && u < 3 && v >= 0 && v < 5 && but >> (v * 3 + u) & 1; if (bon) { f |= 1 << (v * 3 + u); ou = v * 3 + u; } }
+                if (!bon) continue;
+                code = 0x80 | (dx[d] ? n << 5 : 0) | (dy[d] ? n << 3 : 0) | d; cout = 5;
+            }
+            int s = f << 4 | ou;
+            if (prix_de[s] > p + (unsigned)cout) { prix_de[s] = (uint16_t)(p + (unsigned)cout); avant[s] = e; par[s] = (uint8_t)code; }
+        }
+    }
+    int pile[64], n = 0;
+    for (int e = fin_; e != 15; e = avant[e]) pile[n++] = par[e];
+    fputs("        FCB ", o);
+    while (n) fprintf(o, "$%02X,", (unsigned)pile[--n]);
+    fputs("0\n", o);
+}
+
 int main(int argc, char **argv)
 {
     char s[256], nom[32], mot[16];
@@ -123,6 +166,29 @@ int main(int argc, char **argv)
         unsigned v;
         if (*s == ';' || strspn(s, " \t\r\n") == strlen(s)) continue;
         if (sscanf(s, "fond %x", &v) == 1) { if (v > 15) NON("couleur de 0 à F"); fond = (int)v; continue; }
+        if (sscanf(s, "police %24s", nom) == 1) {
+            int but[64] = {0}, c;
+            char signe;
+            while (ligne++, fgets(s, sizeof s, f)) {
+                if (*s == ';' || strspn(s, " \t\r\n") == strlen(s)) continue;
+                if (sscanf(s, "lettre %c", &signe) != 1 || (c = (unsigned char)signe - 32) < 1 || c > 63) NON("« lettre » et un signe, de ! à _, attendus");
+                if (but[c]) NON("lettre %c : déjà dessinée", signe);
+                for (int y = 4; y >= 0; y--) {
+                    ligne++;
+                    if (!fgets(s, sizeof s, f)) NON("lettre %c : il manque des lignes", signe);
+                    s[strcspn(s, " \t\r\n")] = 0;
+                    if (strlen(s) != 3 || strspn(s, "#.") != 3) NON("lettre %c : trois signes, # ou .", signe);
+                    for (int x = 0; x < 3; x++) if (s[x] == '#') but[c] |= 1 << (3 * y + x);
+                }
+                if (!but[c]) NON("lettre %c : vide", signe);
+            }
+            fprintf(o, "%s\n", nom);
+            for (int i = 0; i < 64; i++) if (but[i]) fprintf(o, "        FDB %s_%02X\n", nom, (unsigned)i + 32); else fprintf(o, "        FDB %s_v\n", nom);
+            for (int i = 0; i < 64; i++) if (but[i]) { fprintf(o, "%s_%02X ", nom, (unsigned)i + 32); lettre(o, but[i]); }
+            fprintf(o, "%s_v FCB 0\n", nom);
+            faits++;
+            break;
+        }
         if (sscanf(s, "%15s", mot) != 1 || strcmp(mot, "sprite")) NON("« fond » ou « sprite » attendu");
         if (sscanf(s, "sprite %31s %d %d", nom, &l, &h) != 3) NON("écrire : sprite NOM LARGEUR HAUTEUR");
         if (l < 1 || l > MAX || h < 1 || h > MAX) NON("de 1 à %d points de côté", MAX);

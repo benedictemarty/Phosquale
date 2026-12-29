@@ -22,6 +22,7 @@ spr_c   LDA EF                  ; fin du tracé précédent, avant de changer de
         BEQ spr_f
         STA REG1
         CLR DELTAY
+        CLR XH                  ; un pavé contre le bord droit y laisse 1 : l'outil finit la couleur après chaque pavé
 spr_t   LDA EF
         BITA #4
         BEQ spr_t
@@ -47,6 +48,7 @@ motif   PSHS D,X
         LDA couleur
         STA REG1
         CLR DELTAY
+        CLR XH
         LDA haut
         STA mot_n
 mot_l   LDA ,X+
@@ -89,6 +91,7 @@ disque  PSHS D,X
         LDA couleur
         STA REG1
         CLR DELTAY
+        CLR XH
         CLR dis_y
         LDB rayon
         STB dis_x
@@ -200,6 +203,7 @@ pol_d   LDD ,X                  ; et revient au premier sommet
         LDA couleur
         STA REG1
         CLR DELTAY
+        CLR XH
         LDB pol_b
         LDX #POLYG
         ABX
@@ -292,6 +296,8 @@ prend   PSHS D,X,U
         LDA zoneh
         STA pre_n
         LDU #EF
+        JSR attente
+        CLR XH
 pre_l   JSR attente
         LDA ,S
         STA YL
@@ -323,6 +329,7 @@ pose    PSHS D,X
         STB pos_y
         JSR attente
         CLR DELTAY
+        CLR XH
         LDA zoneh
         STA pos_n
 pos_l   LDA pos_g

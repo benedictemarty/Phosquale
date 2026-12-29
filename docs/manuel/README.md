@@ -9,7 +9,7 @@ essayés dans l'émulateur par `make test_exemples`. **Aucun n'a encore tourné 
 2. [Premier programme en cinq minutes](#2-premier-programme-en-cinq-minutes)
 3. [Commencer en BASIC](#3-commencer-en-basic)
 4. [Comprendre l'assembleur](#4-comprendre-lassembleur)
-5. [Les sept exemples](#5-les-sept-exemples)
+5. [Les huit exemples](#5-les-huit-exemples)
 6. [Écrire son programme](#6-écrire-son-programme)
 7. [Trouver une erreur](#7-trouver-une-erreur)
 8. [Aide-mémoire de la machine](#8-aide-mémoire-de-la-machine)
@@ -132,7 +132,7 @@ nom     LDA #5          ; commentaire, ignoré
 **Les directives**, pour l'assembleur et non pour le processeur : `FCB` range des octets, `FDB` des nombres de deux octets, `FCC "TEXTE"` des lettres, `RMB 1` réserve une case,
 `NOM EQU 5` donne un nom à une valeur, `INCLUDE "fichier"` insère un autre fichier.
 
-## 5. Les sept exemples
+## 5. Les huit exemples
 
 À lire dans l'ordre : chacun ajoute une idée.
 
@@ -145,6 +145,7 @@ nom     LDA #5          ; commentaire, ignoré
 | `soucoupe` | son propre dessin, en 8 lignes de 8 points | dessiner un visage avec des 0 et des 1 |
 | `attrape` | un vrai petit jeu : hasard, collision, score, vies | quatre vies ; une étoile rouge |
 | `flotte` | plusieurs [sprites](sprites.md) en couleurs, sans clignotement | changer un dessin dans `flotte.txt` |
+| `vitrine` | la [cartouche de démonstration](sprites.md#la-cartouche-de-démonstration) : durées, effets de couleur, petites lettres | remplacer un texte ; changer les couleurs de `arc` |
 
 ### La recette d'une animation
 

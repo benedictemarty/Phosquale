@@ -44,6 +44,7 @@ trame2  BITA EF
 ; carré de 8 points de côté : A = x, B = y (coin bas gauche), couleur dans « couleur »
 carre   PSHS A
         JSR attente
+        CLR XH                  ; un pavé contre le bord droit y laisse 1
         LDA #$22
         STA CSIZE
         LDA couleur
@@ -58,6 +59,7 @@ carre   PSHS A
 
 ; texte X, terminé par 0 : A = x, B = y, couleur dans « couleur »
 ecris   JSR attente
+        CLR XH
         STA XL
         STB YL
         LDA #$11
@@ -76,6 +78,7 @@ dessin  PSHS D
         LDA #8
         STA compteur
         JSR attente
+        CLR XH
         LDA couleur
         STA REG1
         PULS D

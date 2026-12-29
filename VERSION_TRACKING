@@ -47,3 +47,4 @@
 0.29.2  2026-12-29  SQLMON 2026.7 : tester le clavier ne fait plus perdre de caractère du modem
 0.30.0  2026-12-29  EF9365 : tracés point par point, remplissage au rythme du balayage, écriture rapide sans image
 0.31.0  2026-12-29  Bibliothèque de sprites en assembleur, outil de conversion, exemple « flotte »
+0.32.0  2026-12-29  Cartouche de démonstration, petites lettres, tracés perdus après le bord droit corrigés
