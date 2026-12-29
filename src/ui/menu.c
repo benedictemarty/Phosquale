@@ -277,7 +277,7 @@ static void draw_browser(const menu_t *n, grid_t *g)
         bool sel = i == n->file;
         uint8_t at = A(sel ? BLACK : i ? WHITE : YELLOW, sel ? CYAN : NAVY);
         const char *p = i ? n->files[i - 1] : n->cursor == I_ROM ? "Par défaut : l'original, à défaut le libre" : n->cursor == I_STATE ? "Enregistrer un nouvel instantané" : "Retirer", *b = base(p);
-        if (i && n->cursor == I_ROM) b = !strcmp(p, ROM_OPEN) ? "SQLMON 2026.6, moniteur libre intégré" : !strcmp(p, ROM_BOOT) ? "ROM d'amorçage maison, cartouches seulement" : b;
+        if (i && n->cursor == I_ROM) b = !strcmp(p, ROM_OPEN) ? "SQLMON 2026.7, moniteur libre intégré" : !strcmp(p, ROM_BOOT) ? "ROM d'amorçage maison, cartouches seulement" : b;
         fill(g, y, 3, COLS - 6, at);
         if (sel) g->ch[y][4] = FONT_TRI_R;
         put(g, y, 6, 50, at, b);

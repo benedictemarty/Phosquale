@@ -1,4 +1,4 @@
-SQLMON 2026.6 for the Apollo 7 Squale - Phosquale @VERSION@ (beta)
+SQLMON 2026.7 for the Apollo 7 Squale - Phosquale @VERSION@ (beta)
 
   sqlmon.bin   8192 bytes, image of a 27C64 EPROM
 

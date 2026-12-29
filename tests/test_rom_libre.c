@@ -326,7 +326,7 @@ static void e_dessins(void)                                   /* à faire avant 
 static void e_texte(void)
 {
     demarre();
-    V(!strcmp(lis(1), "SQLMON 2026.6 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
+    V(!strcmp(lis(1), "SQLMON 2026.7 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
     V(lis(2)[0] == '*', "invite");
     V(point(0, 0) == FOND && point(255, 255) == FOND && point(255, 0) == FOND, "bords");
     regs(0x42, 0x24, 0x9999);
@@ -615,7 +615,25 @@ static void e_clavier(void)
     key_set(m, 1, 1, true); attend_car(); /* contact qui rebondit */
     for (int i = 0; i < 3; i++) { key_set(m, 1, 1, i & 1); attend_car(); }
     relache();
+    /* un programme qui teste sans cesse : contacts qui rebondissent 12 ms à l'appui et au relâchement, une seule lettre ;
+     * et SWI 03 rend la main bien avant la fin d'un caractère du modem (7 291 cycles) */
+    { static const uint8_t p[] = {0x3F, 3, 0x27, 0xFC, 0x3F, 0, 0x7C, 0x40, 0, 0x20, 0xF5}; memcpy(m->ram + PROG, p, sizeof p); }
+    modif(0); m->cpu.pc = PROG; m->cpu.cc = 0; m->cpu.dp = 0; m->cpu.s = 0x5000; m->ram[0x4000] = 0;
+    long bloc = 0, depuis = 0;
+    for (int essai = 0; essai < 60; essai++) for (int bas = 1; bas >= 0; bas--) {
+        bool contact = bas; long saut = 0, u = 0, rebond = essai % 3 ? 10500 : 0, fin = bas ? 70000 : 60000;
+        key_set(m, 7, 3 + essai % 2, bas);
+        while (u < fin) {
+            if (rebond && u >= saut) { contact = u < rebond ? !contact : bas; key_set(m, 7, 3 + essai % 2, contact); saut = u < rebond ? u + 90 + rand() % 2600 : fin; }
+            if (m->cpu.pc == PROG) depuis = 0;
+            int k = squale_step(m); m->audio_len = 0; u += k; depuis += k; if (m->cpu.pc == PROG + 2 && depuis > bloc) bloc = depuis;
+        }
+        V(m->ram[0x4000] == essai + 1, "rebonds, %s %d : %d lettres", bas ? "appui" : "relâchement", essai, m->ram[0x4000]);
+    }
+    V(bloc <= 5600, "SWI 03 : %ld cycles", bloc);
+    if (seul) printf("SWI 03, au pire : %ld cycles\n", bloc);
     /* répétition */
+    relache();
     m->ram[PROG] = 0x3F; m->ram[PROG + 1] = 0;
     modif(0); key_set(m, 7, 3, true);
     long t = 0, premier = 0, dernier = 0;
@@ -1259,7 +1277,7 @@ static void e_commandes(void)
     /* R, touche tenue */
     m->ram[0xEFE0] = 5; m->ram[0x4001] = 9;
     squale_type(m, "r"); images(9); for (int i = 0; i < 4 && m->type[m->type_pos]; i++) images(1); key_set(m, 1, 3, true); m->type[0] = 0; m->type_pos = 0; images(150);
-    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.6 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
+    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.7 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
     key_set(m, 1, 3, false); images(5);
     tape_("d"); images(20); V(ecran_dit("Disquette illisible"), "D sans carte"); V(lis(4)[0] == '*', "D : invite");
 }

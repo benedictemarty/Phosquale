@@ -167,7 +167,7 @@ après. Durées longues, T de 1 à 9 [O] : S0, son 32,2 x T ms puis silence fixe
 
 ## 5. Clavier
 
-Matrice de 8 rangées lue par le PIA U75, voir `MATERIEL.md`. Rebonds filtrés (10 à 20 ms). Shift et Ctrl comptent s'ils sont tenus quand la touche s'enfonce, même s'ils arrivent au même instant qu'elle et sont relâchés avec elle, même si la touche n'est lue
+Matrice de 8 rangées lue par le PIA U75, voir `MATERIEL.md`. Rebonds filtrés, jusqu'à 12 ms à l'appui et au relâchement ; SWI 03 rend la main en 5 600 cycles au plus, moins que ne dure un caractère du modem (7 291). Shift et Ctrl comptent s'ils sont tenus quand la touche s'enfonce, même s'ils arrivent au même instant qu'elle et sont relâchés avec elle, même si la touche n'est lue
 qu'après son relâchement ; une touche tenue 60 ms ne doit jamais être perdue pendant qu'un programme scrute F10C ou SWI 03. Shift, Ctrl et Lock sont lus par l'AY.
 
 - **Verrouillage** : au démarrage, clavier verrouillé, voyant allumé (bit 6 de REG1 à 0). La touche Lock le verrouille ; un appui sur Shift le déverrouille. [O pour Shift]

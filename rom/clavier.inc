@@ -93,14 +93,25 @@ modifs  lda     #15
         jsr     ecrreg1
 .fin    rts
 
-* La ligne X a changé : laisse passer les rebonds, relit, cherche une touche de plus
+* La ligne X a changé : la surveille cinq millisecondes, puis cherche une touche de plus. Une touche n'est relâchée que si elle est
+* restée ouverte tout ce temps ; elle est enfoncée si elle l'est à la fin. Plus long, un caractère du modem (8,3 ms) se perdrait.
 change  pshs    a,x
-        ldx     #13
-        jsr     pause
+        clr     ,-s
+        ldx     #187
+.guette ldb     CLAVB
+        comb
+        orb     ,s
+        stb     ,s
+        leax    -1,x
+        bne     .guette
         bsr     modifs          ; Shift a pu arriver en même temps que la touche
-        puls    a,x
+        puls    b
+        andb    [1,s]
+        pshs    b
         ldb     CLAVB
         comb
+        orb     ,s+
+        puls    a,x
         pshs    a
         lda     ,x
         stb     ,x
