@@ -25,6 +25,7 @@ Aucune cassette d'époque n'est connue (p=105565). Neuf disquettes FLEX apparten
 |---|---|---|
 | Squale Intro, Technical Demo, Hello World, mosaic | J.-F. Del Nero | cartouches et cassettes ; dépôt Apollo_7_Squale |
 | Temps Pourri, Texte étirable, Olipix | l12n (dépôt ecdhe42/Squale) | cartouches de 32 Ko avec sources. Réglés sur MAME : sur la vraie machine, des défauts de durée ont demandé des corrections (p=279869) |
+| SQpix, SQPSHOW | Samuel Devulder (__sam__) | convertisseur d'images et cartouches FLEX qui les affichent par `STARTUP.TXT`. ✔ Cinq cartouches essayées, mêmes images avec SQLMON (2026.3) et le moniteur d'origine. Pas de licence indiquée : non diffusé |
 | JEU, FRISES, essais d'impression | Dominique | programmes en Forth, joints au fil 16709 |
 
 ## SBASIC, essayé dans Phosquale ✔

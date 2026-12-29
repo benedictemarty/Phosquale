@@ -71,6 +71,5 @@ dropping files on the window.
 SQLMON, SQDOS and Invasion were tested in the emulator only, never on a real
 Squale.
 
-Known problems, also present on Linux:
-- FLEX started from a cartridge with SQLMON does not run its STARTUP.TXT.
+Known problem, also present on Linux:
 - With the terminal cartridge, the modem loses some characters.

@@ -77,6 +77,9 @@ Quatre unités logiques, 0 à 3. Chacune a un bloc de cinq octets : [D]
 
 Type 0 : unité non configurée.
 
+L'ordre des unités dépend du démarrage [O]. Sur cartouche : 0 cartouche, 1 et 2 lecteurs 0 et 1. Sur disquette, ou à l'invite faute de programme : 0 et 1 lecteurs 0 et 1, 2 cartouche. L'unité 3 n'est jamais configurée.
+Des programmes en dépendent : FLEX, lancé d'une cartouche, cherche `STARTUP.TXT` sur l'unité 0.
+
 | N° | Entrée | Effet et retour |
 |---|---|---|
 | 10 | A unité, B unité physique, X et Y | associe. B de 1 à 8 : disquettes par défaut (1 : lecteur 1, 2 : lecteur 0) ; 9 : cartouche ; au-delà de 9, ou bit 7 à 1 : X et Y deviennent les octets 0 à 3. [D, bit 7 : C] |
@@ -90,13 +93,15 @@ Type 0 : unité non configurée.
 | 18 | A piste, B secteur | place la tête |
 | 1F | X | lit le secteur courant vers X |
 
-De 13 à 1F : Z = 1 si tout va bien, sinon Z = 0 et B = état du WD1770 (bits 7 protégée, 6 : écriture protégée, 4 introuvable, 3 somme, 2 octet perdu). A et X gardés. Essayer plusieurs
+De 13 à 1F : Z = 1 et B = 0 si tout va bien [O, FLEX en dépend], sinon Z = 0 et B = état du WD1770 (bits 7 protégée, 6 : écriture protégée, 4 introuvable, 3 somme, 2 octet perdu). A et X gardés. Essayer plusieurs
 fois avant d'échouer. Secteurs numérotés à partir de 1. Un secteur plus grand que le nombre par face est sur la face 1 et **garde son numéro** : 11 à 20 en simple
 densité avec 10 secteurs par face. [O] Il y a exception : le secteur 0 de la piste 0 est lu tel quel.
 
 Valeurs par défaut : piste 0 en simple densité, pas simple, densité courante simple, vitesse 1, 10 secteurs par face en simple densité, 16 en double. La densité de la piste 0 vient du bit 6, celle des autres du bit 3. [O]
 
-Cartouche : 256 pistes de 10 secteurs au plus ; le secteur B de la piste A commence à (A x 10 + B - 1) x 256. Lecture seule. [O]
+Cartouche : blocs de 256 octets, lecture seule. Piste 0 : bloc = secteur / 2, arrondi en dessous, donc 1 donne le bloc 0, 3 le bloc 1, 5 le bloc 2. Autres pistes : bloc = 10 x piste + secteur - 8, donc piste 1 secteur 1
+donne le bloc 3 ; le numéro de secteur n'est pas borné. [O, mesuré avec une cartouche dont chaque bloc porte son numéro ; la règle donnée ici jusqu'à la version 2026.2, 10 secteurs pleins dès la piste 0, était fausse.] Au-delà du bloc 255 : erreur [C : l'original
+reprend au bloc 0]. L'original rend l'erreur $90 quand les 256 octets lus ont tous le bit 7 à 1, comme sans cartouche [O] ; facultatif.
 
 Tout lecteur sélectionné reste choisi. L'absence de disquette se traduit par une attente sans fin du WD1770 sur certaines commandes : prévoir une durée limite [C].
 
@@ -278,12 +283,12 @@ En 64 colonnes, tout le reste de la section 6 vaut, avec 64 au lieu de 40. Parti
 - Couleurs : chaque ligne garde deux jeux (texte et fond) au plus. Un troisième jeu sur la même ligne remplace le plus anciennement introduit des deux : les caractères qui l'avaient restent
   tels quels à l'écran, et prennent la nouvelle couleur quand un défilement les redessine. Un défilement garde les deux jeux de chaque ligne.
 - Curseur : pavé de 3 x 8 (le caractère reste lisible dessous), effacements en pavés de 4 x 8 au moins ou de toute la ligne, au choix, sans déborder d'une ligne sur l'autre.
-- Durées en cycles, à ne pas dépasser : caractère 1 500 en moyenne sur du vide (constaté : 1 381, 2 636 au pire devant du texte) ; LF simple 1 500 sur du vide (constaté : 2 452 sur du texte) ; effacement de l'écran 130 000 ; défilement d'un listage courant (25 lignes de 20 caractères différents) 350 000, d'un écran plein de texte 1 200 000.
+- Durées en cycles, à ne pas dépasser : caractère 1 500 en moyenne sur du vide (constaté : 1 381, 2 636 au pire devant du texte) ; LF simple 1 500 sur du vide (constaté : 2 452 sur du texte) ; effacement de l'écran 130 000 ; défilement d'un listage courant (25 lignes de 20 caractères différents) 351 000 (350 000 jusqu'à la version 2026.2 ; la mesure varie de 280 cycles avec l'instant du démarrage), d'un écran plein de texte 1 200 000.
 - Aucun octet de RAM système en plus de la zone actuelle, et rien ne change en 40 colonnes, durées comprises (à 3 % près).
 
 ## 7. Démarrage
 
-1. À froid (RESET) : ORCC #$50, piles, RAM du système, vecteurs, puces ; unités : 0 et 1 lecteurs 0 et 1, 2 cartouche, 3 non configurée.
+1. À froid (RESET) : ORCC #$50, piles, RAM du système, vecteurs, puces ; unités : voir 4.2, l'ordre suit ce qui est lancé.
 2. Un titre, propre à cette ROM : `SQLMON`, sa version, son auteur et sa licence [C]. Pas de marque ni de texte de l'original.
 3. Cartouche : lire ses 256 premiers octets vers $C100. S'ils ne valent pas tous $FF, sauter en $C100 [C].
 4. Sinon, si la carte contrôleur répond (écrire puis relire $F08A), lire piste 0, secteur 1 de l'unité 0 vers $C100 ; si la lecture réussit, sauter en $C100. Le secteur est exécuté sans contrôle de son contenu.
@@ -303,7 +308,7 @@ Une lettre, minuscule ou majuscule, puis des nombres de quatre chiffres hexadéc
 | Sxxxxyyyyzzzz | enregistre de xxxx à yyyy non compris, lancement en zzzz |
 | Gxxxx | lance par JSR ; un RTS revient à l'invite |
 | Mxxxx | montre 128 octets, 16 lignes de 8 en hexadécimal et en caractères ; flèches pour s'y déplacer, chiffres pour modifier, N page suivante, P page précédente, Q ou Échap pour sortir. Présentation libre [C] |
-| D | démarre sur la disquette, étape 4 ci-dessus ; en cas d'échec, message et invite |
+| D | démarre sur la disquette, étape 4 ci-dessus ; en cas d'échec, message et invite. Après un démarrage sur cartouche, les unités reprennent l'ordre de la disquette ; sinon elles gardent leurs réglages, densité comprise [C : l'original refait tout le démarrage, cartouche d'abord] |
 | R | redémarre à froid |
 | W | 40 ou 64 colonnes, voir 6.1 [C] |
 

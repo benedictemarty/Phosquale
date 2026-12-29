@@ -32,7 +32,7 @@ Banque 0 : 1. Banque 1 : 1. Pour loger les 64 colonnes, du code a été resserr�
 - **SWI 29** : la fenêtre graphique n'est rangée nulle part, puisque rien ne permet de la relire.
 - **SWI 10** avec B = 0 : défait l'unité. B de 3 à 8 : lecteur (2 - B) modulo 4.
 - **SWI 12** : un échec laisse l'unité courante inchangée ; un pilote inconnu (ni 1 ni 3) est un échec.
-- **SWI 13 à 1F et F113** : B est gardé en cas de succès. En cas d'erreur, B = état du WD1770 limité aux bits 6, 4, 3 et 2 : le bit 7 (moteur) n'est pas une erreur. $0F : pas d'unité ou de carte. Quatre essais, en repassant par la piste 0 ; un seul si la disquette est protégée ou si le temps limite de trois secondes est dépassé.
+- **SWI 13 à 1F et F113** : B = 0 en cas de succès (2026.3 ; gardé auparavant). En cas d'erreur, B = état du WD1770 limité aux bits 6, 4, 3 et 2 : le bit 7 (moteur) n'est pas une erreur. $0F : pas d'unité ou de carte. Quatre essais, en repassant par la piste 0 ; un seul si la disquette est protégée ou si le temps limite de trois secondes est dépassé.
 - **SWI 17** : la face n'est pas un paramètre ; elle vient du premier numéro de secteur trouvé dans l'image (après $FE), comparé au nombre de secteurs par face.
 - **Lecteurs** : `MATERIEL.md` ne dit pas quel bit du port B va à quel lecteur ; suivi de `machine.c`, bit 3 pour le lecteur 0.
 - **SWI 32** : les points qui ont déjà la couleur courante arrêtent aussi le remplissage.
@@ -46,6 +46,7 @@ Banque 0 : 1. Banque 1 : 1. Pour loger les 64 colonnes, du code a été resserr�
 - **Musique** : durées de la section 4.4, à 3 % ou 2 ms près : son proportionnel au tempo, silence final fixe, tables `parts` de `divers.inc`. Un réglage hors limites est ignoré.
 - **Air d'essai** : 1,70 s mesurée, pour 1,7 s demandée. La contradiction de la version précédente de la spécification est levée.
 - **Commande M** : la page $F000-$F0FF est montrée à $FF sans être lue.
+- **Cartouche vue comme un disque** (2026.3) : trois écarts, trouvés avec des cartouches FLEX qui n'exécutaient pas leur `STARTUP.TXT` : l'ordre des unités, la place des secteurs dans la cartouche, et B après une réussite. Les règles viennent de mesures faites sur l'original exécuté comme une boîte noire (SWI 11 à 1F, cartouche dont chaque bloc porte son numéro), sans lecture de son code.
 - **D** : le message d'échec est « Disquette illisible ».
 - **$1F en 64 colonnes** : le code qui suit un autre `$1F` est traité comme le premier, donc `$1F $1F $36` change la largeur. Demander la largeur déjà en service efface l'écran.
 - **06 en 40 colonnes** : une colonne nulle reste une fenêtre impossible.
@@ -56,7 +57,7 @@ Banque 0 : 1. Banque 1 : 1. Pour loger les 64 colonnes, du code a été resserr�
 
 - **Accents** : LF prend jusqu'à 2 604 cycles quand le curseur quitte ou couvre un accent (723 sur du vide, 993 sur du texte, pour 1 000 permis). Un écran fait seulement d'accents défile en 800 000 cycles ; avec un accent sur 25 caractères, 193 000 (200 000 permis).
 - **Durées en 64 colonnes** (cycles) : **deux limites ne sont pas toujours tenues.** Caractère : 1 381 en moyenne sur une case vide, mais 1 806 au pire, pour 1 500 permis ; jusqu'à 2 636 devant un caractère, car le curseur oblige à redessiner la case voisine. LF : 1 311 sur du vide, mais 2 452 quand le curseur quitte et couvre du texte, pour 1 500 permis. L'essai `durees64` contrôle donc la moyenne et un plafond de 1 900 pour le caractère, et le LF sur du vide ; il affiche le reste. L'attente de la puce compte pour moins d'un cinquième : le reste est la préparation et la recherche des suites de points. Une police rangée par suites de points irait plus vite, mais elle ne tient pas dans la place qui reste.
-- Tenues : défilement d'un listage 349 773 (350 000 permis, marge presque nulle), page pleine de 1 003 687 à 1 052 666 (1 200 000), effacement 90 107 (130 000).
+- Tenues : défilement d'un listage de 349 773 à 350 053 selon l'instant du démarrage (351 000 permis, marge presque nulle), page pleine de 1 003 687 à 1 052 666 (1 200 000), effacement 90 107 (130 000).
 - **Durées en 40 colonnes**, avant et après cet ajout : caractère 1 708 et 1 735 ; LF sur du vide 718 et 723, sur du texte 988 et 993 ; défilement 192 763 et 192 076 ; effacement 80 044 et 80 000.
 - **Remplissages** : 2,5 s pour l'écran entier, 51 s pour un peigne de 128 dents. Environ 1 070 graines tiennent en RAM ; les graines périmées sont retirées quand la place manque. Au-delà, le remplissage est incomplet : constaté sur des semis de points au hasard (de 78 à 98 % de la zone) et sur une grille d'un point sur deux (53 %). Il finit toujours et ne déborde pas.
 - **Remplissage et texte, en 64 colonnes** : les cases prises par un gros remplissage sont remises à espace à la fin.

@@ -217,11 +217,9 @@ acces   sta     fonction
         fcb     $8C             ; garde B
 bond    clrb
         nop
-* Rend l'état B : Z = 1 s'il est nul, sinon Z = 0 et B
-rendd   tstb
-        beq     .bon
-        stb     2,u
-.bon    jmp     rendz
+* Rend l'état B, et Z = 1 s'il est nul
+rendd   stb     2,u
+        jmp     rendz
 
 * Mène la tête à piste ; Y = bloc. B = 0 si tout va bien. Perd D, X.
 cherche clr     delai
@@ -395,17 +393,20 @@ cartou  lda     piste
         beq     .lire
         ldb     #ERRPROT
         bra     .rend
-.lire   ldb     secteur
-        beq     .hors
-        cmpb    #10
-        bhi     .hors
-        ldb     #10
+* Bloc de 256 octets : secteur / 2 en piste 0, sinon 10 x piste + secteur - 8
+.lire   lda     piste
+        bne     .autre
+        ldb     secteur
+        lsrb
+        bra     .compte
+.autre  ldb     #10
         mul
         addb    secteur
         adca    #0
-        subd    #1
+        subd    #8
         tsta
         bne     .hors
+.compte equ     *
         lda     fonction
         bne     .bon
         lda     #$3C            ; compteur à zéro

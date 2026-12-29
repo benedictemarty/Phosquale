@@ -152,42 +152,51 @@ demarre clra
         std     octave
         ldd     #$0509
         std     tempo
-        lda     #1
-        sta     crayon
-        ldd     #2              ; unités 0 à 2 : lecteurs 0 et 1, cartouche
-        swi
-        fcb     $10
-        ldd     #$0101
-        swi
-        fcb     $10
-        ldd     #$0209
-        swi
-        fcb     $10
+        inc     crayon
         jsr     $F103
         ldx     #titre
         swi
         fcb     $40
 * Cartouche, sauf si ses 256 premiers octets valent $FF
-        lda     #2
-        bsr     charge1
-        bne     .disque
-        ldx     #CHARGE
+        ldx     #ordrec
+        bsr     amorce
+        bne     .disque         ; X = CHARGE
 .vide   lda     ,x+
         inca
         bne     lance
         tfr     x,d
         tstb
         bne     .vide
-.disque clra
-        bsr     charge1
-        beq     lance
+.disque bsr     demdisq
         jmp     $F100
 
-* Lit piste 0, secteur 1 de l'unité A en $C100 ; Z = 1 si bon. Perd D, X.
-charge1 swi
+* Démarre sur la disquette ; ne revient qu'en cas d'échec
+demdisq ldx     #ordred
+        bsr     amorce
+        beq     lance
+        rts
+
+* Pilotes des unités 0 à 2, les deux tables se recouvrent
+ordrec  fcb     9               ; sur cartouche : cartouche, lecteurs 0 et 1
+ordred  fcb     2,1,9           ; sur disquette : lecteurs 0 et 1, cartouche
+
+* Associe les unités selon la table X, sauf si l'unité 0 est déjà la bonne : elle garde alors ses réglages.
+* Puis lit piste 0, secteur 1 de l'unité 0 en $C100 ; Z = 1 si bon. Perd D, X.
+amorce  clra
+        ldb     ,x
+        cmpb    numeros
+        beq     .lit
+.suite  ldb     ,x+
+        swi
+        fcb     $10
+        inca
+        cmpa    #3
+        bne     .suite
+        clra
+.lit    swi
         fcb     $12
         bcs     .fin            ; Z = 0
-        ldd     #1
+        ldb     #1              ; A = 0
         ldx     #CHARGE
         swi
         fcb     $14
@@ -196,11 +205,12 @@ charge1 swi
 * Lance le programme chargé en $C100
 lance   orcc    #$50
         lds     #PILE
-        ldd     #0
+        clra
+        clrb
         tfr     d,y
         tfr     d,u
         tfr     a,dp
         ldx     #CHARGE
         jmp     ,x
 
-titre   fcb     "SQLMON 2026.2 PAR BMARTY - EUPL 1.2",13,10,4
+titre   fcb     "SQLMON 2026.3 PAR BMARTY - EUPL 1.2",13,10,4

@@ -124,10 +124,8 @@ cmdw    lda     #$1F
         fcb     $01
         rts
 
-* D : démarre sur la disquette
-cmdd    clra
-        jsr     charge1
-        lbeq    lance
+* D : démarre sur la disquette, même si la cartouche était l'unité 0
+cmdd    jsr     demdisq
         ldx     #mdisque
         bra     dire
 

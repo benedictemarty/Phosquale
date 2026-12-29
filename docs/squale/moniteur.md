@@ -50,7 +50,8 @@ Vecteurs en RAM : EFF4 SWI3, EFF6 SWI2, EFF8 FIRQ, EFFA IRQ, EFFC SWI, EFFE NMI.
 Coordonnées et paramètres graphiques : mots de 16 bits dans un bloc pointé par X.
 
 Disque ✔ : Z = 1 si l'opération réussit. Quatre unités logiques, décrites par cinq octets chacune ; 10 secteurs par face en simple densité, 16 en double ; au-delà,
-la face 1. Après un démarrage manqué, les unités 0 et 1 sont les deux premiers lecteurs. La sélection renvoie C = 1 si la carte est absente.
+la face 1. Après un démarrage manqué ou sur disquette, les unités 0 et 1 sont les deux premiers lecteurs et l'unité 2 la cartouche ; après un démarrage sur cartouche, l'unité 0 est la cartouche, 1 et 2 les lecteurs.
+La cartouche se lit par blocs de 256 octets : en piste 0, bloc = secteur / 2 ; ensuite, bloc = 10 x piste + secteur - 8. ✔ mesuré. La sélection renvoie C = 1 si la carte est absente.
 
 ## Modem par le moniteur 2R1 ✔
 

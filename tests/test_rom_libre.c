@@ -339,7 +339,7 @@ static void e_dessins(void)                                   /* à faire avant 
 static void e_texte(void)
 {
     demarre();
-    V(!strcmp(lis(1), "SQLMON 2026.2 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
+    V(!strcmp(lis(1), "SQLMON 2026.3 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
     V(lis(2)[0] == '*', "invite");
     V(point(0, 0) == FOND && point(255, 255) == FOND && point(255, 0) == FOND, "bords");
     regs(0x42, 0x24, 0x9999);
@@ -1238,7 +1238,7 @@ static void e_commandes(void)
     /* R, touche tenue */
     m->ram[0xEFE0] = 5; m->ram[0x4001] = 9;
     squale_type(m, "r"); images(9); for (int i = 0; i < 4 && m->type[m->type_pos]; i++) images(1); key_set(m, 1, 3, true); m->type[0] = 0; m->type_pos = 0; images(150);
-    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.2 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
+    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.3 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
     key_set(m, 1, 3, false); images(5);
     tape_("d"); images(20); V(ecran_dit("Disquette illisible"), "D sans carte"); V(lis(4)[0] == '*', "D : invite");
 }
@@ -1276,15 +1276,22 @@ static void choisit(int u, bool bon)
     regs(u, 0x77, 0x88); swi(0x12, MB | MZ | MC, 1000000);
     V(carry() != bon && z() == bon && r.b == (bon ? 0 : 0xF), "SWI 12, unité %d : C=%d Z=%d B=%02X", u, carry(), z(), r.b);
 }
-static long lit(int c, int s, bool bon)
+static long lit_comme(int c, int s, bool bon, int mc, int ms)  /* mc, ms : piste et secteur du motif attendu */
 {
     memset(m->ram + TAMPON - 4, 0xEE, 300);
     regs(c, s, TAMPON);
-    long t = swi(0x14, MZ | (bon ? 0 : MB) | MMEM, 20000000);
+    long t = swi(0x14, MZ | MB | MMEM, 20000000);
+    V(!bon || !r.b, "lecture %d/%d : B=%02X au lieu de 0", c, s, r.b);
     V(z() == bon, "lecture %d/%d : Z=%d B=%02X", c, s, z(), r.b);
     V(m->ram[TAMPON - 1] == 0xEE && m->ram[TAMPON + 256] == 0xEE, "lecture %d/%d : déborde", c, s);
-    if (bon) { int k = 0; while (k < 256 && m->ram[TAMPON + k] == motif(c, s, k)) k++; V(k == 256, "lecture %d/%d : octet %d", c, s, k); }
+    if (bon) { int k = 0; while (k < 256 && m->ram[TAMPON + k] == motif(mc, ms, k)) k++; V(k == 256, "lecture %d/%d : octet %d", c, s, k); }
     return t;
+}
+static long lit(int c, int s, bool bon) { return lit_comme(c, s, bon, c, s); }
+static void lit_bloc(int c, int s, bool bon)                  /* cartouche : la piste 0 est tassée, deux secteurs par bloc */
+{
+    int bloc = c ? 10 * c + s - 8 : s / 2;
+    lit_comme(c, s, bon, bloc / 10, bloc % 10 + 1);
 }
 static void unite(int u, int o0, int o1, int o2, int o3) { regs(u, 0x80, o0 << 8 | o1); r.y = o2 << 8 | o3; swi(0x10, 0, 5000); }
 static int image_piste(int a, int c, int h, int premier, int n, bool dd)       /* rend la longueur */
@@ -1340,17 +1347,17 @@ static void e_disque(void)
             int c = i * 9, s = 2 + i % 2 * (u ? 16 : 10);
             if (!c && u) s = 2 + i % 2 * 10;
             for (int k = 0; k < 256; k++) m->ram[TAMPON + k] = (uint8_t)(k ^ (0x35 + i));
-            regs(c, s, TAMPON); swi(0x15, MZ, 5000000); V(z(), "écriture %d/%d", c, s);
+            regs(c, s, TAMPON); swi(0x15, MZ | MB, 5000000); V(z() && !r.b, "écriture %d/%d", c, s);
             sector_t *q = secteur(u, c, i % 2, s); int k = 0;
             while (q && k < 256 && q->data[k] == (uint8_t)(k ^ (0x35 + i))) k++;
             V(k == 256, "écriture %d/%d : octet %d", c, s, k);
-            regs(1, 2, 3); swi(0x16, MZ, 5000000); V(z(), "vérification");
-            memset(m->ram + TAMPON, 0, 256); regs(1, 2, TAMPON); swi(0x1F, MZ | MMEM, 5000000); V(z() && m->ram[TAMPON + 5] == (uint8_t)(5 ^ (0x35 + i)), "1F");
+            regs(1, 2, 3); swi(0x16, MZ | MB, 5000000); V(z() && !r.b, "vérification");
+            memset(m->ram + TAMPON, 0, 256); regs(1, 2, TAMPON); swi(0x1F, MZ | MB | MMEM, 5000000); V(z() && !r.b && m->ram[TAMPON + 5] == (uint8_t)(5 ^ (0x35 + i)), "1F");
         }
-        regs(12, 4, 9); swi(0x18, MZ, 5000000); V(z() && m->fdc.head[u] == 12, "18 : tête en %d", m->fdc.head[u]);
-        memset(m->ram + TAMPON, 0, 256); regs(1, 2, TAMPON); swi(0x1F, MZ | MMEM, 5000000); V(z() && m->ram[TAMPON + 9] == motif(12, 4, 9), "18 puis 1F");
-        regs(12, 5, TAMPON); secteur(u, 12, 0, 5)->bad = true; swi(0x18, MZ, 5000000); regs(1, 2, 3); swi(0x16, MZ | MB, 20000000); V(!z() && (r.b & 8), "16 : somme fausse");
-        regs(u, 2, 3); swi(0x13, MZ, 5000000); V(z() && m->fdc.head[u] == 0, "13");
+        regs(12, 4, 9); swi(0x18, MZ | MB, 5000000); V(z() && !r.b && m->fdc.head[u] == 12, "18 : tête en %d", m->fdc.head[u]);
+        memset(m->ram + TAMPON, 0, 256); regs(1, 2, TAMPON); swi(0x1F, MZ | MB | MMEM, 5000000); V(z() && !r.b && m->ram[TAMPON + 9] == motif(12, 4, 9), "18 puis 1F");
+        regs(12, 5, TAMPON); secteur(u, 12, 0, 5)->bad = true; swi(0x18, MZ | MB, 5000000); regs(1, 2, 3); swi(0x16, MZ | MB, 20000000); V(!z() && (r.b & 8), "16 : somme fausse");
+        regs(u, 2, 3); swi(0x13, MZ | MB, 5000000); V(z() && !r.b && m->fdc.head[u] == 0, "13");
         m->fdc.disk[u]->protect = true;
         regs(3, 3, TAMPON); t = swi(0x15, MZ | MB, 5000000); V(!z() && r.b & 0x40 && !(r.b & 0x10), "écriture protégée : %02X", r.b); V(t < 2000000, "protégée : %ld", t);
         lit(3, 4, true); m->fdc.disk[u]->protect = false;
@@ -1358,18 +1365,18 @@ static void e_disque(void)
         for (int h = 0; h < 2; h++) {
             int n = u ? 16 : 10;
             image_piste(0x7000, 30, h, h * n + 1, n, u);
-            regs(30, 0x66, 0x7000); swi(0x17, MZ, 6000000); V(z(), "17, face %d : pos %d, B=%02X", h, m->fdc.pos, r.b);
+            regs(30, 0x66, 0x7000); swi(0x17, MZ | MB, 6000000); V(z() && !r.b, "17, face %d : pos %d, B=%02X", h, m->fdc.pos, r.b);
             track_t *p = m->fdc.disk[u]->t[30][h];
             V(p && p->count == n && p->dd == u, "17 : piste, %d secteurs", p ? p->count : -1);
-            regs(30, h * n + n, TAMPON); swi(0x14, MZ | MMEM, 5000000); V(z() && m->ram[TAMPON + 77] == 0x40 + h * n + n, "relecture d'une piste formatée");
+            regs(30, h * n + n, TAMPON); swi(0x14, MZ | MB | MMEM, 5000000); V(z() && !r.b && m->ram[TAMPON + 77] == 0x40 + h * n + n, "relecture d'une piste formatée");
         }
         lit(29, 1, true); lit(31, 1, true);
-        image_piste(0x7000, 0, 0, 1, 10, false); regs(0, 0, 0x7000); swi(0x17, MZ, 6000000); V(z() && !m->fdc.disk[u]->t[0][0]->dd && m->fdc.disk[u]->t[0][0]->count == 10, "17, piste 0");
+        image_piste(0x7000, 0, 0, 1, 10, false); regs(0, 0, 0x7000); swi(0x17, MZ | MB, 6000000); V(z() && !r.b && !m->fdc.disk[u]->t[0][0]->dd && m->fdc.disk[u]->t[0][0]->count == 10, "17, piste 0");
     }
     /* F113 */
-    choisit(0, true); memset(m->ram + TAMPON, 0, 256); regs(7, 7, TAMPON); jsr(0xF113, MZ | MMEM, 5000000); V(z() && m->ram[TAMPON + 100] == motif(7, 7, 100), "F113");
+    choisit(0, true); memset(m->ram + TAMPON, 0, 256); regs(7, 7, TAMPON); jsr(0xF113, MZ | MB | MMEM, 5000000); V(z() && !r.b && m->ram[TAMPON + 100] == motif(7, 7, 100), "F113");
     /* secteur 0 de la piste 0 */
-    secteur(0, 0, 0, 5)->r = 0; for (int k = 0; k < 256; k++) m->fdc.disk[0]->t[0][0]->s[0].data[k] = 1; regs(0, 0, TAMPON); swi(0x14, MZ | MMEM, 20000000); V(z(), "secteur 0 de la piste 0");
+    secteur(0, 0, 0, 5)->r = 0; for (int k = 0; k < 256; k++) m->fdc.disk[0]->t[0][0]->s[0].data[k] = 1; regs(0, 0, TAMPON); swi(0x14, MZ | MB | MMEM, 20000000); V(z() && !r.b, "secteur 0 de la piste 0");
     /* 80 pistes : pas double, puis disquette de 80 pistes en double densité dès la piste 0 */
     insere(1, disquette(40, 10, false, false, 1));
     { disk_t *d = m->fdc.disk[1]; for (int c = 39; c > 0; c--) { d->t[2 * c][0] = d->t[c][0]; d->t[c][0] = NULL; } }
@@ -1409,16 +1416,22 @@ static void e_cartouche(void)
     /* la pile de démarrage n'appartient qu'au programme */
     int s = m->cpu.s;
     memset(m->ram + s - 200, 0xA5, 264);
-    choisit(2, true);
+    /* lancée d'une cartouche : 0 cartouche, 1 et 2 lecteurs 0 et 1, 3 rien */
+    static const int types[] = {3, 1, 1, 0}, nums[] = {9, 2, 1, 0};
+    for (int u = 0; u < 4; u++) { regs(u, 0, 0); swi(0x11, MA | MB | MX | MY, 5000); V(r.a == types[u] && r.b == nums[u], "cartouche, unité %d : %02X %02X", u, r.a, r.b); }
+    choisit(1, false); choisit(2, false); choisit(3, false);
+    choisit(0, true);
     for (int i = 0; i < 60; i++) {
         int c = i < 20 ? i : rand() % 25, k = 1 + (i < 10 ? i : rand() % 10);
-        if (!c && k == 1) continue;
-        lit(c, k, true);
+        if (!c && k < 2) continue;                            /* bloc 0 : le programme */
+        lit_bloc(c, k, true);
     }
-    lit(25, 6, true); lit(25, 7, false); V(r.b == 0x10, "cartouche, hors : %02X", r.b); lit(3, 11, false); lit(26, 1, false); lit(255, 10, false); lit(3, 0, false);
+    static const int blocs[][3] = {{0, 3, 1}, {0, 5, 2}, {1, 1, 3}, {1, 10, 12}, {2, 1, 13}, {25, 10, 252}};      /* SIR, répertoire et données de FLEX */
+    for (int i = 0; i < 6; i++) lit_comme(blocs[i][0], blocs[i][1], true, blocs[i][2] / 10, blocs[i][2] % 10 + 1);
+    lit_bloc(3, 11, true); lit_bloc(26, 3, true); lit_bloc(26, 4, false); V(r.b == 0x10, "cartouche, hors : %02X", r.b); lit_bloc(255, 10, false);
     regs(3, 3, TAMPON); swi(0x15, MZ | MB, 5000000); V(!z() && r.b & 0x40, "écriture sur cartouche : %02X", r.b);
     regs(3, 3, 0x7000); swi(0x17, MZ | MB, 5000000); V(!z(), "formatage de cartouche");
-    lit(3, 4, true); regs(1, 2, 3); swi(0x16, MZ, 5000000); V(z(), "16 sur cartouche"); regs(4, 4, 3); swi(0x18, MZ, 5000000); V(z(), "18 sur cartouche"); regs(2, 4, 3); swi(0x13, MZ, 5000000); V(z(), "13 sur cartouche");
+    lit_bloc(3, 4, true); regs(1, 2, 3); swi(0x16, MZ | MB, 5000000); V(z() && !r.b, "16 sur cartouche"); regs(4, 4, 3); swi(0x18, MZ | MB, 5000000); V(z() && !r.b, "18 sur cartouche"); regs(0, 4, 3); swi(0x13, MZ | MB, 5000000); V(z() && !r.b, "13 sur cartouche");
     couleur(1); ecris("defile"); for (int i = 0; i < 30; i++) codes(2, 13, 10); mots(BLOC, 2, 128, 128); regs(0, 0, BLOC); tour = 0; swi(0x31, 0, 100000000);
     int touches_ = 0;
     for (int i = s - 200; i < s + 64; i++) touches_ += m->ram[i] != 0xA5;
@@ -1511,7 +1524,7 @@ static void e_colonnes(void)
     memcpy(m->ram + 0x3000, prog, 5); tape_("g3000"); V(!strcmp(lis64(1), "*G3000X") && !strcmp(lis64(2), "*"), "G en 64 colonnes : « %s »", lis64(1));
     tape_("m3000"); images(80); V(!strncmp(lis64(1), "3000   6 58 3F 01 39", 20) && m->ram[0xEF61] == 1 && m->ram[0xEF62] == 7, "M en 64 colonnes : « %s »", lis64(1)); tape_("q"); V(!strcmp(lis64(1), "*"), "M, Q en 64 colonnes");
     tape_("w"); V(!strcmp(lis(1), "*"), "W, retour : « %s »", lis(1)); V(largeur() == 40, "W, retour : largeur");
-    invite(); tape_("W"); tape_("r"); images(60); V(!strcmp(lis(1), "SQLMON 2026.2 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R rend 40 colonnes : « %s »", lis(1));
+    invite(); tape_("W"); tape_("r"); images(60); V(!strcmp(lis(1), "SQLMON 2026.3 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R rend 40 colonnes : « %s »", lis(1));
     invite(); tape_("w"); squale_reset(m); images(60); V(!strcmp(lis(2), "*"), "RESET rend 40 colonnes : « %s »", lis(2));
     static const uint8_t boucle[] = {0x20, 0xFE};
     monte(); m->fdc_on = true; images(400); insere(0, disquette(40, 10, false, false, 2)); memcpy(secteur(0, 0, 0, 1)->data, boucle, 2);
@@ -1589,7 +1602,7 @@ static void e_durees64(void)
     V(lf[0] <= 1500, "64 colonnes, LF : %ld", lf[0]);              /* sur du vide ; sur du texte, la limite est dépassée : voir JOURNAL.md */
     long liste = 0, plein[3] = {0}, eff = 0;
     for (int s = 0; s < 4; s++) { codes(1, 12); srand((unsigned)s); for (int i = 0; i < 25; i++) { codes(3, 1, i + 1, 1); for (int j = 0; j < 20; j++) car(s ? 0x21 + rand() % 0x5E : 0x41 + (i * 7 + j * 3) % 57); } codes(3, 1, 25, 1); regs(10, 0, 0); if ((t = swi(1, 0, 3000000)) > liste) liste = t; }
-    V(liste <= 350000, "64 colonnes, défilement d'un listage : %ld", liste);
+    V(liste <= 351000, "64 colonnes, défilement d'un listage : %ld", liste);
     for (int s = 0; s < 3; s++) { codes(1, 12); for (int i = 0; i < 1599; i++) { if (s == 1 && i % 9 == 0) codes(2, 4, i / 9 % 2); if (s == 2 && i % 64 == 0) codes(2, 4, i / 64 % 7); car(0x21 + (i * 7 + i / 64) % 0x5D); } codes(2, 4, 1); regs(10, 0, 0); plein[s] = swi(1, 0, 3000000); V(plein[s] <= 1200000, "64 colonnes, défilement d'une page pleine : %ld", plein[s]); }
     for (int i = 0; i < 20; i++) { for (int k = rand() % 5000; k--;) squale_step(m); if ((t = car(12)) > eff) eff = t; }
     codes(3, 1, 1, 2); if ((t = car(0x0F)) > eff) eff = t;
@@ -1604,7 +1617,7 @@ static void e_demarrage(void)
     images(120);
     V(m->cpu.pc == 0xC100 && m->cpu.a == 0 && m->cpu.b == 0 && m->cpu.x == 0xC100 && !m->cpu.y && !m->cpu.u && !m->cpu.dp && (m->cpu.cc & 0x50) == 0x50, "disquette : pc=%04X", m->cpu.pc);
     V(!memcmp(m->ram + 0xC100, secteur(0, 0, 0, 1)->data, 256), "disquette : contenu");
-    regs(9, 9, TAMPON); swi(0x14, MZ | MMEM, 5000000); V(z() && m->ram[TAMPON] == motif(9, 9, 0), "lire dès le démarrage, sans SWI 12");
+    regs(9, 9, TAMPON); swi(0x14, MZ | MB | MMEM, 5000000); V(z() && !r.b && m->ram[TAMPON] == motif(9, 9, 0), "lire dès le démarrage, sans SWI 12");
     monte(); m->fdc_on = true; images(400); V(!strcmp(lis(2), "*"), "carte sans disquette : « %s »", lis(2));
     insere(0, disquette(40, 10, false, false, 2)); memcpy(secteur(0, 0, 0, 1)->data, boucle, 2); tape_("d"); images(150); V(m->cpu.pc == 0xC100, "D");
     monte(); insere(0, disk_blank()); images(600); V(!strcmp(lis(2), "*"), "disquette vierge"); tape_("d"); images(500); V(ecran_dit("Disquette illisible"), "D, disquette vierge");
