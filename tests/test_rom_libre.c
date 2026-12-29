@@ -326,7 +326,7 @@ static void e_dessins(void)                                   /* à faire avant 
 static void e_texte(void)
 {
     demarre();
-    V(!strcmp(lis(1), "SQLMON 2026.5 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
+    V(!strcmp(lis(1), "SQLMON 2026.6 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
     V(lis(2)[0] == '*', "invite");
     V(point(0, 0) == FOND && point(255, 255) == FOND && point(255, 0) == FOND, "bords");
     regs(0x42, 0x24, 0x9999);
@@ -882,6 +882,19 @@ static void arc(int xc, int yc, int angle, int xd, int yd, bool suite)
         if (!vu[y][x]) { V(false, "arc %d,%d %d %d,%d : trou en (%d, %d)", xc, yc, angle, xd, yd, x, y); break; }
     }
 }
+static void e_vitesse(void)
+{
+    demarre(); long t;
+    /* tracés : point, segment court, cercles de tous rayons, départ sur un axe ou non */
+    regs(0, 0, 0); swi(0x20, 0, 200000); couleur(3); long pt = 0, sg = 0, ce = 0;
+    for (int i = 0; i < 300; i++) {
+        repos(); if ((t = graphe(0x2A, 2, rand() & 255, rand() & 255)) > pt) pt = t;
+        int x = rand() % 240, y = rand() % 240; repos(); if ((t = graphe(0x2B, 4, x, y, x + rand() % 11, y + rand() % 11)) > sg) sg = t;
+    }
+    for (int i = 1; i <= 125; i++) { if ((t = graphe(0x33, 5, 128, 128, 3600, 128 + i, 128)) > ce) ce = t; if ((t = graphe(0x33, 5, 128, 128, -3600, 128 - i * 5 / 8, 128 + i * 5 / 8)) > ce) ce = t; }
+    V(pt <= 360 && sg <= 480 && ce <= 45000, "point %ld cycles, segment %ld, cercle %ld", pt, sg, ce);
+    if (seul) printf("point %ld, segment court %ld, cercle %ld\n", pt, sg, ce);
+}
 static void e_arcs(void)
 {
     g_debut();
@@ -1246,7 +1259,7 @@ static void e_commandes(void)
     /* R, touche tenue */
     m->ram[0xEFE0] = 5; m->ram[0x4001] = 9;
     squale_type(m, "r"); images(9); for (int i = 0; i < 4 && m->type[m->type_pos]; i++) images(1); key_set(m, 1, 3, true); m->type[0] = 0; m->type_pos = 0; images(150);
-    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.5 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
+    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.6 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
     key_set(m, 1, 3, false); images(5);
     tape_("d"); images(20); V(ecran_dit("Disquette illisible"), "D sans carte"); V(lis(4)[0] == '*', "D : invite");
 }
@@ -1491,7 +1504,7 @@ static void e_demarrage(void)
 
 static const struct { const char *nom; void (*f)(void); } essais[] = {
     {"dessins", e_dessins}, {"rom", e_rom}, {"demarrage", e_demarrage}, {"texte", e_texte}, {"durees", e_durees}, {"clavier", e_clavier}, {"traits", e_traits}, {"remplir", e_remplir},
-    {"arcs", e_arcs}, {"chaines", e_texte_graphique}, {"interruptions", e_interruptions}, {"divers", e_divers}, {"musique", e_musique}, {"serie", e_serie},
+    {"arcs", e_arcs}, {"vitesse", e_vitesse}, {"chaines", e_texte_graphique}, {"interruptions", e_interruptions}, {"divers", e_divers}, {"musique", e_musique}, {"serie", e_serie},
     {"commandes", e_commandes}, {"cassette", e_cassette}, {"cartouche", e_cartouche}, {"disque", e_disque}};
 
 int main(int argc, char **argv)

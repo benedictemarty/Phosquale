@@ -13,8 +13,23 @@ glieu   ldd     px
         ldd     py
         std     2,x
         rts
-* SWI 2A : point
+* SWI 2A : point. La puce est prête : le répartiteur l'a attendue.
 gpoint  bsr     gdepl
+        lda     px
+        ora     py
+        bne     gsuite
+        lda     reg1
+        anda    #$F0
+        ora     crayon
+        sta     reg1
+        sta     REG1
+        ldd     px
+        std     EFX
+        ldd     py
+        std     EFY
+        lda     #$80
+        sta     EFCMD
+        rts
 * SWI 2C : segment depuis le point courant
 gsuite  bsr     depart
         bra     garrive
@@ -32,9 +47,14 @@ gsegm   ldd     ,x++
 garrive bsr     gdepl
 
 * Trace de (x0, y0) à (px, py) compris, dans la couleur courante. Perd D, X, Y.
-trace   lda     crayon
-        jsr     couleur
-        clr     echange
+trace   lda     EFCMD
+        bita    #4
+        beq     trace
+        lda     reg1
+        anda    #$F0
+        ora     crayon
+        sta     reg1
+        sta     REG1
         lda     x0
         ora     y0
         ora     px
@@ -62,7 +82,8 @@ trace   lda     crayon
 
 * Sinon point par point, en sautant d'un coup au premier rang k qui peut se voir. Mêmes points que l'EF9365 :
 * petit axe = partie entière de (k x pt + (nn - 1) / 2) / nn
-.coupe  ldx     #x0
+.coupe  clr     echange
+        ldx     #x0
         jsr     .ecart
         std     nn
         sty     sm
@@ -226,9 +247,17 @@ gcoul   jsr     gdepl
         lda     ,x
         ora     2,x
         bne     .dehors
+        ldd     ,x
+        std     EFX
+        ldd     2,x
+        std     EFY
+        lda     #$0F
+        sta     EFCMD
         lda     1,x
-        ldb     3,x
-        bsr     lecture
+.att    ldb     EFCMD
+        bitb    #4
+        beq     .att
+        bsr     extrait
         fcb     $8C
 .dehors ldb     couleurs
         andb    #15
@@ -510,9 +539,12 @@ parcour sta     voulu
         rts
 
 * ---- Arcs ----
-* Suite de segments de trois degrés au plus. Chaque point est le rayon de départ tourné de l'angle parcouru, donc sans
-* erreur qui s'accumule.
-PASARC  equ     30
+* Suite de segments. Chaque point est le rayon de départ tourné de l'angle parcouru, donc sans erreur qui s'accumule. Un tour
+* vaut 65536. Le pas, un multiple de 512, tombe sur une case de la table des sinus. Rayon petit, dx et dy sur un octet : pas de
+* 1024, 2048 ou 4096 selon |dx| + |dy|, l'arc s'écarte d'un tiers de point au plus de ses segments, d'un demi au-delà de 255 ; un quart de tour est calculé
+* d'avance dans TDX et TDY, les autres s'en déduisent. Rayon plus grand : pas de 512, multiplications à chaque pas.
+TDX     equ     ECRANF          ; dx fois le sinus, 17 cases de 0 à 90 degrés, en 1/64 de point ; la place des graines
+TDY     equ     34              ; plus loin : dy fois le sinus
 
 * SWI 33 : arc depuis un point donné
 garc    leax    6,x
@@ -526,33 +558,97 @@ garcs   ldd     ,x
         ldd     4,x
         sta     sens
         bpl     .plus
-        bsr     oppose
+        jsr     oppose
 .plus   std     angle
         ldd     px
         subd    centrex
-        bsr     borne
+        jsr     borne
         std     arcx
         ldd     py
         subd    centrey
-        bsr     borne
+        jsr     borne
         std     arcy
-        ldd     #0
-.pas    addd    #PASARC
-        cmpd    angle
-        bls     .calcule
-        ldd     angle
-.calcule std    fait            ; en fraction de tour : 65536 pour 3600 ; $1234 / 256 = 18,2
-        ldx     #0
+        ldx     #0              ; angle x 65536 / 3600, à 1/256 près : 18,2 ($1234 / 256), puis 3/8 de 1/256
         stx     acc
         stx     acc+2
+        ldd     angle
         ldx     #$1234
-        bsr     cumule
-        ldd     acc+1
-        pshs    d
+        jsr     cumule
+        ldd     angle
+        lsra
+        rorb
+        lsra
+        rorb
+        std     fa
+        lsra
+        rorb
+        addd    fa
+        addd    acc+2
+        std     acc+2
+        bcc     .mode
+        inc     acc+1
+        bne     .mode
+        inc     acc
+.mode   ldd     acc+1           ; le bout, à un tour près
+        std     angle
+        ldd     arcx
+        jsr     courte
+        bcs     .grand
+        pshs    b
+        ldd     arcy
+        jsr     courte
+        puls    a
+        bcs     .grand
+        pshs    a
+        addb    ,s+
+        lda     #4
+        bcs     .pas
+        cmpb    #48
+        bhi     .pas
+        asla
+        cmpb    #12
+        bhi     .pas
+        asla
+        fcb     $8C             ; saute l'instruction suivante
+.grand  lda     #2
+.pas    sta     arcpas
+        sta     fa
+        ldd     acc             ; nombre de pas entiers
+        lsr     fa
+.moitie lsra
+        rorb
+        lsr     fa
+        bne     .moitie
+        std     arcn
+        beq     arcbout
+        clra
+        clrb
+        std     fait
+        lda     arcpas
+        cmpa    #2
+        bne     arcvite
+.lent   ldd     fait
+        adda    arcpas
+        std     fait
+        bsr     arcpt
+        ldx     arcn
+        leax    -1,x
+        stx     arcn
+        bne     .lent
+* Le bout de l'arc, s'il ne tombe pas sur un pas entier
+arcfin  lda     arcpas
+        deca
+        anda    angle
+        ora     angle+1
+        bne     arcbout
+        rts
+arcbout ldd     angle
+* Va au point d'angle D
+arcpt   pshs    d
         jsr     sinus
         tst     sens
         bpl     .direct
-        bsr     oppose
+        jsr     oppose
 .direct std     sinu
         puls    d
         adda    #$40            ; un quart de tour de plus : le cosinus
@@ -561,20 +657,140 @@ garcs   ldd     ,x
         jsr     depart
         ldx     cosin
         ldd     sinu            ; x = cx + dx cos - dy sin
-        bsr     oppose
+        jsr     oppose
         tfr     d,y
         ldd     centrex
-        bsr     tourne
+        jsr     tourne
         std     px
         ldx     sinu            ; y = cy + dx sin + dy cos
         ldy     cosin
         ldd     centrey
-        bsr     tourne
+        jsr     tourne
+        std     py
+        jmp     trace
+
+* B = |D|, C = 1 s'il ne tient pas sur un octet
+courte  tsta
+        beq     .oui
+        jsr     oppose
+        tsta
+        beq     .oui
+        orcc    #1
+        rts
+.oui    andcc   #$FE
+        rts
+
+* Les arcs de petit rayon. Dans un quart de tour : x = dx cos - dy sin, y = dx sin + dy cos ; puis des quarts de tour entiers.
+arcvite pshs    u
+        clr     quart
+        ldx     #TDX
+        ldd     arcx
+        jsr     .table
+        ldx     #TDX+TDY
+        ldd     arcy
+        tst     sens            ; sens des aiguilles d'une montre : la même chose dans un miroir
+        bpl     .droit
+        jsr     oppose
+.droit  jsr     .table
+.quart  ldu     #TDX            ; sinus
+        ldx     #TDX+32         ; cosinus
+.un     ldb     arcpas
+        lsrb
+        leau    b,u
+        negb
+        leax    b,x
+        ldd     ,u
+        addd    TDY,x
+        bsr     .arrondi
+        std     fb
+        ldd     ,x
+        subd    TDY,u
+        bsr     .arrondi
+        std     fa
+        pshs    x
+        ldb     quart
+        lsrb
+        bcc     .pair
+        ldx     fa              ; un quart de tour : (x, y) devient (-y, x)
+        ldd     fb
+        jsr     oppose
+        std     fa
+        stx     fb
+.pair   lda     quart
+        bita    #2
+        beq     .miroir
+        ldd     fa
+        jsr     oppose
+        std     fa
+        ldd     fb
+        jsr     oppose
+        std     fb
+.miroir tst     sens
+        bpl     .place
+        ldd     fb
+        jsr     oppose
+        std     fb
+.place  jsr     depart
+        ldd     centrex
+        addd    fa
+        bsr     borne
+        std     px
+        ldd     centrey
+        addd    fb
+        bsr     borne
         std     py
         jsr     trace
-        ldd     fait
-        cmpd    angle
-        blo     .pas
+        puls    x
+        ldd     arcn
+        subd    #1
+        std     arcn
+        beq     .fini
+        cmpx    #TDX
+        bne     .un
+        inc     quart
+        bra     .quart
+.fini   puls    u
+        jmp     arcfin
+* D / 64, arrondi
+.arrondi addd   #32
+        asra
+        rorb
+        asra
+        rorb
+        asra
+        rorb
+        asra
+        rorb
+        asra
+        rorb
+        asra
+        rorb
+        rts
+* Range en X, un pas sur deux ou sur quatre s'il le faut, D fois les sinus d'un quart de tour, en 1/64
+.table  sta     fa
+        bpl     .signe
+        jsr     oppose
+.signe  stb     fa+1
+        ldy     #sinusq
+.case   lda     1,y
+        ldb     fa+1
+        mul
+        sta     fb
+        lda     ,y
+        ldb     fa+1
+        mul
+        addb    fb
+        adca    #0
+        tst     fa
+        bpl     .range
+        jsr     oppose
+.range  std     ,x
+        ldb     arcpas
+        leay    b,y
+        lsrb
+        abx
+        cmpy    #sinusq+64
+        bls     .case
         rts
 
 * D = -D

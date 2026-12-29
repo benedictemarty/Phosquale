@@ -46,9 +46,14 @@
         abx
         ldy     ,x              ; bit 15 à 0 : fonction de la banque 1
         bmi     .ici
-        lda     #$80
-        bsr     .banque
         leay    $8000,y
+.att2   lda     EFCMD           ; comme .banque, sans le détour : points et segments passent ici
+        bita    #4
+        beq     .att2
+        lda     reg1
+        ora     #$80
+        sta     reg1
+        sta     REG1
 .ici
         ldb     ,u
         ldx     4,u
@@ -58,7 +63,13 @@
         puls    a
         cmpa    BANQUE
         beq     .fin
-        bsr     .banque
+.att3   lda     EFCMD           ; le tracé est fini quand l'appelant reprend
+        bita    #4
+        beq     .att3
+        lda     reg1
+        eora    #$80
+        sta     reg1
+        sta     REG1
 .fin    puls    cc,a,b,dp,x,y,u,pc
 
 * A = 0 ou $80 : passe dans cette banque. Perd A.

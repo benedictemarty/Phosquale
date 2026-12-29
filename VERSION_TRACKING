@@ -42,3 +42,4 @@
 0.27.1  2026-12-29  SQLMON 2026.3 : la cartouche est lue comme un disque FLEX, STARTUP.TXT est exécuté
 0.27.2  2026-12-29  SQLMON 2026.4 : lectures plus rapides, cartouche et démarrage sur disquette
 0.28.0  2026-12-29  SQLMON 2026.5 : comparé à l'original appel par appel, sans le mode 64 colonnes
+0.29.0  2026-12-29  SQLMON 2026.6 : points et cercles plus rapides

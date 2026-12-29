@@ -17,7 +17,7 @@
 
 ## Octets libres
 
-Banque 0 : 299. Banque 1 : 541. Le mode 64 colonnes (2026.2 à 2026.4), absent de l'original, a été retiré en 2026.5 pour rendre cette place ; son code reste dans l'historique du dépôt.
+Banque 0 : 273. Banque 1 : 104. Le mode 64 colonnes (2026.2 à 2026.4), absent de l'original, a été retiré en 2026.5 pour rendre cette place ; son code reste dans l'historique du dépôt.
 
 ## Choix faits quand la spécification se tait
 
@@ -68,7 +68,8 @@ Corrigé d'après elle : les codes 12 et 1F, jusque-là ignorés ; 01, 06, 0A, 0
 - **Durées** (cycles, au pire) : caractère 2 076 ; LF 871 sur du vide, 1 141 sur du texte, 2 752 sur un accent ; défilement 194 209, tout en accents 801 933 ; effacement 107 439. En moyenne, un caractère prend 952 cycles (original : 1 465), un accent 1 602 (3 106).
 - **Remplissages** : 2,5 s pour l'écran entier, 51 s pour un peigne de 128 dents. Environ 1 070 graines tiennent en RAM ; les graines périmées sont retirées quand la place manque. Au-delà, le remplissage est incomplet : constaté sur des semis de points au hasard (de 78 à 98 % de la zone) et sur une grille d'un point sur deux (53 %). Il finit toujours et ne déborde pas.
 - **Remplissage et texte** : un très gros remplissage prend la place des cases du bas de l'écran ; elles redeviennent des espaces quand elles sont redessinées, et deux cases voisines dans cet état ne sont pas repeintes par un défilement.
-- **Arcs** : segments de trois degrés, à 1,25 point près (plus 0,08 % du rayon).
+- **Arcs** (2026.6) : segments de 5,6, 11,25 ou 22,5 degrés selon le rayon, 2,8 au-delà de 255 points, à 1,25 point près (plus 0,08 % du rayon). Un quart de tour est calculé d'avance, le reste s'en déduit.
+- **Vitesse des tracés** (2026.6), en cycles, l'original entre parenthèses : point 312 (260), segment 500 (569), cercle 9 300 à 36 300 selon le rayon et le départ (59 000 à 62 000 ; 223 000 en 2026.5), couleur d'un point 359 (281), motif 1 427 (813). Une bonne moitié d'un point est le passage par SWI, à travers les deux banques.
 - **Cloche et Shift** : tout ce qui touche au clavier demande qu'un programme lise ou teste ; une touche appuyée et relâchée pendant un long calcul est perdue.
 - **Imprimante absente** : SWI 04 la dit prête et SWI 02 revient jusqu'au premier octet parti ; l'original la dit occupée et attend.
 - **Essais et description** : les essais suivent SPEC.md ; une erreur de celle-ci leur échappe, comme la place des secteurs de la cartouche jusqu'à la version 2026.2.
@@ -82,4 +83,4 @@ Corrigé d'après elle : les codes 12 et 1F, jusque-là ignorés ; 01, 06, 0A, 0
 
 ## Essais
 
-`tests/test_rom_libre.c` : 18 groupes, 48 234 559 contrôles (surtout le mélangeur, à chaque instruction pendant les notes). Un nom de groupe en second paramètre n'exécute que lui, avec quelques mesures. Contre-épreuve pour Shift : sans la relecture de l'AY après les rebonds, les essais du clavier échouent. De même, en remettant une à une les anciennes versions de SWI 3B, de la musique, de SWI 20, de 01 et de SWI 36, `essai` échoue à chaque fois.
+`tests/test_rom_libre.c` : 19 groupes, 48 240 517 contrôles (surtout le mélangeur, à chaque instruction pendant les notes). Un nom de groupe en second paramètre n'exécute que lui, avec quelques mesures. Contre-épreuve pour Shift : sans la relecture de l'AY après les rebonds, les essais du clavier échouent. De même, en remettant une à une les anciennes versions de SWI 3B, de la musique, de SWI 20, de 01 et de SWI 36, `essai` échoue à chaque fois.

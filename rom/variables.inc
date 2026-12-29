@@ -66,6 +66,9 @@ fait    rmb     2               ; angle parcouru
 sens    rmb     1               ; signe de l'angle
 cosin   rmb     2
 sinu    rmb     2
+arcn    rmb     2               ; pas entiers restants
+arcpas  rmb     1               ; pas, en 1/256 de tour
+quart   rmb     1               ; quarts de tour finis, modulo 4
 acc     rmb     4               ; accumulateur de 32 bits
 fa      rmb     2               ; facteurs de cumule
 fb      rmb     2
