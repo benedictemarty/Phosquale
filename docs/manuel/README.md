@@ -1,6 +1,6 @@
 # Manuel de développement pour le Squale
 
-Fait par Béné, à l'aide de l'IA Claude Code.
+Fait par Béné.
 
 Ce manuel part de zéro : installer les outils, lancer un premier programme, le modifier, puis arriver à un petit jeu. Tous les exemples sont dans `exemples/` et sont
 essayés dans l'émulateur par `make test_exemples`. **Aucun n'a encore tourné sur un vrai Squale.**
