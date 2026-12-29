@@ -42,5 +42,6 @@ uint8_t ef_peek(const ef9365_t *e, int r);
 uint8_t ef_read(ef9365_t *e, int r);
 void ef_write(ef9365_t *e, int r, uint8_t v);
 bool ef_valid(const ef9365_t *e);          /* contenu repris d'un instantané */
-void ef_builtin_charset(ef9365_t *e);      /* dessin de remplacement, pas celui de la puce */
+extern const uint8_t open_charset[EF_CHARSET];               /* rom/caracteres.txt */
+void ef_builtin_charset(ef9365_t *e);      /* caractères libres, pas ceux de la puce */
 #endif

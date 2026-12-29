@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 #include "check.h"
 #include "ef9365.h"
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static ef9365_t *e;
 static int px(int x, int y) { return e->vram[(255 - y) << 8 | x]; }
@@ -10,6 +12,24 @@ static int count(int c) { int n = 0; for (int i = 0; i < 65536; i++) n += e->vra
 static void clear(void) { ef_reset(e); ef_write(e, 1, 3); e->color = 0; }
 
 static void cmd(uint8_t v) { ef_write(e, 0, v); while (!ef_ready(e)) ef_run(e, 1); }       /* et attend la fin */
+
+/* caractères libres : chacun, tracé par la puce, est bien celui de rom/caracteres.txt ; tous différents, seul l'espace est vide */
+static void test_libres(void)
+{
+    FILE *f = fopen("rom/caracteres.txt", "r");
+    char l[200];
+    int c = 31, row = 8, faux = 0, total = 0, vides = 0, pareils = 0;
+    CHECK(f != NULL);
+    if (!f) return;
+    ef_builtin_charset(e);
+    while (fgets(l, sizeof l, f)) {
+        if (!strncmp(l, "lettre ", 7)) { c++; row = 0; clear(); ef_write(e, 3, 0x11); at(10, 20); cmd((uint8_t)c); vides += !count(0); }
+        else if (row < 8 && (*l == '#' || *l == '.')) { for (int x = 0; x < 5; x++) { faux += (px(10 + x, 27 - row) == 0) != (l[x] == '#'); total++; } row++; }
+    }
+    fclose(f);
+    for (int a = 0; a < 96; a++) for (int b = 0; b < a; b++) pareils += !memcmp(open_charset + a * 5, open_charset + b * 5, 5);
+    CHECK_EQ(c, 127); CHECK_EQ(total, 96 * 40); CHECK_EQ(faux, 0); CHECK_EQ(vides, 1); CHECK_EQ(pareils, 0);
+}
 
 int main(void)
 {
@@ -75,6 +95,7 @@ int main(void)
     CHECK_EQ(count(0), 65536); { int noir = 0; for (int y = 0; y < 256; y++) noir += e->seen[y << 8] == 15; CHECK_EQ(noir, 50); }
     /* contenus impossibles d'un instantané */
     clear(); CHECK(ef_valid(e)); ef_write(e, 0, 'A'); CHECK(ef_valid(e)); e->trace.p = 0; CHECK(!ef_valid(e)); e->trace.p = 1; e->trace.code = 98; CHECK(!ef_valid(e));
+    test_libres();
     free(e);
     return done("EF9365");
 }

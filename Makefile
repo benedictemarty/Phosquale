@@ -9,7 +9,7 @@ ifdef SANITIZE
 override CFLAGS += -fsanitize=address,undefined -fno-sanitize-recover=all
 LDFLAGS += -fsanitize=address,undefined
 endif
-CORE := src/systeme.c src/machine.c src/bootrom.c src/cpu/m6809.c src/video/ef9365.c src/audio/ay8910.c src/io/pia6821.c src/io/keyboard.c src/io/acia6850.c src/storage/tape.c src/storage/disk.c src/storage/state.c src/io/net.c src/io/modem.c src/io/wifi.c src/io/picowifi/pont.c src/io/picowifi/at_modem.c src/io/printer.c src/io/png.c src/io/wd1770.c src/debug/disasm.c src/debug/debug.c src/config.c src/ui/menu.c build/moniteur.c
+CORE := src/systeme.c src/machine.c src/bootrom.c src/cpu/m6809.c src/video/ef9365.c src/audio/ay8910.c src/io/pia6821.c src/io/keyboard.c src/io/acia6850.c src/storage/tape.c src/storage/disk.c src/storage/state.c src/io/net.c src/io/modem.c src/io/wifi.c src/io/picowifi/pont.c src/io/picowifi/at_modem.c src/io/printer.c src/io/png.c src/io/wd1770.c src/debug/disasm.c src/debug/debug.c src/config.c src/ui/menu.c build/moniteur.c build/charset.c
 APP := src/main.c
 ifeq ($(SDL2),1)
 APP += src/frontend_sdl.c src/pads_sdl.c
@@ -40,6 +40,14 @@ rom/moniteur.bin: rom/moniteur.asm $(wildcard rom/*.inc) build/asm6809
 	build/asm6809 rom/moniteur.asm $@ build/moniteur.lst
 build/moniteur.c: rom/moniteur.bin
 	{ echo '#include "squale.h"'; echo 'const uint8_t open_rom[0x2000] = {'; od -An -v -tx1 $< | sed 's/\([0-9a-f][0-9a-f]\)/0x\1,/g'; echo '};'; } > $@
+# caractères libres de l'EF9365, 480 octets, eux aussi mis dans le programme
+build/caracteres: tools/caracteres.c
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ $<
+rom/charset_libre.rom: rom/caracteres.txt build/caracteres
+	build/caracteres $< $@
+build/charset.c: rom/charset_libre.rom
+	{ echo '#include "ef9365.h"'; echo 'const uint8_t open_charset[EF_CHARSET] = {'; od -An -v -tx1 $< | sed 's/\([0-9a-f][0-9a-f]\)/0x\1,/g'; echo '};'; } > $@
 cartouches/terminal.rom: tools/terminal.c
 	@mkdir -p cartouches build
 	$(CC) $(CFLAGS) -o build/terminal $<
@@ -278,7 +286,7 @@ dist: phosquale dos cartouches/invasion.rom
 # exécutable pour Windows, d'un seul fichier : make windows WINSDL=dossier x86_64-w64-mingw32 de SDL2-devel
 WINCC ?= x86_64-w64-mingw32-gcc
 WINDRES ?= x86_64-w64-mingw32-windres
-windows: build/moniteur.c
+windows: build/moniteur.c build/charset.c
 	@mkdir -p build/windows
 	$(WINDRES) -Ipaquet paquet/windows.rc build/windows/manifeste.o
 	$(WINCC) -O2 -std=gnu11 -D__USE_MINGW_ANSI_STDIO=1 -Wall -Wextra -Iinclude -I$(WINSDL)/include/SDL2 -DHAVE_SDL2 -s -static -o build/windows/phosquale.exe $(CORE) $(APP) build/windows/manifeste.o $(WINSDL)/lib/libSDL2.a -lws2_32 -lpthread -lm -ldinput8 -ldxguid -ldxerr8 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lshell32 -lsetupapi -lversion -luuid
@@ -314,5 +322,5 @@ dist-squale: phosquale dos supports cartouches/invasion.rom rom/moniteur.bin
 	python3 paquet/couverture.py $D/couvertures/sqdos.png SQDOS "Free FLEX-compatible DOS" paquet/images/sqdos.jpg paquet/images/squale.png 8 204
 	python3 paquet/couverture.py $D/couvertures/sqlmon.png SQLMON "Free monitor ROM" paquet/images/sqlmon.jpg paquet/images/squale.png 14 80
 clean:
-	rm -rf build phosquale rom/moniteur.bin
+	rm -rf build phosquale rom/moniteur.bin rom/charset_libre.rom
 -include $(shell find build -name '*.d' 2>/dev/null)

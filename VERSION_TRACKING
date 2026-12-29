@@ -54,3 +54,4 @@
 0.35.0  2026-12-29  Poker : vidéo-poker porté du Neo6502, en cartouche, cassette et disquette
 0.35.1  2026-12-29  Poker : cartes redessinées pour le Squale, lisibles
 0.36.0  2026-12-29  Carte Wi-Fi picowifi2ext, option --wifi
+0.37.0  2026-12-30  Caractères libres pour l'EF9365, option --charset libre

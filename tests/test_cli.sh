@@ -19,6 +19,7 @@ ok "moniteur libre, titre affiché" [ "$(cksum < "$T/l.ppm")" != "$(cksum < "$T/
 ko "ROM absente" "$P" -n -r "$T/rien"
 head -c 100 /dev/zero > "$T/court"
 ko "ROM trop courte" "$P" -n -r "$T/court"
+ok "caractères libres" "$P" -n --boot-rom -f 5 --charset libre
 ko "caractères trop courts" "$P" -n --charset "$T/court"
 head -c 65537 /dev/zero > "$T/long"
 ko "cartouche trop longue" "$P" -n -c "$T/long"

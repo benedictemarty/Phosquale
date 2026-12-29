@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.36.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.37.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -34,7 +34,9 @@ Aucune ROM n'est à télécharger : **SQLMON**, un moniteur libre écrit pour ce
 | `charset_ef9365.rom` | caractères de l'EF9365 | 480 | `8d3053be` |
 
 Les deux sont sur https://hxc2001.pages-perso.free.fr/Squale/ ; la diffusion du moniteur y est autorisée par son auteur, Didier Cugy.
-Les caractères sont cherchés dans `roms/` et dans le dossier courant, puis à côté du programme et dans son dossier `roms/`. Sans eux, un dessin de remplacement est utilisé.
+Les caractères sont cherchés dans `roms/` et dans le dossier courant, puis à côté du programme et dans son dossier `roms/`. Sans eux, le programme prend ses propres caractères, libres (EUPL-1.2).
+
+Ces **caractères libres** sont dessinés dans `rom/caracteres.txt`, un fichier de texte facile à modifier ; `make` en tire `rom/charset_libre.rom`, 480 octets au même format que `charset_ef9365.rom`. Le dessin n'est pas celui de la puce : pour une image identique à celle d'un vrai Squale, il faut le fichier d'origine. `--charset libre` les choisit même si l'original est présent.
 
 ## SQLMON, le moniteur libre
 
@@ -187,5 +189,5 @@ comme dans les images de FLEX) et `.imd` (ImageDisk). Un `.dsk` ou un `.imd` dé
 
 EUPL-1.2, SQLMON compris. Le schéma et les relevés du matériel sont de Jean-François Del Nero (https://github.com/jfdelnero/Apollo_7_Squale). La matrice du
 clavier et les commandes de l'EF9365 viennent de la lecture des pilotes de MAME (Miodrag Milanovic, Jean-François Del Nero, BSD-3-Clause),
-dont aucun code n'est repris. `include/font5x7.h` vient de Phosphoric, ainsi que `include/font.h`, la police du menu : unscii-8 de Viznut (domaine public),
+dont aucun code n'est repris. Les caractères libres de l'EF9365 (`rom/caracteres.txt`) partent de la police 5 x 7 de Phosphoric, d'où vient aussi `include/font.h`, la police du menu : unscii-8 de Viznut (domaine public),
 icônes sous licence zlib.

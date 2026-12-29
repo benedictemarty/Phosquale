@@ -17,7 +17,7 @@ static void usage(void)
          "Usage : phosquale [options]\n"
          "  -r, --rom FICHIER       moniteur, 4 ou 8 Kio, ou « libre » (défaut : roms/sqmon_2r1.bin, sinon le moniteur libre)\n"
          "      --boot-rom          ROM d'amorçage maison, pour cartouches seulement\n"
-         "      --charset FICHIER   caractères de l'EF9365, 480 octets (défaut : charset_ef9365.rom, cherché dans roms/, ici et à côté du programme)\n"
+         "      --charset FICHIER   caractères de l'EF9365, 480 octets, ou libre (défaut : charset_ef9365.rom, cherché dans roms/, ici et à côté du programme)\n"
          "  -c, --cart FICHIER      cartouche, 64 Kio au plus\n"
          "  -t, --tape FICHIER      cassette .wav ; taper E, sa lecture part seule\n"
          "      --turbo-tape        accélère pendant la lecture de la cassette\n"
@@ -148,8 +148,8 @@ int main(int argc, char **argv)
     if (c.wifi) squale_plug_wifi(m, wifi_open());
     if (rom && !media_set_rom(m, rom)) { fprintf(stderr, "ROM refusée (4 ou 8 Kio attendus) : %s\n", rom); goto out; }
     if (!rom && !boot) media_set_rom(m, NULL);
-    if (charset && !squale_load_charset(m, charset)) { fprintf(stderr, "Jeu de caractères refusé (480 octets attendus) : %s\n", charset); goto out; }
-    if (!charset && !find_charset(m)) fputs("Caractères de l'EF9365 absents : dessin de remplacement. Mettre " CHARSET " (480 octets) à côté du programme pour les avoir\n", stderr);
+    if (charset && strcmp(charset, "libre") && !squale_load_charset(m, charset)) { fprintf(stderr, "Jeu de caractères refusé (480 octets attendus) : %s\n", charset); goto out; }
+    if (!charset && !find_charset(m)) fputs("Caractères de l'EF9365 absents : caractères libres. Mettre " CHARSET " (480 octets) à côté du programme pour les avoir\n", stderr);
     if (cart && !squale_load_cart(m, cart)) { fprintf(stderr, "Cartouche refusée (64 Kio au plus) : %s\n", cart); goto out; }
     if (tape && !squale_load_tape(m, tape)) { fprintf(stderr, "Cassette refusée (WAV, 8 ou 16 bits attendu) : %s\n", tape); goto out; }
     for (int i = 0; i < 2; i++) {

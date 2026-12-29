@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 #include "ef9365.h"
-#include "font5x7.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -267,10 +266,4 @@ void ef_write(ef9365_t *e, int r, uint8_t v)
     else if (r < R_XLP) e->reg[r] = v;
 }
 
-void ef_builtin_charset(ef9365_t *e)
-{
-    memset(e->charset, 0, sizeof e->charset);
-    for (int c = 0; c < 95; c++)
-        for (int bit = 0; bit < 35; bit++)
-            if (font5x7[c][bit / 5] & (0x10 >> bit % 5)) e->charset[c * 5 + (bit >> 3)] |= (uint8_t)(0x80 >> (bit & 7));
-}
+void ef_builtin_charset(ef9365_t *e) { memcpy(e->charset, open_charset, sizeof e->charset); }
