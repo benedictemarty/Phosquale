@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.32.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.33.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -38,7 +38,7 @@ Sans les caractères, un dessin de remplacement est utilisé.
 
 ## SQLMON, le moniteur libre
 
-SQLMON 2026.7 rend les mêmes services que le SQMON V2R1 : démarrage sur cartouche ou disquette, commandes, texte, tracés, disquettes, cassette, modem, imprimante, musique.
+SQLMON 2026.8 rend les mêmes services que le SQMON V2R1 : démarrage sur cartouche ou disquette, commandes, texte, tracés, disquettes, cassette, modem, imprimante, musique.
 Il a été écrit d'après une description du comportement de l'original (`rom/SPEC.md`), sans voir son code : méthode dans `docs/adr/0002-moniteur-libre.md`.
 SBASIC, Squash, FLEX, Forth-83 et le flocon de __sam__ tournent dessus dans l'émulateur. **Il n'a jamais été essayé sur un vrai Squale.**
 

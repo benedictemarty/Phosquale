@@ -326,7 +326,7 @@ static void e_dessins(void)                                   /* à faire avant 
 static void e_texte(void)
 {
     demarre();
-    V(!strcmp(lis(1), "SQLMON 2026.7 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
+    V(!strcmp(lis(1), "SQLMON 2026.8 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
     V(lis(2)[0] == '*', "invite");
     V(point(0, 0) == FOND && point(255, 255) == FOND && point(255, 0) == FOND, "bords");
     regs(0x42, 0x24, 0x9999);
@@ -911,7 +911,17 @@ static void e_vitesse(void)
     }
     for (int i = 1; i <= 125; i++) { if ((t = graphe(0x33, 5, 128, 128, 3600, 128 + i, 128)) > ce) ce = t; if ((t = graphe(0x33, 5, 128, 128, -3600, 128 - i * 5 / 8, 128 + i * 5 / 8)) > ce) ce = t; }
     V(pt <= 360 && sg <= 480 && ce <= 45000, "point %ld cycles, segment %ld, cercle %ld", pt, sg, ce);
-    if (seul) printf("point %ld, segment court %ld, cercle %ld\n", pt, sg, ce);
+    /* motifs : 1 et 100 traits, en tous sens */
+    long mo[2];
+    for (int k = 0; k < 2; k++) {
+        int n = k ? 100 : 1; mo[k] = 0;
+        for (int i = 0; i < 50; i++) {
+            for (int j = 0; j < 3 * n; j++) m->ram[TAMPON + j] = (uint8_t)(j % 3 ? '0' + rand() % 4 : 'A' + rand() % 8);
+            repos(); if ((t = graphe(0x36, 4, rand() & 255, rand() & 255, TAMPON, 3 * n)) > mo[k]) mo[k] = t;
+        }
+    }
+    V(mo[0] <= 660 && mo[1] <= 11000, "motif d'un trait : %ld cycles, de cent : %ld", mo[0], mo[1]);
+    if (seul) printf("point %ld, segment court %ld, cercle %ld, motif d'un trait %ld, de cent %ld\n", pt, sg, ce, mo[0], mo[1]);
 }
 static void e_arcs(void)
 {
@@ -968,18 +978,38 @@ static void e_texte_graphique(void)
     /* motif */
     g_debut(); couleur(5); graphe(0x2D, 2, 9, 8);
     static const int sx[] = {1, 1, 0, -1, 0, 1, -1, -1}, sy[] = {0, 1, 1, 1, -1, -1, 0, -1};
-    for (int essai = 0; essai < 60; essai++) {
-        char s[400]; int n = 3 * (1 + rand() % 120), x = coord(essai % 5 == 0), y = coord(essai % 5 == 0), x0 = x, y0 = y, large = essai % 3 == 2;
+    for (int essai = 0; essai < 240; essai++) {
+        if (essai % 40 == 39) { regs(2, 0, 0); swi(0x20, 0, 200000); memset(G, NOIR, sizeof G); }
+        gt = essai / 60; regs(gt, 0, 0); swi(0x25, 0, 60000);
+        static char s[4000]; int n = 3 * (1 + rand() % (essai % 8 == 7 ? 1300 : 120)), x = coord(essai % 5 == 0), y = coord(essai % 5 == 0), x0 = x, y0 = y, large = essai % 3 == 2;
         for (int i = 0; i < n; i += 3) { s[i] = (char)((large && rand() % 2 ? 'a' : 'A') + rand() % (large ? 26 : 8)); s[i + 1] = (char)('0' + rand() % (large ? 10 : 4)); s[i + 2] = (char)('0' + rand() % (large ? 10 : 4)); }
         if (essai == 0) { strcpy(s, "A03C30G03E30B12H11"); n = 18; x0 = x = 100; y0 = y = 100; }
         memcpy(m->ram + TAMPON, s, (size_t)n);
         int nn = n + essai % 3;
         m->ram[TAMPON + n] = 'A'; m->ram[TAMPON + n + 1] = '3';
         couleur(essai % 14);
+        int plume_avant = m->gdp.reg[1];
         graphe(0x36, 4, x, y, TAMPON, nn);
+        repos(); V(m->gdp.reg[1] == plume_avant, "motif : CTRL1 = %02X", m->gdp.reg[1]);
         for (int i = 0; i + 2 < n; i += 3) { int k = (s[i] - 'A') & 7, u = x + sx[k] * (s[i + 2] & 3), v = y + sy[k] * (s[i + 1] & 3); g_segment(x, y, u, v); x = u; y = v; }
         if (!g_compare("motif %d depuis (%d, %d)", essai, x0, y0)) break;
         courant_est(x, y, "36");
+    }
+    gt = 0; regs(0, 0, 0); swi(0x25, 0, 60000);
+    /* très loin : rien à voir, même là où les 12 bits de la puce retombent sur l'écran */
+    static const int loin[][2] = {{4096 + 100, 50}, {100, 4096 + 50}, {-4096 + 100, -4096 + 50}, {8192 + 200, 200}, {-32768, 0}, {32767, 100}};
+    for (int i = 0; i < 6; i++) {
+        memcpy(m->ram + TAMPON, "B33D33F33H33B33A03C30", 21); graphe(0x36, 4, loin[i][0], loin[i][1], TAMPON, 21);
+        g_compare("motif lointain (%d, %d)", loin[i][0], loin[i][1]); courant_est((int16_t)(loin[i][0] + 6), loin[i][1] + 6, "36, lointain");
+    }
+    /* longue ligne droite : les blocs se suivent sans trou, l'aller part de loin et traverse l'écran */
+    for (int essai = 0; essai < 8; essai++) {
+        int k = essai, n = 1200, x = 128 - 700 * sx[k], y = 128 - 700 * sy[k];
+        regs(2, 0, 0); swi(0x20, 0, 200000); memset(G, NOIR, sizeof G); couleur(1 + essai);
+        for (int i = 0; i < n; i += 3) { m->ram[TAMPON + i] = (uint8_t)('A' + k); m->ram[TAMPON + i + 1] = m->ram[TAMPON + i + 2] = '3'; }
+        graphe(0x36, 4, x, y, TAMPON, n);
+        g_segment(x, y, x + n * sx[k], y + n * sy[k]);
+        g_compare("motif droit, direction %d", k); courant_est(x + n * sx[k], y + n * sy[k], "36, droit");
     }
     g_debut(); couleur(5);                                    /* d'abord |dy|, ensuite |dx| */
     static const struct { const char *s; int n, dx, dy; } motifs[] = {{"A03", 3, 3, 0}, {"A30", 3, 0, 0}, {"B12", 3, 2, 1}, {"I03", 3, 3, 0}, {"a47", 3, 3, 0}, {"C30A0", 5, 0, 3}, {"A0", 2, -1, 0}};
@@ -1277,7 +1307,7 @@ static void e_commandes(void)
     /* R, touche tenue */
     m->ram[0xEFE0] = 5; m->ram[0x4001] = 9;
     squale_type(m, "r"); images(9); for (int i = 0; i < 4 && m->type[m->type_pos]; i++) images(1); key_set(m, 1, 3, true); m->type[0] = 0; m->type_pos = 0; images(150);
-    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.7 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
+    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.8 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
     key_set(m, 1, 3, false); images(5);
     tape_("d"); images(20); V(ecran_dit("Disquette illisible"), "D sans carte"); V(lis(4)[0] == '*', "D : invite");
 }

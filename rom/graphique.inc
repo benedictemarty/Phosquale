@@ -997,49 +997,85 @@ gtexte  lda     crayon
         rts
 
 * SWI 36 : motif, lettre modulo 8 et chiffres modulo 4. L'arrivée devient le point courant.
+* Un trait est un vecteur court de l'EF9365, qui a les mêmes directions. La puce tient la position, sur 12 bits, et coupe ce
+* qui dépasse : écran non cyclique. Par blocs de 85 traits, soit 255 points au plus : un bloc qui part à plus de 256 points de
+* l'écran ne peut pas se voir, il est suivi plume levée.
 gmotif  pshs    u
         jsr     gdepl
         ldu     4,x
-        ldx     6,x
-.trait  cmpx    #3
-        blo     .fin
-        jsr     depart
+        ldd     6,x
+.bloc   subd    #3
+        lblo    .fin
+        std     pt              ; octets restants après le premier trait
+        cmpd    #252
+        bls     .court
+        ldd     #252
+.court  leay    d,u
+        sty     sn              ; un trait commence au plus tard à cette adresse
+        lda     crayon
+        jsr     teinte          ; la puce est prête : le répartiteur, ou le bloc d'avant, l'a attendue
+        ldd     px
+        std     EFX
+        ldd     py
+        std     EFY
+        ldb     EFCTRL1
+        stb     sm
+        andb    #$F7
+        lda     px
+        ora     py
+        beq     .plume
+        lda     px
+        jsr     gtexte.loin
+        bcc     .leve
+        lda     py
+        jsr     gtexte.loin
+        bcs     .plume
+.leve   andb    #$FE
+.plume  stb     EFCTRL1
+.trait  ldd     1,u             ; commande : 1, dx, dy, direction
+        anda    #3
+        sta     nn
+        aslb
+        aslb
+        andb    #$0C
+        orb     nn
+        aslb
+        aslb
+        aslb
+        stb     nn
         ldb     ,u
         decb                    ; A = $41 : direction 0
         andb    #7
-        leax    -3,x
-        pshs    x
-        ldx     #directions
-        abx
-        lda     ,x              ; sens de x dans les bits 7-6, de y dans les bits 5-4 : 01 plus, 11 moins
-        ldb     2,u             ; second chiffre : en x
-        ldx     #px
-        bsr     .bouge
-        lsla
-        lsla
-        ldb     1,u             ; premier chiffre : en y
-        ldx     #py
-        bsr     .bouge
-        jsr     trace
-        puls    x
+        orb     nn
+        orb     #$80
+.pret   lda     EFCMD
+        bita    #4
+        beq     .pret
+        stb     EFCMD
         leau    3,u
-        bra     .trait
+        cmpu    sn
+        bls     .trait
+        jsr     attend
+        lda     sm
+        sta     EFCTRL1
+        ldd     EFX             ; ajoute au point courant le chemin fait par la puce, modulo 4096
+        subd    px
+        anda    #15
+        eora    #8
+        suba    #8
+        addd    px
+        std     px
+        ldd     EFY
+        subd    py
+        anda    #15
+        eora    #8
+        suba    #8
+        addd    py
+        std     py
+        ldd     pt
+        subd    #252
+        lbhi    .bloc
 .fin    puls    u,pc
-* Ajoute à X le chiffre B, selon les bits 7-6 de A. Garde A.
-.bouge  bita    #$40
-        beq     .reste
-        pshs    a
-        andb    #3
-        sex
-        tst     ,s
-        bpl     .plus
-        negb
-        sex
-.plus   addd    ,x
-        std     ,x
-        puls    a
-.reste  rts
-directions fcb  $40,$50,$10,$D0,$30,$70,$C0,$F0
 
 * SWI 30 : crayon
 gcrayon bsr     .mesure
