@@ -140,8 +140,8 @@ static bool pareil(void)
 /* points faux de la carte c, coin haut gauche en x, y */
 static int fausse(int c, int x, int y)
 {
-    static const char l[] = ".#RBJCx";
-    static const int k[] = {0, 7, 3, 6, 1, 4, TABLE};
+    static const char l[] = ".#RBJCVx";
+    static const int k[] = {0, 7, 3, 6, 1, 4, 5, TABLE};
     int n = 0;
     for (int j = 0; j < 88; j++) for (int i = 0; i < 48; i++) n += point(x + i, y - j) != k[strchr(l, dessin[c][j][i]) - l];
     return n;
@@ -181,6 +181,22 @@ static void lit_cartes(const char *nom)
     CHECK_EQ(n, 52); CHECK_EQ(y, 88);
 }
 
+/* une carte se lit : autant de signes que son rang, et la même tête en bas */
+static int tache(char v[88][48], int x, int y) { if (x < 10 || x > 37 || y < 1 || y > 86 || !v[y][x]) return 0; v[y][x] = 0; int n = 1; for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) n += tache(v, x + i, y + j); return n; }
+static void lisibles(void)
+{
+    for (int c = 0; c <= DOS; c++) {
+        int r = c % 13, k = 0, faux = 0;
+        for (int y = 0; y < 88; y++) for (int x = 0; x < 48; x++) faux += dessin[c][y][x] != dessin[c][87 - y][47 - x];
+        if (c == DOS || r > 9) CHECK_EQ(faux, 0);
+        if (c == DOS || r > 9) continue;
+        char v[88][48];
+        for (int y = 0; y < 88; y++) for (int x = 0; x < 48; x++) v[y][x] = dessin[c][y][x] != '.';
+        for (int y = 1; y < 87; y++) for (int x = 10; x < 38; x++) k += tache(v, x, y) > 0;
+        CHECK_EQ(k, r + 1);
+    }
+    for (int r = 0; r < 13; r++) CHECK(memcmp(dessin[r], dessin[39 + r], sizeof dessin[r]) && memcmp(dessin[13 + r], dessin[26 + r], sizeof dessin[r]));
+}
 static void moteur(bool tout)
 {
     for (int k = 0; k < 40; k++) {                          /* hasard et mélange */
@@ -272,7 +288,7 @@ static void support(const char *nom, const char *rom, const char *bande, const c
     for (; i < 20000 && (memcmp(m->ram + 0xC100, jeu, nj) || memcmp(m->ram + 0x4000, donnees, nd)); i++) { type_tick(m); images(1); }
     CHECK(i < 20000);
     images(100); calme();
-    CHECK_EQ(fausse(9, 184, 190), 0);
+    CHECK_EQ(fausse(9, 184, 190), 6);
     touche(' '); CHECK_EQ(o2("credit"), 20);
     touche('M'); touche('D'); CHECK_EQ(o("etat"), ECART); CHECK_EQ(o2("credit"), 19);
     for (int k = 0; k < 5; k++) CHECK_EQ(fausse(m->ram[S("main") + (unsigned)k], 2 + 51 * k, 158), 0);
@@ -314,7 +330,8 @@ int main(int argc, char **argv)
     demarre(argv[1]);
     capture("titre");
     static const int ev[5] = {0, 25, 37, 49, 9};
-    CHECK_EQ(fausse(ev[4], 184, 190), 0);
+    CHECK_EQ(fausse(ev[4], 184, 190), 6);                   /* posée sur sa voisine : pas de coins verts à gauche */
+    for (int i = 0; i < 5; i++) for (int y = 105; y < 189; y++) CHECK_EQ(point(24 + 40 * i, y), 7);   /* un bord noir entre les cartes */
     for (int i = 0; i < 4; i++) { int n = 0; for (int y = 105; y < 189; y++) for (int x = 2; x < 38; x++) n += point(24 + 40 * i + x, y) == TABLE; CHECK_EQ(n, 0); }
     CHECK(compte(0, 255, 203, 255, 1) > 800);
     int fr = compte(0, 255, 0, 100, 0);
@@ -392,6 +409,7 @@ int main(int argc, char **argv)
     key_set(m, 2, 1, true); images(30); CHECK(m->cpu.pc < 0xF000);
     key_set(m, 2, 1, false); images(60); CHECK(m->cpu.pc >= 0xF000 || m->cpu.pc < 0xC100);
 
+    lisibles();
     toutes_cartes();
     moteur(tout);
     squale_free(m);

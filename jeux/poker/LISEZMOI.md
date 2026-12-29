@@ -5,7 +5,7 @@ Vidéo-poker à un joueur pour le Squale, en français et en anglais. Portage de
 | Support | Lancer dans l'émulateur | Fichier | Sur un Squale |
 |---|---|---|---|
 | Cartouche | `make poker` | `cartouches/poker.rom` | démarre seule |
-| Cassette | `make poker-cassette` | `cassettes/poker.wav`, 5 min 54 s | `E` à l'invite `*`, puis lecture |
+| Cassette | `make poker-cassette` | `cassettes/poker.wav`, 5 min 24 s | `E` à l'invite `*`, puis lecture |
 | Disquette | `make poker-disquette` | `disquettes/poker.imd`, simple densité | démarre seule, ou `D` |
 | SQDOS | `POKER` sur une disquette qui contient `build/POKER.CMD` | `build/POKER.CMD` | |
 
@@ -31,7 +31,8 @@ Vidéo-poker à un joueur pour le Squale, en français et en anglais. Portage de
 
 ## Ce qui change par rapport au Neo6502
 
-- Écran de 256 x 256 au lieu de 320 x 240 : cartes de 48 x 88 au lieu de 56 x 80, textes de l'aide raccourcis, couleurs du Squale.
+- Écran de 256 x 256 au lieu de 320 x 240 : textes de l'aide raccourcis, couleurs du Squale.
+- Cartes de 48 x 88 points, redessinées pour le Squale : celles de l'original, réduites, étaient illisibles.
 - Les cartes se referment par le haut et le bas, puis les nouvelles se dessinent ; cinq figures prennent moins d'une seconde.
 - Une touche arrête le clignotement de la ligne gagnante, et compte.
 - Le crédit s'arrête à 65 535 ; il repartait de zéro au-delà.
@@ -41,8 +42,8 @@ Vidéo-poker à un joueur pour le Squale, en français et en anglais. Portage de
 ## Fichiers
 
 - `poker.asm` : le jeu, en $C100 ; `textes.asm` : les textes des deux langues ; `disquette.asm` : le lanceur de la disquette.
-- `cartes.txt` : les 53 cartes, un caractère par point, à retoucher à la main si l'on veut. `tools/cartes.c` en fait des traits pour l'EF9365, chargés en $4000 (30 914 octets).
-- `cartes.py` : refait `cartes.txt` depuis les dessins d'origine.
+- `cartes.txt` : les 53 cartes, un caractère par point, à retoucher à la main si l'on veut. `tools/cartes.c` en fait des traits pour l'EF9365, sans le liseré, que le jeu trace lui-même, chargés en $4000 (27 557 octets).
+- `cartes.py` : contient le dessin des figures et des signes, et refait `cartes.txt`.
 - `tests/test_poker.c` : moteur comparé à un modèle en C, cartes comparées à `cartes.txt` point par point, parties au clavier, cassette et disquettes. `make test_poker TOUT=TOUT` essaie les 2 598 960 mains.
 
 Pas encore essayé sur un vrai Squale.
@@ -50,4 +51,4 @@ Pas encore essayé sur un vrai Squale.
 ## Crédits
 
 - Jeu d'origine : Bénédicte Marty, 2026, d'après ASN Diffusion, 1983. Licence EUPL-1.2.
-- Cartes : « English pattern playing cards deck » et « Atlas deck card back blue and brown » de Dmitry Fomin, Wikimedia Commons, domaine public (CC0 1.0). Rangs et signes des coins redessinés.
+- Cartes : dessins propres à cette version, même licence.

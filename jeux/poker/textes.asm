@@ -259,8 +259,8 @@ hf4
         FCC "  256 x 256 points, 16 couleurs.",0
         FCB 0
         FCC "CARTES",0
-        FCC "  Dessins de Dmitry Fomin (CC0),",0
-        FCC "  Wikimedia Commons.",0
+        FCC "  Dessinees point par point",0
+        FCC "  pour le Squale.",0
         FCB 0
         FCC "D'apres Poker pour Neo6502.",0
         FCB $FF
@@ -276,8 +276,8 @@ he4
         FCC "  256 x 256 dots, 16 colours.",0
         FCB 0
         FCC "CARDS",0
-        FCC "  Artwork by Dmitry Fomin (CC0),",0
-        FCC "  Wikimedia Commons.",0
+        FCC "  Drawn dot by dot",0
+        FCC "  for the Squale.",0
         FCB 0
         FCC "Based on Poker for the Neo6502.",0
         FCB $FF

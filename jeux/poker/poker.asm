@@ -1,6 +1,6 @@
 ; SPDX-License-Identifier: EUPL-1.2
 ; Poker pour le Squale : vidéo-poker à un joueur, d'après Poker pour Neo6502 de Bénédicte Marty, lui-même d'après celui d'ASN Diffusion pour Oric 1 (1983).
-; Même moteur que l'original : même hasard à graine égale, même mélange, mêmes gains. Cartes de Dmitry Fomin (CC0), voir cartes.txt.
+; Même moteur que l'original : même hasard à graine égale, même mélange, mêmes gains. Cartes redessinées pour le Squale, voir cartes.txt.
 
         INCLUDE "../../build/cartes.inc"
 EF      EQU $F000               ; EF9365 : état et commande
@@ -29,6 +29,7 @@ BLANC   EQU $40
 JAUNE   EQU $41
 ROUGE   EQU $43
 CYAN    EQU $44
+VERT    EQU $45
 BLEU    EQU $46
 NOIR    EQU $47
 TABLE   EQU $4D                 ; vert sombre
@@ -92,6 +93,7 @@ retour  RMB 1                   ; bit de retour de trame, pour garder le rythme 
 sadr    RMB 2                   ; son en cours
 sduree  RMB 1
 chif    RMB 6
+eventail RMB 1                  ; non nul : carte posée sur sa voisine de gauche
 fin_p0
 
 ; ---------- chargement : le moniteur n'a lu que 256 octets ----------
@@ -170,6 +172,7 @@ titre   LDS #$BF00
         STA py
         LDX #evente
         LDB rang
+        STB eventail
         LDA B,X
         JSR carte
         LDA px
@@ -179,6 +182,7 @@ titre   LDS #$BF00
         LDA rang
         CMPA #5
         BNE .carte
+        CLR eventail
 .textes LDD #0*256+100          ; de 0 à 99
         STD px
         LDD #255*256+100
@@ -1230,32 +1234,49 @@ i_gain  LDD #10*256+80
 i_rien  RTS
 
 ; ---------- cartes ----------
-; carte A, coin haut gauche en px, py : un fond blanc, puis ses traits
+; carte A, coin haut gauche en px, py : un pavé noir, le blanc par-dessus, les coins, puis ses traits
 carte   ASLA
         LDX #CARTES
         LDX A,X
-        LDY #teintes
+        PSHS X
         JSR attente
         CLR XH
-        LDA #$CB                ; deux pavés de 48 x 44
-        STA CSIZE
-        LDA #BLANC
-        STA REG1
-        LDA px
-        STA XL
-        LDA py
-        SUBA #43
-        STA YL
-        LDA #$0B
-        STA EF
+        LDX #paves
+.pave   LDA ,X+                 ; taille, 0 termine ; puis couleur, coin bas gauche
+        BEQ .coins
         JSR attente
-        LDA px
-        STA XL
-        LDA py
-        SUBA #87
-        STA YL
+        STA CSIZE
+        LDD ,X++
+        STA REG1
+        ADDB px
+        STB XL
+        LDB py
+        SUBB ,X+
+        STB YL
         LDA #$0B
         STA EF
+        BRA .pave
+.coins  JSR attente
+        LDA #TABLE
+        STA REG1
+.coin   LDD ,X++                ; x + 1, distance au haut ; 0 termine
+        BEQ .faits
+        DECA
+        TST eventail            ; sur la carte voisine : pas de coins à gauche
+        BEQ .c
+        CMPA #2
+        BLO .coin
+.c      ADDA px
+        NEGB
+        ADDB py
+        JSR attente
+        STA XL
+        STB YL
+        LDA #$80                ; un point
+        STA EF
+        BRA .coin
+.faits  PULS X
+        LDY #teintes
         LDA #88
         STA lignes
 .ligne  JSR tic
@@ -1295,7 +1316,11 @@ carte   ASLA
 .fin    DEC lignes
         BNE .ligne
         RTS
-teintes FCB BLANC,NOIR,ROUGE,BLEU,JAUNE,CYAN,TABLE
+teintes FCB BLANC,NOIR,ROUGE,BLEU,JAUNE,CYAN,VERT
+; 48 x 88 en noir, puis 46 x 86 en blanc, par pavés de 44 x 44 qui se recouvrent
+paves   FCB $CB,NOIR,0,43,$CB,NOIR,0,87
+        FCB $BB,BLANC,1,44,$BB,BLANC,3,44,$BB,BLANC,1,86,$BB,BLANC,3,86,0
+        FCB 1,0,2,0,1,1,47,0,48,0,48,1,1,87,2,87,1,86,47,87,48,87,48,86,0,0
 evente  FCB 0,25,37,49,9        ; as de pique, roi de coeur, dame de carreau, valet de trèfle, dix de pique
 
 ; ---------- affichage ----------

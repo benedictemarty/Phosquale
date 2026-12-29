@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 /* cartes SORTIE.bin SORTIE.inc CARTES.txt : range les 53 cartes du poker pour l'EF9365.
  * Entrée : « carte NOM », puis 88 lignes de 48 points ; « ; » en tête : commentaire. Sortie : 53 adresses, puis chaque carte ligne par ligne depuis le haut,
- * un octet par trait : couleur dans les trois bits forts, longueur dans les cinq faibles ; 0 finit la ligne. Le blanc (couleur 0) ne se trace pas : le jeu peint d'abord la carte en blanc.
+ * un octet par trait : couleur dans les trois bits forts, longueur dans les cinq faibles ; 0 finit la ligne. Le blanc (couleur 0) ne se trace pas.
+ * Le liseré noir et les coins, les mêmes partout, sont vérifiés mais pas rangés : le jeu les trace lui-même.
  * Le .inc donne CARTES, l'adresse, et CARTEF, la fin. */
 #include <stdio.h>
 #include <string.h>
 
 enum { L = 48, H = 88, N = 53, ADR = 0x4000, FIN = 0xBE00, LONG = 31 };
-static const char couleurs[] = ".#RBJCx";
+static const char couleurs[] = ".#RBJCVx";              /* x : la table, dans les coins seulement */
 static unsigned char z[FIN - ADR + 2 * L];
 
 int main(int argc, char **argv)
@@ -30,6 +31,12 @@ int main(int argc, char **argv)
             continue;
         }
         if (y == H || strlen(s) != L || strspn(s, couleurs) != L) { fprintf(stderr, "%s:%d : il faut %d lignes de %d points parmi %s\n", argv[3], no, H, L, couleurs); return 1; }
+        for (int x = 0; x < L; x++) {
+            int h = y < H - 1 - y ? y : H - 1 - y, g = x < L - 1 - x ? x : L - 1 - x;
+            char bord = g + h < 2 && (!g || !h) ? 'x' : !g || !h ? '#' : 0;
+            if (bord ? s[x] != bord : s[x] == 'x') { fprintf(stderr, "%s:%d : liseré ou coin incorrect, point %d\n", argv[3], no, x + 1); return 1; }
+            if (bord) s[x] = '.';
+        }
         int fin = L;
         while (fin && s[fin - 1] == '.') fin--;
         for (int x = 0, l; x < fin; x += l) {
