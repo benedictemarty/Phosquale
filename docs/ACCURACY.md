@@ -53,8 +53,15 @@
 
 - Image de 312 lignes, dont 256 visibles : confirmé par la notice. MAME place le retour de trame à la ligne 250.
 - Durées de l'EF9365 : celles de la notice, arrêts pendant l'affichage et le rafraîchissement compris ; jamais mesurées sur une vraie puce.
-  L'image, elle, change d'un coup au début de la commande. MAME trace environ deux fois plus vite : les animations y avancent autrement.
-- Bits 2 et 3 de CTRL1 : rôles confirmés par la notice. L'écriture rapide (bit 2) est sans effet ici.
+  Les points s'écrivent un par un, X et Y avancent avec eux, dans la couleur que REG1 contient à cet instant ; MAME et Phosquale avant 0.30.0 tracent tout d'un coup.
+  Effacement et remplissage suivent le balayage : changer la couleur en route fait des bandes. Déduit de la notice, qui décrit une puce sans couleur, et de la
+  note NA-035A, où le registre de couleur alimente directement la mémoire ; jamais vu sur un vrai Squale.
+  Supposés : l'ordre des points d'un caractère, par colonnes, en montant puis en descendant ; une commande donnée trop tôt, que la notice interdit, termine
+  d'un coup le tracé en cours.
+  À observer sur un vrai Squale : le moniteur V2R1 change parfois la couleur avant la fin d'un caractère tracé dans la couleur du fond ; quand l'affichage
+  retarde la puce, ses derniers points prennent la couleur suivante. Vu dans 22 des 600 suites tirées au hasard de `make comparaison` ; SQLMON attend toujours.
+- Confirmés par la notice : avance de 4 colonnes après un pavé 4 x 4 (MAME : 5), vecteurs spéciaux à la plus grande des deux longueurs (MAME : DELTAX).
+- Bits 2 et 3 de CTRL1 : rôles confirmés par la notice. L'écriture rapide (bit 2) supprime l'affichage : lignes noires, et tracés qui ne s'arrêtent plus que pour le rafraîchissement.
 - `charset_ef9365.rom` : le fichier de 2015 (CRC `22be2908`) est faux, 18 caractères y ont trois points parasites en bas à gauche.
   Le dessin de la notice Thomson (page 23), relevé point par point, donne le CRC `8d3053be`, celui que MAME attend.
 - PIA : CB1 de U72 (acquittement de l'imprimante) lève son indicateur ; les autres entrées C1 sont sans effet.

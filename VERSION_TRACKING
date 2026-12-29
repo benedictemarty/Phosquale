@@ -45,3 +45,4 @@
 0.29.0  2026-12-29  SQLMON 2026.6 : points et cercles plus rapides
 0.29.1  2026-12-29  Terminal du modem : taper pendant la réception ne perd plus de caractères
 0.29.2  2026-12-29  SQLMON 2026.7 : tester le clavier ne fait plus perdre de caractère du modem
+0.30.0  2026-12-29  EF9365 : tracés point par point, remplissage au rythme du balayage, écriture rapide sans image

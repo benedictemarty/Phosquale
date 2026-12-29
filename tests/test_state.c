@@ -71,6 +71,14 @@ static void resume(void)
     CHECK(q->cart_size == 300 && !memcmp(q->cart, m->cart, 300) && !memcmp(q->tape.state, m->tape.state, 500000));
     for (int i = 0; i < 100; i++) { squale_frame(m); squale_frame(q); }
     CHECK(same(m, q)); CHECK(m->ram[0x4000] && m->tape_pos);
+    /* en plein tracé d'un grand pavé : la suite est la même */
+    m->cpu.pc = 0x5000; m->ram[0x5000] = 0x20; m->ram[0x5001] = 0xFE;
+    while (!ef_ready(&m->gdp)) squale_step(m);
+    m->gdp.color = 5; ef_write(&m->gdp, 1, 3); ef_write(&m->gdp, 3, 0); ef_write(&m->gdp, 0, 0x0A);
+    for (int i = 0; i < 300; i++) squale_step(m);
+    CHECK(!ef_ready(&m->gdp)); CHECK(state_save(m, &c, "p.sqs", msg)); CHECK_EQ(state_load(q, &k, "p.sqs", msg), STATE_OK); CHECK(!ef_ready(&q->gdp));
+    for (int i = 0; i < 3; i++) { squale_frame(m); squale_frame(q); }
+    CHECK(ef_ready(&q->gdp)); CHECK(same(m, q));
     /* refus : rien ne change */
     squale_frame(q); squale_frame(m);
     FILE *f = fopen("a.sqs", "r+b"); fseek(f, 5000, SEEK_SET); fputc(0xA5, f); fputc(0x5A, f); fclose(f);

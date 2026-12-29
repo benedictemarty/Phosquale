@@ -21,25 +21,33 @@ static void plot(ef9365_t *e, int x, int y)
     e->vram[(255 - (y & 255)) << 8 | (x & 255)] = e->reg[R_CTRL1] & 2 ? e->color : BLACK;
 }
 
+/* Les tracés avancent d'un point par cycle laissé par l'affichage, X et Y avec eux, dans la couleur du moment. */
+enum { OP_NONE, OP_VECTOR, OP_CHAR, OP_READ, OP_CLEAR, OP_FILL, OP_LAST = OP_FILL };
+
 static uint32_t vector(ef9365_t *e, int dx, int dy)
+{
+    ef_trace_t *t = &e->trace;
+    int ax = abs(dx), ay = abs(dy), n = ax > ay ? ax : ay;
+    *t = (ef_trace_t){.op = OP_VECTOR, .dx = (int16_t)dx, .dy = (int16_t)dy, .left = (uint32_t)n};
+    t->err = 2 * (ax > ay ? ay : ax) - n;
+    return (uint32_t)n + 1;
+}
+
+static void vector_step(ef9365_t *e)
 {
     /* longueurs alternées, tracé puis blanc */
     static const uint8_t type[4][4] = {{0}, {2, 2, 2, 2}, {4, 4, 4, 4}, {10, 2, 2, 2}};
-    const uint8_t *t = type[e->reg[R_CTRL2] & 3];
-    int x = getx(e), y = gety(e), ax = abs(dx), ay = abs(dy), n = ax > ay ? ax : ay, small = ax > ay ? ay : ax;
-    int err = 2 * small - n, seg = 0, left = t[0];
-    for (int i = 0; i <= n; i++) {
-        if (!(seg & 1)) plot(e, x, y);
-        if (left && !--left) { seg = (seg + 1) & 3; left = t[seg]; }
-        if (i == n) break;
-        bool both = err > 0;
-        err += both ? 2 * (small - n) : 2 * small;
-        if (ax > ay || both) x += dx > 0 ? 1 : dx < 0 ? -1 : 0;
-        if (ax <= ay || both) y += dy > 0 ? 1 : dy < 0 ? -1 : 0;
-    }
-    setx(e, x);
-    sety(e, y);
-    return (uint32_t)n + 1;
+    ef_trace_t *t = &e->trace;
+    const uint8_t *s = type[e->reg[R_CTRL2] & 3];
+    if (!(t->seg & 1)) plot(e, getx(e), gety(e));
+    if (*s && ++t->run >= s[t->seg & 3]) { t->seg = (t->seg + 1) & 3; t->run = 0; }
+    if (!t->left) return;
+    t->left--;
+    int dx = t->dx, dy = t->dy, ax = abs(dx), ay = abs(dy), n = ax > ay ? ax : ay, small = ax > ay ? ay : ax;
+    bool both = t->err > 0;
+    t->err += both ? 2 * (small - n) : 2 * small;
+    if (ax > ay || both) setx(e, getx(e) + (dx > 0) - (dx < 0));
+    if (ax <= ay || both) sety(e, gety(e) + (dy > 0) - (dy < 0));
 }
 
 static uint32_t direction(ef9365_t *e, int code, int dx, int dy)
@@ -48,41 +56,77 @@ static uint32_t direction(ef9365_t *e, int code, int dx, int dy)
     return vector(e, sx[code] * dx, sy[code] * dy);
 }
 
-/* c < 0 : pavé plein */
-static uint32_t character(ef9365_t *e, int c, int w, int h)
+/* c : 0 à 95, ou pavé plein, 96 de 5 x 8 et 97 de 4 x 4. Les colonnes se suivent, l'une en montant, l'autre en descendant :
+ * supposé, d'après la fin du tracé en bas de la dernière colonne sur les dessins de la notice. */
+static uint32_t character(ef9365_t *e, int c)
 {
-    int x0 = getx(e), y0 = gety(e), p = e->reg[R_CSIZE] >> 4, q = e->reg[R_CSIZE] & 15;
-    bool tilt = e->reg[R_CTRL2] & 4, vertical = e->reg[R_CTRL2] & 8;
+    int p = e->reg[R_CSIZE] >> 4, q = e->reg[R_CSIZE] & 15;
     if (!p) p = 16;
     if (!q) q = 16;
-    for (int row = 0; row < h; row++)
-        for (int col = 0; col < w; col++) {
-            int bit = row * 5 + col;
-            if (c >= 0 && !(e->charset[c * 5 + (bit >> 3)] & (0x80 >> (bit & 7)))) continue;
-            for (int j = 0; j < q; j++)
-                for (int i = 0; i < p; i++) {
-                    int up = (h - 1 - row) * q + j, along = col * p + i;
-                    if (tilt) along += up;
-                    if (vertical) plot(e, x0 - up, y0 + along);
-                    else plot(e, x0 + along, y0 + up);
-                }
-        }
-    if (w == 5) w++;                                             /* colonne d'espacement, absente du pavé 4 x 4 */
-    if (vertical) sety(e, y0 + w * p);
-    else setx(e, x0 + w * p);
-    return (uint32_t)(w * p * h * q);
+    e->trace = (ef_trace_t){.op = OP_CHAR, .code = (uint8_t)c, .p = (uint8_t)p, .q = (uint8_t)q, .dx = (int16_t)getx(e), .dy = (int16_t)gety(e)};
+    return (uint32_t)(c == 97 ? 4 * p * 4 * q : 6 * p * 8 * q);    /* sixième colonne : l'espacement, absent du pavé 4 x 4 */
 }
 
-/* attend le début de l'affichage, puis dure une image */
-static void fill(ef9365_t *e, uint8_t v) { memset(e->vram, v, sizeof e->vram); e->frames = 2; }
+static void character_step(ef9365_t *e)
+{
+    ef_trace_t *t = &e->trace;
+    bool small = t->code == 97, vertical = e->reg[R_CTRL2] & 8;
+    int h = small ? 4 : 8, high = h * t->q, along = (int)(t->left / (uint32_t)high), up = (int)(t->left % (uint32_t)high);
+    if (along & 1) up = high - 1 - up;
+    t->left++;
+    int col = along / t->p, bit = (h - 1 - up / t->q) * 5 + col;
+    bool on = col < (small ? 4 : 5) && (t->code >= 96 || e->charset[t->code * 5 + (bit >> 3)] & (0x80 >> (bit & 7)));
+    int x = along + (e->reg[R_CTRL2] & 4 ? up : 0);
+    setx(e, vertical ? t->dx - up : t->dx + x);
+    sety(e, vertical ? t->dy + x : t->dy + up);
+    if (on) plot(e, getx(e), gety(e));
+    if (e->busy > 1) return;
+    int w = (small ? 4 : 6) * t->p;
+    setx(e, vertical ? t->dx : t->dx + w);
+    sety(e, vertical ? t->dy + w : t->dy);
+}
+
+/* Lit quatre points au premier cycle libre. */
+static void read_step(ef9365_t *e)
+{
+    for (int i = 0; i < 4; i++) e->latch[i] = e->vram[(255 - (gety(e) & 255)) << 8 | (getx(e) & 0xFC) | i];
+}
+
+static void step(ef9365_t *e)
+{
+    switch (e->trace.op) {
+    case OP_VECTOR: vector_step(e); break;
+    case OP_CHAR: character_step(e); break;
+    case OP_READ: read_step(e); break;
+    default: break;
+    }
+    if (!--e->busy) e->trace.op = OP_NONE;
+}
+
+/* Effacement et remplissage : attendent le début de l'affichage, puis suivent le balayage pendant une image. */
+static void fill(ef9365_t *e, int op) { e->trace = (ef_trace_t){.op = (uint8_t)op}; e->frames = 2; }
+
+static void fill_four(ef9365_t *e, uint32_t at)
+{
+    memset(e->vram + at, e->trace.op == OP_FILL && (e->reg[R_CTRL1] & 2) ? e->color : BLACK, 4);
+}
+
+/* Commande donnée avant la fin de la précédente, ce que la notice interdit : le tracé en cours se termine d'un coup (supposé). */
+static void finish(ef9365_t *e)
+{
+    while (e->busy) step(e);
+    if (e->frames && e->trace.op >= OP_CLEAR) for (uint32_t i = 0; i < sizeof e->vram; i += 4) fill_four(e, i);
+    e->frames = 0;
+    e->trace.op = OP_NONE;
+}
 
 static void command(ef9365_t *e, uint8_t v)
 {
     uint32_t t = 0;
-    e->frames = 0;
+    finish(e);
     e->start = 1;                                                /* synchronisation, puis deux périodes de préparation des tracés */
     if (v >= 0x80) t = direction(e, v & 7, v >> 5 & 3, v >> 3 & 3);
-    else if (v >= 0x20) t = character(e, v - 0x20, 5, 8);
+    else if (v >= 0x20) t = character(e, v - 0x20);
     else if (v >= 0x10) {
         int dx = e->reg[R_DX], dy = e->reg[R_DY];
         if (v & 8) dx = dy = dx > dy ? dx : dy;                  /* directions spéciales */
@@ -92,24 +136,29 @@ static void command(ef9365_t *e, uint8_t v)
         case 0x1: e->reg[R_CTRL1] &= (uint8_t)~2; break;
         case 0x2: e->reg[R_CTRL1] |= 1; break;
         case 0x3: e->reg[R_CTRL1] &= (uint8_t)~1; break;
-        case 0x4: fill(e, BLACK); break;
+        case 0x4: fill(e, OP_CLEAR); break;
         case 0x5: setx(e, 0); sety(e, 0); break;
-        case 0x6: setx(e, 0); sety(e, 0); fill(e, BLACK); break;
-        case 0x7: memset(e->reg, 0, R_XLP); e->reg[R_CSIZE] = 0x11; fill(e, BLACK); break;
+        case 0x6: setx(e, 0); sety(e, 0); fill(e, OP_CLEAR); break;
+        case 0x7: memset(e->reg, 0, R_XLP); e->reg[R_CSIZE] = 0x11; fill(e, OP_CLEAR); break;
         case 0x8: case 0x9: e->lp = 1; e->lp_white = v == 8; break;
-        case 0xA: t = character(e, -1, 5, 8); break;
-        case 0xB: t = character(e, -1, 4, 4); break;
-        case 0xC: fill(e, e->reg[R_CTRL1] & 2 ? e->color : BLACK); break;
+        case 0xA: t = character(e, 96); break;
+        case 0xB: t = character(e, 97); break;
+        case 0xC: fill(e, OP_FILL); break;
         case 0xD: setx(e, 0); break;
         case 0xE: sety(e, 0); break;
-        case 0xF:
-            for (int i = 0; i < 4; i++) e->latch[i] = e->vram[(255 - (gety(e) & 255)) << 8 | (getx(e) & 0xFC) | i];
-            t = 1;                                               /* le premier cycle libre */
-            break;
+        case 0xF: e->trace = (ef_trace_t){.op = OP_READ}; t = 1; break;
         default: break;
         }
     if (t && v != 0x0F) e->start = 3;
     e->busy = t;
+}
+
+/* Tracé repris d'un instantané : refusé s'il sortirait des tables. */
+bool ef_valid(const ef9365_t *e)
+{
+    const ef_trace_t *t = &e->trace;
+    return e->tick < EF_LINE * EF_LINES && e->lp <= 2 && t->op <= OP_LAST && e->busy <= 6 * 16 * 8 * 16 && e->frames <= 2 && t->left <= 6 * 16 * 8 * 16 &&
+           (t->op != OP_CHAR || (t->code <= 97 && t->p >= 1 && t->p <= 16 && t->q >= 1 && t->q <= 16));
 }
 
 void ef_reset(ef9365_t *e)
@@ -120,6 +169,7 @@ void ef_reset(ef9365_t *e)
     memset(e->seen, BLACK, sizeof e->seen);
     e->irq = 0;
     e->busy = e->start = e->frames = e->tick = 0;
+    e->trace = (ef_trace_t){0};
     e->lp = 0;
     e->lp_at = 0;
 }
@@ -173,14 +223,17 @@ void ef_run(ef9365_t *e, uint32_t ticks)
     for (; ticks; ticks--) {
         bool working = !ef_ready(e);
         if (e->start) e->start--;
-        else if (e->busy && available(e)) e->busy--;
+        else if (e->busy && available(e)) step(e);
+        else if (e->frames == 1 && e->trace.op >= OP_CLEAR && visible(e->tick / EF_LINE) && e->tick % EF_LINE - 32 < 64)
+            fill_four(e, (e->tick / EF_LINE - EF_FIRST) << 8 | (e->tick % EF_LINE - 32) << 2);
         e->tick++;
         if (e->lp) pen_tick(e);
         if (e->tick % EF_LINE == 96 && visible(e->tick / EF_LINE)) {
             uint32_t y = (e->tick / EF_LINE - EF_FIRST) << 8;
-            memcpy(e->seen + y, e->vram + y, 256);
+            if (e->reg[R_CTRL1] & 4) memset(e->seen + y, BLACK, 256);          /* écriture rapide : pas d'image */
+            else memcpy(e->seen + y, e->vram + y, 256);
         }
-        if (e->tick == EF_LINE * EF_FIRST && e->frames && !e->start) e->frames--;
+        if (e->tick == EF_LINE * EF_FIRST && e->frames && !e->start && !--e->frames) e->trace.op = OP_NONE;
         if (e->tick == EF_LINE * (EF_FIRST + EF_VISIBLE) && (e->reg[R_CTRL1] & 0x20)) e->irq |= 0x20;
         if (e->tick == EF_LINE * EF_LINES) e->tick = 0;
         if (working && ef_ready(e) && (e->reg[R_CTRL1] & 0x40)) e->irq |= 0x40;

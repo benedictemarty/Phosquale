@@ -11,6 +11,13 @@
 #define EF_VISIBLE 256u
 #define EF_CHARSET 480                     /* 96 caractères de 5 x 8 points, 5 octets chacun */
 
+typedef struct {                           /* commande en cours */
+    uint8_t op, code, p, q, seg, run;      /* nature ; caractère et agrandissement ; morceau du pointillé et points faits */
+    int16_t dx, dy;                        /* vecteur : projections ; caractère : point de départ */
+    int32_t err;
+    uint32_t left;                         /* vecteur : points restants ; caractère : points faits */
+} ef_trace_t;
+
 typedef struct {
     uint8_t reg[16];
     uint8_t vram[256 * 256];               /* une couleur par point, ligne 0 en haut */
@@ -20,6 +27,7 @@ typedef struct {
     uint8_t irq;                           /* bits 4 à 6 du registre d'état */
     uint32_t tick;                         /* position dans l'image */
     uint32_t start, busy, frames;          /* commande en cours : mise en route, cycles de tracé restants, débuts d'affichage attendus */
+    ef_trace_t trace;
     uint8_t charset[EF_CHARSET];
     uint8_t lp;                            /* séquence du crayon : 0 finie, 1 attend l'affichage, 2 en cours */
     bool lp_white;                         /* commande $08 : écran tout blanc jusqu'au passage du faisceau */
@@ -33,5 +41,6 @@ void ef_run(ef9365_t *e, uint32_t ticks);  /* avance de ticks périodes de 1,75 
 uint8_t ef_peek(const ef9365_t *e, int r);
 uint8_t ef_read(ef9365_t *e, int r);
 void ef_write(ef9365_t *e, int r, uint8_t v);
+bool ef_valid(const ef9365_t *e);          /* contenu repris d'un instantané */
 void ef_builtin_charset(ef9365_t *e);      /* dessin de remplacement, pas celui de la puce */
 #endif

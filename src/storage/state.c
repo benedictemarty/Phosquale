@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define FORMAT 3u                          /* à augmenter à chaque changement de contenu ; 2 : imprimante, 3 : crayon. Les anciens restent lisibles */
+#define FORMAT 4u                          /* à augmenter à chaque changement de contenu ; 2 : imprimante, 3 : crayon, 4 : tracé en cours. Les anciens restent lisibles */
 enum { HEAD = 16, MAX_FILE = 64 << 20, MAX_TAPE = 1 << 28 };
 static const char magic[4] = {'S', 'Q', 'S', 'T'};
 
@@ -67,7 +67,11 @@ static void chips(io_t *io, squale_t *m)
     ARRAY(e->reg); bytes(io, e->vram, sizeof e->vram); N(e->color); ARRAY(e->latch); N(e->irq);
     N(e->tick); N(e->start); N(e->busy); N(e->frames); bytes(io, e->charset, sizeof e->charset);
     if (io->format >= 3) { N(e->lp); N(e->lp_white); N(e->lp_at); }
-    REQUIRE(e->tick < EF_LINE * EF_LINES && e->lp <= 2);
+    if (io->format >= 4) {
+        ef_trace_t *t = &e->trace;
+        N(t->op); N(t->code); N(t->p); N(t->q); N(t->seg); N(t->run); N(t->dx); N(t->dy); N(t->err); N(t->left);
+    }
+    REQUIRE(ef_valid(e));
 
     pia6821_t *pia[3] = {&m->kbd, &m->cart_pia, &m->fdc_pia};
     for (int i = 0; i < 6; i++) {
