@@ -36,7 +36,8 @@ time. A console window opens with the emulator; it shows its messages.
 3. Running
 ----------
 Double-click phosquale.exe for the monitor; F1 opens the menu, where a
-cartridge or a disk can be chosen. Or, from a command prompt in the folder:
+cartridge, a tape or a disk can be chosen: "Parcourir les dossiers de
+l'ordinateur" browses all folders and drives (Enter opens, Left goes up). Or, from a command prompt in the folder:
 
     phosquale.exe -c invasion.rom                  the game
     phosquale.exe --rom libre --disk sqdos.imd     SQDOS

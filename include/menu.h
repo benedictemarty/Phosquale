@@ -4,14 +4,18 @@
 #define PHOSQUALE_MENU_H
 #include "config.h"
 
-enum { MENU_W = 640, MENU_H = 480, MENU_FILES = 512 };
+enum { MENU_W = 640, MENU_H = 480, MENU_FILES = 4096 };
 enum { K_UP = 256, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_DEL, K_ESC, K_HOME, K_END, K_PGUP, K_PGDN };     /* sinon : une lettre */
 enum { I_ROM, I_CART, I_TAPE, I_PLAY, I_TURBO, I_DISK1, I_DISK2, I_PROTECT, I_VOLUME, I_SCALE, I_FULL, I_PRINTER, I_MODEM, I_STATE, I_RESET, I_SAVE, I_RESUME, I_COUNT };
 
 typedef struct {
     bool open, browsing, editing, error;   /* editing : saisie de l'adresse du modem ; les lettres viennent alors du texte tapé */
-    int cursor, file, top, nfiles;
-    char text[LINE_CAP], msg[MSG_CAP], files[MENU_FILES][PATH_CAP];
+    bool folder, cut;                      /* folder : parcours des dossiers, sinon liste courte ; cut : trop de fichiers pour tous les montrer */
+    int wrong;                             /* fichiers de la bonne extension mais pas du bon format, écartés de la liste */
+    int cursor, file, top, nfiles;         /* file : ligne choisie ; les fichiers viennent après une ou deux lignes d'action */
+    char text[LINE_CAP], msg[MSG_CAP];
+    char dir[PATH_CAP];                    /* dossier parcouru ; "" : les lecteurs de Windows */
+    char files[MENU_FILES][PATH_CAP];      /* un dossier finit par « / » */
     squale_t *m;
     config_t *c;
     const char *cfg_path;                  /* NULL : pas de fichier de configuration */

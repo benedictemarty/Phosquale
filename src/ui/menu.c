@@ -3,6 +3,7 @@
 #include "menu.h"
 #include "font.h"
 #include "state.h"
+#include "systeme.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <stdio.h>
@@ -15,7 +16,13 @@ enum { COLS = 80, ROWS = 30, LIST = 18, BUTTONS = 25 };
 enum { BLACK, RED, GREEN, YELLOW, BLUE, MAGENTA, CYAN, WHITE, NAVY };
 #define A(fg, bg) ((uint8_t)((fg) << 4 | (bg)))
 
-static const char *base(const char *p) { const char *s = strrchr(p, '/'); return s ? s + 1 : p; }
+static const char *base(const char *p)                       /* dernier nom du chemin, avec son « / » final si c'est un dossier */
+{
+    size_t k = strlen(p);
+    if (k > 1 && p[k - 1] == '/') k--;
+    while (k && p[k - 1] != '/') k--;
+    return p + k;
+}
 static bool file_item(int i) { return i == I_ROM || i == I_CART || i == I_TAPE || i == I_DISK1 || i == I_DISK2; }
 
 static char *path_of(config_t *c, int item)
@@ -50,21 +57,43 @@ static bool snapshot(menu_t *n, const char *p)               /* p NULL : en enre
 
 /* ---------- choix d'un fichier ---------- */
 
-static bool wanted(int item, const char *path)
+static char last[PATH_CAP];                                  /* dernier dossier où un parcours s'est arrêté */
+
+static bool is_folder(const char *p) { size_t k = strlen(p); return k && p[k - 1] == '/'; }
+static int first(const menu_t *n) { return n->folder ? 1 : 2; }                    /* ligne du premier fichier */
+static int rows(const menu_t *n) { return n->nfiles + first(n); }
+
+/* Le contenu est-il du format annoncé par l'extension ? Le début du fichier et sa taille suffisent ici ; le chargement vérifie le reste. */
+static bool format_ok(int item, const char *path, long long size)
 {
-    struct stat s;
-    const char *b = base(path), *dot = strrchr(b, '.');
-    if (!dot || stat(path, &s) || !S_ISREG(s.st_mode)) return false;
-    if (item == I_TAPE) return !strcasecmp(dot, ".wav");
-    if (item == I_STATE) return !strcasecmp(dot, ".sqs");
-    if (item == I_DISK1 || item == I_DISK2) return !strcasecmp(dot, ".dsk") || !strcasecmp(dot, ".imd");
-    if (strcasecmp(dot, ".rom") && strcasecmp(dot, ".bin")) return false;
-    if (item == I_ROM || !strncasecmp(b, "sqmon", 5)) return item == I_ROM && media_is_rom(path);
-    return item == I_CART && !media_is_rom(path) && strncasecmp(b, "charset", 7) && s.st_size > 0 && s.st_size <= 0x10000;
+    char h[12] = "";
+    if (item == I_ROM) return size == 0x1000 || size == 0x2000;
+    if (item == I_CART) return size > 0 && size <= 0x10000;
+    if (item == I_STATE) return size > 0;
+    FILE *f = fopen(path, "rb");
+    size_t k = f ? fread(h, 1, sizeof h, f) : 0;
+    if (f) fclose(f);
+    if (item == I_TAPE) return k == sizeof h && !memcmp(h, "RIFF", 4) && !memcmp(h + 8, "WAVE", 4);
+    return k == sizeof h && size < 4 << 20 && (!memcmp(h, "IMD ", 4) || size % 256 == 0);
 }
 
-static int by_name(const void *a, const void *b)
+/* 1 : à montrer, 0 : autre chose, -1 : bonne extension mais mauvais format. Dans la liste courte, une ROM est reconnue à son
+ * nom ; en parcourant, l'utilisateur sait ce qu'il cherche. */
+static int wanted(const menu_t *n, const char *path, const struct stat *s)
 {
+    int item = n->cursor;
+    const char *b = base(path), *dot = strrchr(b, '.');
+    if (!dot || !S_ISREG(s->st_mode)) return 0;
+    if (item == I_TAPE ? strcasecmp(dot, ".wav") : item == I_STATE ? strcasecmp(dot, ".sqs")
+        : item == I_ROM || item == I_CART ? strcasecmp(dot, ".rom") && strcasecmp(dot, ".bin") : strcasecmp(dot, ".dsk") && strcasecmp(dot, ".imd")) return 0;
+    if (item == I_ROM && !n->folder && !media_is_rom(path)) return 0;
+    if (item == I_CART && (media_is_rom(path) || !strncasecmp(b, "sqmon", 5) || !strncasecmp(b, "charset", 7))) return 0;
+    return format_ok(item, path, s->st_size) ? 1 : -1;
+}
+
+static int by_name(const void *a, const void *b)             /* les dossiers d'abord */
+{
+    if (is_folder(a) != is_folder(b)) return is_folder(a) ? -1 : 1;
     int r = strcasecmp(base(a), base(b));
     return r ? r : strcmp(a, b);
 }
@@ -72,7 +101,7 @@ static int by_name(const void *a, const void *b)
 static void clamp(menu_t *n)
 {
     if (n->file < 0) n->file = 0;
-    if (n->file > n->nfiles) n->file = n->nfiles;
+    if (n->file >= rows(n)) n->file = rows(n) - 1;
     if (n->file < n->top) n->top = n->file;
     if (n->file >= n->top + LIST) n->top = n->file - LIST + 1;
 }
@@ -80,32 +109,105 @@ static void clamp(menu_t *n)
 static void scan(menu_t *n, const char *name)
 {
     DIR *dir = opendir(name);
-    for (struct dirent *e; dir && n->nfiles < MENU_FILES && (e = readdir(dir));) {
-        char *p = n->files[n->nfiles];
-        int l = !strcmp(name, ".") ? snprintf(p, PATH_CAP, "%s", e->d_name) : snprintf(p, PATH_CAP, "%s/%s", name, e->d_name);
-        if (e->d_name[0] != '.' && l < PATH_CAP && wanted(n->cursor, p)) n->nfiles++;
+    for (struct dirent *e; dir && (e = readdir(dir));) {
+        char p[PATH_CAP];
+        struct stat s;
+        int l = !strcmp(name, ".") ? snprintf(p, PATH_CAP, "%s", e->d_name) : snprintf(p, PATH_CAP, is_folder(name) ? "%s%s" : "%s/%s", name, e->d_name);
+        if (e->d_name[0] == '.' || l + 1 >= PATH_CAP || stat(p, &s)) continue;
+        if (n->folder && S_ISDIR(s.st_mode)) strcpy(p + l, "/");
+        else { int w = wanted(n, p, &s); n->wrong += w < 0; if (w <= 0) continue; }
+        if (n->nfiles == MENU_FILES) { n->cut = true; break; }
+        strcpy(n->files[n->nfiles++], p);
     }
     if (dir) closedir(dir);
 }
 
-static void browse(menu_t *n)
+static void browse(menu_t *n)                                /* liste courte : les dossiers de Phosquale */
 {
     static const char *const dirs[] = {"cartouches", "cassettes", "disquettes", "roms", "rom", STATE_DIR, "."};
     char own[PATH_CAP];
     const char *now = n->cursor == I_STATE ? "" : path_of(n->c, n->cursor);
     bool seen = false;
-    n->nfiles = n->file = n->top = 0;
+    n->folder = n->cut = false;
+    n->wrong = n->nfiles = n->file = n->top = 0;
     int fixed = n->cursor == I_ROM ? 2 : 0;                   /* les deux ROM intégrées, en tête */
     if (fixed) { strcpy(n->files[0], ROM_OPEN); strcpy(n->files[1], ROM_BOOT); n->nfiles = fixed; }
     snprintf(own, sizeof own, "%s", now);
     char *slash = strrchr(own, '/');       /* et le dossier du fichier déjà en place */
-    if (slash) slash[slash == own] = 0; else strcpy(own, ".");
+    if (slash) slash[slash == own || slash[-1] == ':'] = 0; else strcpy(own, ".");
     for (size_t i = 0; i < sizeof dirs / sizeof *dirs; i++) { scan(n, dirs[i]); seen |= !strcmp(own, dirs[i]); }
     if (!seen) scan(n, own);
     qsort(n->files + fixed, (size_t)(n->nfiles - fixed), sizeof *n->files, by_name);
-    for (int i = 0; i < n->nfiles; i++) if (!strcmp(n->files[i], now)) n->file = i + 1;
+    for (int i = 0; i < n->nfiles; i++) if (!strcmp(n->files[i], now)) n->file = i + first(n);
+    if (!n->nfiles) n->file = 1;                             /* rien ici : proposer de chercher ailleurs */
     clamp(n);
     n->browsing = true;
+}
+
+/* ---------- parcours des dossiers ---------- */
+
+static bool absolute(char out[PATH_CAP], const char *path)
+{
+    char here[PATH_CAP];
+    if (*path == '/' || (*path && path[1] == ':')) { snprintf(out, PATH_CAP, "%s", path); return true; }
+    return system_here(here, sizeof here) && snprintf(out, PATH_CAP, is_folder(here) ? "%s%s" : "%s/%s", here, path) < PATH_CAP;
+}
+
+/* Dossier parent, "" pour la liste des lecteurs ; faux tout en haut */
+static bool parent(const char *dir, char out[PATH_CAP])
+{
+    if (!*dir || !strcmp(dir, "/")) return false;
+    snprintf(out, PATH_CAP, "%s", dir);
+    char *slash = strrchr(out, '/');
+    bool share = !strncmp(dir, "//", 2) && slash && (slash < out + 2 || strchr(out + 2, '/') == slash);     /* //serveur/partage */
+    if (!slash || share || !strcmp(dir + 1, ":/")) { *out = 0; return system_drives() != 0; }
+    slash[slash == out || slash[-1] == ':'] = 0;
+    return true;
+}
+
+/* Montre un dossier, la ligne posée sur mark s'il y est. Illisible : rien ne change, sauf le message. */
+static bool visit(menu_t *n, const char *to, const char *mark)
+{
+    char dir[PATH_CAP], at[PATH_CAP];
+    snprintf(dir, sizeof dir, "%s", to);                     /* to et mark sont peut-être dans ce qu'on va remplacer */
+    snprintf(at, sizeof at, "%s", mark);
+    size_t k = strlen(dir), l = strlen(at);
+    if (k > 1 && dir[k - 1] == '/' && dir[k - 2] != ':') dir[k - 1] = 0;
+    DIR *test = *dir ? opendir(dir) : NULL;
+    if (*dir ? !test : !system_drives()) { say(n, true, "Dossier illisible : ", dir); return false; }
+    if (test) closedir(test);
+    n->folder = n->browsing = true;
+    n->cut = false;
+    n->wrong = n->nfiles = n->top = 0;
+    strcpy(n->dir, dir);
+    strcpy(last, dir);
+    if (*dir) scan(n, dir);
+    else for (int i = 0; i < 26; i++) if (system_drives() >> i & 1) snprintf(n->files[n->nfiles++], PATH_CAP, "%c:/", 'A' + i);
+    qsort(n->files, (size_t)n->nfiles, sizeof *n->files, by_name);
+    n->file = n->nfiles ? 1 : 0;
+    for (int i = 0; l && i < n->nfiles; i++)
+        if (!strncmp(n->files[i], at, l) && (!n->files[i][l] || !strcmp(n->files[i] + l, "/"))) n->file = i + first(n);
+    clamp(n);
+    n->msg[0] = 0;
+    n->error = false;
+    return true;
+}
+
+static void explore(menu_t *n)                               /* du fichier en place, sinon du dernier dossier vu, sinon d'ici */
+{
+    char now[PATH_CAP] = "", dir[PATH_CAP];
+    const char *p = n->cursor == I_STATE ? "" : path_of(n->c, n->cursor);
+    if (strchr(p, '/') && absolute(now, p) && parent(now, dir) && visit(n, dir, now)) return;
+    if (*last && visit(n, last, "")) return;
+    if (system_here(dir, sizeof dir) && visit(n, dir, "")) return;
+    visit(n, system_drives() ? "" : "/", "");
+}
+
+static void upward(menu_t *n)
+{
+    char up[PATH_CAP], from[PATH_CAP];
+    strcpy(from, n->dir);
+    if (parent(from, up)) visit(n, up, from);
 }
 
 /* ---------- touches ---------- */
@@ -132,24 +234,30 @@ static void change(menu_t *n, int step)                      /* gauche, droite o
 
 static void browse_key(menu_t *n, int key)
 {
-    int all = n->nfiles + 1;
+    int all = rows(n), f = first(n);
+    const char *p = n->file >= f ? n->files[n->file - f] : NULL;
+    char up[PATH_CAP];
     switch (key) {
     case K_UP: n->file = (n->file + all - 1) % all; break;
     case K_DOWN: n->file = (n->file + 1) % all; break;
     case K_PGUP: n->file -= LIST; break;
     case K_PGDN: n->file += LIST; break;
     case K_HOME: n->file = 0; break;
-    case K_END: n->file = n->nfiles; break;
-    case K_LEFT: case K_ESC: n->browsing = false; return;
-    case K_ENTER: {
-        const char *p = n->file ? n->files[n->file - 1] : NULL;
-        if (n->cursor == I_STATE ? snapshot(n, p) : insert(n, p)) n->browsing = false;
+    case K_END: n->file = all - 1; break;
+    case K_ESC: if (n->folder) browse(n); else n->browsing = false; return;
+    case K_LEFT: if (n->folder) upward(n); else n->browsing = false; return;
+    case K_DEL: if (n->folder) upward(n); return;
+    case K_RIGHT: if (p && is_folder(p)) visit(n, p, ""); return;
+    case K_ENTER:
+        if (p && is_folder(p)) visit(n, p, "");
+        else if (!p && n->folder) { if (parent(n->dir, up)) upward(n); else browse(n); }
+        else if (!p && n->file == 1) explore(n);
+        else if (n->cursor == I_STATE ? snapshot(n, p) : insert(n, p)) n->browsing = false;
         return;
-    }
     default:
-        for (int i = 0; key < 256 && i < n->nfiles; i++) {
-            int k = (n->file + i) % n->nfiles;
-            if (tolower((unsigned char)*base(n->files[k])) == tolower(key)) { n->file = k + 1; break; }
+        for (int i = 0, from = p ? n->file - f + 1 : 0; key < 256 && i < n->nfiles; i++) {
+            int k = (from + i) % n->nfiles;
+            if (tolower((unsigned char)*base(n->files[k])) == tolower(key)) { n->file = k + f; break; }
         }
     }
     clamp(n);
@@ -265,29 +373,47 @@ static void file_line(const menu_t *n, grid_t *g, int y, int item, const char *l
     line(n, g, y, item, label, *path ? GREEN : CYAN, *path ? base(path) : "- vide -", note);
 }
 
+static const char *end_of(const char *s, int max)             /* les max derniers caractères */
+{
+    int k = 0;
+    for (const char *p = s; *p; p++) k += (*p & 0xC0) != 0x80;
+    for (; k > max; k--) do s++; while ((*s & 0xC0) == 0x80);
+    return s;
+}
+
 static void draw_browser(const menu_t *n, grid_t *g)
 {
     const char *title = n->cursor == I_ROM ? "Choisir la ROM" : n->cursor == I_CART ? "Choisir une cartouche" : n->cursor == I_TAPE ? "Choisir une cassette"
                       : n->cursor == I_STATE ? "Instantanés" : n->cursor == I_DISK1 ? "Choisir la disquette 1" : "Choisir la disquette 2";
-    char t[80];
-    snprintf(t, sizeof t, "%s (%d)", title, n->nfiles);
+    char t[PATH_CAP + 80], up[PATH_CAP];
+    if (!n->folder) snprintf(t, sizeof t, "%s (%d)", title, n->nfiles);
+    else {
+        const char *dir = *n->dir ? n->dir : "lecteurs", *cut = end_of(dir, 32);
+        snprintf(t, sizeof t, "%s : %s%s", title, cut > dir ? "..." : "", cut);
+    }
     box(g, 4, LIST + 2, t);
-    for (int i = n->top; i <= n->nfiles && i < n->top + LIST; i++) {
-        int y = 5 + i - n->top;
+    for (int i = n->top; i < rows(n) && i < n->top + LIST; i++) {
+        int y = 5 + i - n->top, f = first(n);
         bool sel = i == n->file;
-        uint8_t at = A(sel ? BLACK : i ? WHITE : YELLOW, sel ? CYAN : NAVY);
-        const char *p = i ? n->files[i - 1] : n->cursor == I_ROM ? "Par défaut : l'original, à défaut le libre" : n->cursor == I_STATE ? "Enregistrer un nouvel instantané" : "Retirer", *b = base(p);
-        if (i && n->cursor == I_ROM) b = !strcmp(p, ROM_OPEN) ? "SQLMON 2026.8, moniteur libre intégré" : !strcmp(p, ROM_BOOT) ? "ROM d'amorçage maison, cartouches seulement" : b;
+        const char *p = i >= f ? n->files[i - f] : NULL, *b;
+        uint8_t at = A(sel ? BLACK : !p ? YELLOW : is_folder(p) ? GREEN : WHITE, sel ? CYAN : NAVY);
+        if (p) b = strcmp(p, ROM_OPEN) || n->folder ? strcmp(p, ROM_BOOT) || n->folder ? base(p) : "ROM d'amorçage maison, cartouches seulement" : "SQLMON 2026.8, moniteur libre intégré";
+        else if (n->folder) b = parent(n->dir, up) ? *up ? "Dossier parent" : "Autres lecteurs" : "Retour à la liste";
+        else if (i) b = "Parcourir les dossiers de l'ordinateur...";
+        else b = n->cursor == I_ROM ? "Par défaut : l'original, à défaut le libre" : n->cursor == I_STATE ? "Enregistrer un nouvel instantané" : "Retirer";
         fill(g, y, 3, COLS - 6, at);
         if (sel) g->ch[y][4] = FONT_TRI_R;
-        put(g, y, 6, 50, at, b);
-        if (i && strchr(p, '/')) { snprintf(t, sizeof t, "%.*s", (int)(b - p - 1 > 16 ? 16 : b - p - 1), p); put(g, y, 58, 16, at, t); }
+        put(g, y, 6, n->folder ? 68 : 50, at, b);
+        if (p && !n->folder && b == base(p) && b > p) { snprintf(t, sizeof t, "%.*s", (int)(b - p - 1), p); put(g, y, 58, 16, at, end_of(t, 16)); }
     }
-    if (!n->nfiles && n->cursor == I_STATE) put(g, 7, 6, 70, A(CYAN, NAVY), "Aucun instantané dans " STATE_DIR "/ ni dans le dossier courant.");
-    else if (!n->nfiles) {
-        put(g, 7, 6, 70, A(CYAN, NAVY), "Aucun fichier dans cartouches/, cassettes/, disquettes/, roms/");
-        put(g, 8, 6, 70, A(CYAN, NAVY), "ni dans le dossier courant. On peut aussi en déposer un sur la fenêtre.");
-    }
+    static const char *const kinds[] = {".rom et .bin de 4 ou 8 Kio", ".rom et .bin de 64 Kio au plus", ".wav", ".sqs", ".dsk et .imd"};
+    const char *kind = kinds[n->cursor == I_ROM ? 0 : n->cursor == I_CART ? 1 : n->cursor == I_TAPE ? 2 : n->cursor == I_STATE ? 3 : 4];
+    snprintf(t, sizeof t, "%s : %s", n->cut ? "Trop de fichiers, liste incomplète. Montrés" : "Fichiers montrés", kind);
+    put(g, 25, 3, 74, A(CYAN, BLACK), t);
+    if (n->wrong) { snprintf(t, sizeof t, n->wrong > 1 ? "%d autres fichiers écartés : pas au bon format" : "%d autre fichier écarté : pas au bon format", n->wrong); put(g, 26, 3, 74, A(YELLOW, BLACK), t); }
+    if (n->nfiles || n->folder) return;
+    put(g, 8, 6, 70, A(CYAN, NAVY), n->cursor == I_STATE ? "Aucun instantané dans " STATE_DIR "/ ni dans le dossier courant." : "Aucun fichier dans cartouches/, cassettes/, disquettes/, roms/");
+    if (n->cursor != I_STATE) put(g, 9, 6, 70, A(CYAN, NAVY), "ni dans le dossier courant. On peut aussi en déposer un sur la fenêtre");
 }
 
 static void draw_main(const menu_t *n, grid_t *g)
@@ -345,7 +471,7 @@ void menu_draw(const menu_t *n, uint8_t *rgb)
         put(&g, 27, 5, 73, at, n->msg);
     }
     fill(&g, 29, 0, COLS, A(CYAN, NAVY));
-    put(&g, 29, 2, 77, A(CYAN, NAVY), n->browsing ? "Haut/Bas choisir   Entrée prendre   une lettre : fichier   Échap retour"
+    put(&g, 29, 2, 77, A(CYAN, NAVY), n->browsing ? n->folder ? "Entrée ouvrir ou prendre   Gauche dossier parent   une lettre : nom   Échap" : "Haut/Bas choisir   Entrée prendre   une lettre : fichier   Échap retour"
         : n->editing ? "Taper l'adresse   Effacement corrige   Entrée accepter   Échap annuler"
         : n->cursor == I_MODEM ? "Entrée saisir l'adresse à appeler   Suppr débrancher   Échap ou F1 reprendre"
         : n->cursor == I_PLAY ? "Entrée lecture ou arrêt   Gauche rembobiner   Échap ou F1 reprendre"

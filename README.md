@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.33.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.34.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -71,9 +71,16 @@ disquette.
 
 ## Menu (F1)
 
-La machine s'arrête pendant que le menu est ouvert. On y choisit la ROM (moniteur libre, d'origine, ROM d'amorçage ou fichier `sqmon*` ou `moniteur*`), la cartouche, la cassette et les deux disquettes, la protection
-des disquettes, le volume et la taille de la fenêtre. Les fichiers sont cherchés dans `cartouches/`, `cassettes/`, `disquettes/`, `roms/`, `rom/`, le dossier
-courant et celui du fichier en place. Changer de ROM ou de cartouche relance la machine.
+La machine s'arrête pendant que le menu est ouvert. On y choisit la ROM (moniteur libre, d'origine, ROM d'amorçage ou fichier), la cartouche, la cassette et les deux disquettes, la protection
+des disquettes, le volume et la taille de la fenêtre. La liste montre d'abord les fichiers de `cartouches/`, `cassettes/`, `disquettes/`, `roms/`, `rom/`, du dossier
+courant et de celui du fichier en place.
+
+**« Parcourir les dossiers de l'ordinateur »**, en deuxième ligne, mène partout ailleurs : Entrée ouvre un dossier ou prend un fichier, Gauche ou Effacement remonte
+au dossier parent (sous Windows, jusqu'à la liste des lecteurs), une lettre va au nom qui commence par elle, Échap revient à la liste. On peut aussi déposer un fichier sur la fenêtre.
+Seuls les fichiers au bon format sont montrés : ROM `.rom` ou `.bin` de 4 ou 8 Kio, de n'importe quel nom ; cartouche `.rom` ou `.bin` de 64 Kio au plus ; cassette `.wav` ; disquette `.imd` ou `.dsk` ;
+instantané `.sqs`. Le menu dit combien de fichiers il a écartés parce que leur contenu ne correspond pas à leur extension.
+
+Changer de ROM ou de cartouche relance la machine.
 
 « Enregistrer la configuration » écrit `phosquale.cfg`, relu au prochain lancement avec fenêtre (`--config FICHIER` pour un autre, `--no-config` pour aucun).
 La ligne de commande l'emporte : si elle donne une cartouche, une cassette ou une disquette, celles du fichier sont ignorées.

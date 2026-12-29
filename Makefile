@@ -233,7 +233,8 @@ windows: build/moniteur.c
 	$(WINCC) -O2 -std=gnu11 -D__USE_MINGW_ANSI_STDIO=1 -Wall -Wextra -Iinclude -I$(WINSDL)/include/SDL2 -DHAVE_SDL2 -s -static -o build/windows/phosquale.exe $(CORE) $(APP) build/windows/manifeste.o $(WINSDL)/lib/libSDL2.a -lws2_32 -lpthread -lm -ldinput8 -ldxguid -ldxerr8 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lshell32 -lsetupapi -lversion -luuid
 # compare l'exécutable Windows, sous Wine, à la version Linux
 test-windows: phosquale windows cartouches/invasion.rom supports
-	sh tests/test_windows.sh ./phosquale build/windows/phosquale.exe
+	$(WINCC) -O2 -std=gnu11 -D__USE_MINGW_ANSI_STDIO=1 -Wall -Wextra -Iinclude -static -o build/windows/test_menu.exe tests/test_menu.c $(CORE) build/windows/manifeste.o -lws2_32 -lpthread -lm
+	sh tests/test_windows.sh ./phosquale build/windows/phosquale.exe build/windows/test_menu.exe
 # paquet Windows, build/paquet/phosquale-VERSION-windows-x64.zip, essayé sous Wine ; après make dist, qui vide build/paquet
 W := $D/phosquale-$(VERSION)-windows-x64
 dist-windows: windows dos cartouches/invasion.rom

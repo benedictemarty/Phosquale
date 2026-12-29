@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: EUPL-1.2
 # Exécutable Windows, sous Wine, contre la version Linux : mêmes options, mêmes fichiers attendus.
-# test_windows.sh phosquale phosquale.exe
-L=$(realpath "$1"); W=$(realpath "$2"); R=$(realpath roms); I=$(realpath cartouches/invasion.rom); S=$(realpath disquettes/invasion.imd)
+# test_windows.sh phosquale phosquale.exe test_menu.exe
+L=$(realpath "$1"); W=$(realpath "$2"); R=$(realpath roms); M=$(realpath "$3"); I=$(realpath cartouches/invasion.rom); S=$(realpath disquettes/invasion.imd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export WINEDEBUG=-all
 rate() { echo "ÉCHEC : $*"; touch "$T/echec"; }
@@ -17,6 +17,10 @@ essai() { n=$1; f=$2; shift 2
     [ -z "$VUES" ] || cp "$T/w/e.ppm" "$VUES/$n.ppm" 2>/dev/null
     case " $* " in *" --new-disk "*) ;; *) f="e.ppm $f";; esac
     for x in $f; do [ -s "$T/l/$x" ] || rate "$n, $x absent sous Linux ($a)"; cmp -s "$T/l/$x" "$T/w/$x" && echo "  $n : $x identique" || rate "$n, $x différent"; done; }
+# le menu F1 et son parcours des dossiers, avec lecteurs et noms accentués
+mkdir -p "$T/menu/roms" "$T/menu/rom" "$T/menu/cassettes" "$T/menu/disquettes"
+wine "$M" "$(winepath -w "$T/menu")" 2>&1 | tr -d '\r' > "$T/menu.txt"
+grep -q '^menu : OK' "$T/menu.txt" && grep '^lecteurs' "$T/menu.txt" && echo "  menu F1 : OK" || { cat "$T/menu.txt"; rate "menu F1"; }
 essai invasion "son.wav i.sqs" -f 1500 --rom libre -c invasion.rom --audio-wav son.wav --save-state i.sqs
 essai reprise "" -f 300 --state i.sqs
 essai accents "Été.imd" -f 1500 --rom libre --disk "Été.imd"

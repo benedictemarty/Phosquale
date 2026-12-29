@@ -101,7 +101,7 @@ bool media_is_rom(const char *path)
     struct stat s;
     const char *b = strrchr(path, '/');
     b = b ? b + 1 : path;
-    return (!strncasecmp(b, "sqmon", 5) || !strncasecmp(b, "moniteur", 8)) && !stat(path, &s) && S_ISREG(s.st_mode) && (s.st_size == 0x1000 || s.st_size == 0x2000);
+    return (!strncasecmp(b, "sqmon", 5) || !strncasecmp(b, "sqlmon", 6) || !strncasecmp(b, "moniteur", 8)) && !stat(path, &s) && S_ISREG(s.st_mode) && (s.st_size == 0x1000 || s.st_size == 0x2000);
 }
 
 bool media_rom(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])

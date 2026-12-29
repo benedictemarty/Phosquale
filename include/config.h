@@ -24,7 +24,7 @@ bool config_save(const config_t *c, const char *path);
 /* Mise en place, ou retrait si path vaut NULL. msg reçoit le résultat, à montrer. En cas d'échec, rien ne change. */
 bool media_rom(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);     /* NULL : DEFAULT_ROM, sinon ROM_OPEN */
 bool media_set_rom(squale_t *m, const char *path);           /* de même, sans relancer la machine */
-bool media_is_rom(const char *path);       /* fichier nommé sqmon... ou moniteur..., de 4 ou 8 Kio */
+bool media_is_rom(const char *path);       /* fichier nommé sqmon..., sqlmon... ou moniteur..., de 4 ou 8 Kio */
 const char *media_rom_name(const squale_t *m, const config_t *c);          /* celui qui est en place */
 bool media_cart(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);    /* réinitialise la machine */
 bool media_tape(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);

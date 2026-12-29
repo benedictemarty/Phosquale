@@ -14,12 +14,15 @@ void system_path(char *path) { for (; *path; path++) if (*path == '\\') *path = 
 void system_start(int argc, char **argv)
 {
     SetConsoleOutputCP(CP_UTF8);
+    SetErrorMode(SEM_FAILCRITICALERRORS);                 /* lecteur sans disque : une erreur, pas une fenêtre */
     /* --type-keys garde ses \n ; toutes les autres valeurs sont des chemins, des nombres ou une adresse */
     for (int i = 1; i < argc; i++) if (strcmp(argv[i - 1], "--type-keys") && strncmp(argv[i], "--type-keys=", 12)) system_path(argv[i]);
 }
 
 bool system_replace(const char *from, const char *to) { return MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH); }
 void system_folder(const char *path) { _mkdir(path); }
+unsigned system_drives(void) { return GetLogicalDrives(); }
+bool system_here(char *path, size_t cap) { if (!_getcwd(path, (int)cap)) return false; system_path(path); return true; }
 
 bool system_same(const char *a, const char *b)         /* st_ino vaut toujours 0 sous Windows */
 {
@@ -35,10 +38,14 @@ bool system_same(const char *a, const char *b)         /* st_ino vaut toujours 0
     return x[0].dwVolumeSerialNumber == x[1].dwVolumeSerialNumber && x[0].nFileIndexHigh == x[1].nFileIndexHigh && x[0].nFileIndexLow == x[1].nFileIndexLow;
 }
 #else
+#include <unistd.h>
+
 void system_path(char *path) { (void)path; }
 void system_start(int argc, char **argv) { (void)argc; (void)argv; }
 bool system_replace(const char *from, const char *to) { return !rename(from, to); }
 void system_folder(const char *path) { mkdir(path, 0777); }
+unsigned system_drives(void) { return 0; }
+bool system_here(char *path, size_t cap) { return getcwd(path, cap) != NULL; }
 
 bool system_same(const char *a, const char *b)
 {
