@@ -71,6 +71,7 @@ Corrigé d'après elle : les codes 12 et 1F, jusque-là ignorés ; 01, 06, 0A, 0
 - **Arcs** (2026.6) : segments de 5,6, 11,25 ou 22,5 degrés selon le rayon, 2,8 au-delà de 255 points, à 1,25 point près (plus 0,08 % du rayon). Un quart de tour est calculé d'avance, le reste s'en déduit.
 - **Vitesse des tracés** (2026.6), en cycles, l'original entre parenthèses : point 312 (260), segment 500 (569), cercle 9 300 à 36 300 selon le rayon et le départ (59 000 à 62 000 ; 223 000 en 2026.5), couleur d'un point 359 (281), motif 1 427 (813). Une bonne moitié d'un point est le passage par SWI, à travers les deux banques.
 - **Cloche et Shift** : tout ce qui touche au clavier demande qu'un programme lise ou teste ; une touche appuyée et relâchée pendant un long calcul est perdue.
+- **SWI 03 à l'appui et au relâchement d'une touche** : attend 12 000 cycles la fin des rebonds, plus qu'un caractère du modem (7 291). L'original répond en 222 cycles, et c'est son SWI 00 qui attend, jusqu'à 321 000. Un programme de communication qui teste le clavier par SWI 03 peut perdre un caractère reçu.
 - **Imprimante absente** : SWI 04 la dit prête et SWI 02 revient jusqu'au premier octet parti ; l'original la dit occupée et attend.
 - **Essais et description** : les essais suivent SPEC.md ; une erreur de celle-ci leur échappe, comme la place des secteurs de la cartouche jusqu'à la version 2026.2.
 - Rien n'a été essayé sur une vraie machine.

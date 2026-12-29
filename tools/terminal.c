@@ -1,17 +1,21 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Écrit cartouches/terminal.rom : petit terminal pour le modem, en texte simple ou Minitel sans dessins. Demande le moniteur 2R1. */
+/* Écrit cartouches/terminal.rom : petit terminal pour le modem, en texte simple ou Minitel sans dessins. Marche avec le moniteur 2R1 et avec SQLMON.
+ * En ligne, il ne se sert du moniteur que pour afficher : lire une touche ou émettre par lui bloque plus longtemps que ne dure un caractère reçu. */
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-enum { ORG = 0xC100, SIZE = 1024, STATE = ORG + SIZE };       /* variables juste après le programme */
-enum { MINITEL = STATE, SKIP, MOSAIC, LAST, REPEAT, POS, COUNT, BACK, ROW, COL, ROW0, COL0, HEAD, TAIL, ESCAPE, RING = 0xC600 };
-/* COUNT : caractères LAST encore à écrire ; BACK : puis revenir en ROW0, COL0 ; ROW, COL : curseur, depuis 1 */
+enum { ORG = 0xC100, SIZE = 2048, STATE = ORG + SIZE };       /* variables juste après le programme */
+enum { MINITEL = STATE, SKIP, MOSAIC, LAST, REPEAT, POS, COUNT, BACK, ROW, COL, ROW0, COL0, HEAD, TAIL, ESCAPE, LOCKED, KCOL, KROWS, GUARD = KROWS + 7, HELD, WAIT, FRAME,
+       NEWKEYS, SAVED, OUTHEAD, OUTTAIL, RING = 0xCA00, OUT = 0xCB00 };
+/* COUNT : caractères LAST encore à écrire ; BACK : puis revenir en ROW0, COL0 ; ROW, COL : curseur, depuis 1
+ * KROWS : touches enfoncées, un octet par colonne de la matrice ; GUARD : images pendant lesquelles le clavier rebondit ; HELD : code de la touche tenue ;
+ * WAIT : images avant sa répétition ; OUT : caractères à émettre */
 static uint8_t rom[SIZE];
 static int pc = ORG, errors;
-static struct { const char *name; int at; } labels[64];
-static struct { const char *name; int at, wide; } refs[128];
+static struct { const char *name; int at; } labels[96];
+static struct { const char *name; int at, wide; } refs[192];
 static int nlabels, nrefs;
 
 static void b(int v) { if (pc < ORG + SIZE) rom[pc - ORG] = (uint8_t)v; else errors++; pc++; }
@@ -29,7 +33,21 @@ static void text(const char *n, const char *s) { L(n); while (*s) b(*s++); b(4);
 
 enum { BRA = 0x20, BHI = 0x22, BLS = 0x23, BCC = 0x24, BCS = 0x25, BNE = 0x26, BEQ = 0x27, BSR = 0x8D, JMP = 0x7E, JSR = 0xBD, RTS = 0x39,
        LDAI = 0x86, LDAE = 0xB6, STAE = 0xB7, CMPA = 0x81, ANDA = 0x84, BITA = 0x85, SUBA = 0x80, ORAI = 0x8A, CLRE = 0x7F, TSTE = 0x7D, DECE = 0x7A,
-       LDBE = 0xF6, LDXI = 0x8E, INCE = 0x7C, CMPBE = 0xF1 };
+       LDBE = 0xF6, LDXI = 0x8E, INCE = 0x7C, CMPBE = 0xF1, STBE = 0xF7 };
+
+/* clavier, lu ici : seule, avec Shift, avec Ctrl ; 0 : rien. Une ligne par bit de PA, de 1 à 7 */
+static void keyboard(void)
+{
+    static const char alone[7][9] = {"\1a\2\3\1\1\1\1", "ez\4\5xsqw", "tr\6\7vfdc", "yu\10\11\22hgb", "io\12\13\23kjn", "p\14\15\16\24lm\27", "\17\20\21\30\1\25\26\31"};
+    static const uint8_t other[][3] = {{0}, {0}, {27, 27, 0}, {'1', '!', '\\'}, {'3', '#', '~'}, {'2', '"', '^'}, {'5', '%', '}'}, {'4', '$', '{'}, {'6', '&', '@'}, {'7', '\'', '|'},
+        {'9', ')', ']'}, {'8', '(', '['}, {127, 127, 0}, {'0', '0', '`'}, {':', '*', ':'}, {11, 11, '^'}, {';', '+', 27}, {13, 13, 13}, {' ', ' ', 0}, {',', '<', 28}, {'.', '>', 30},
+        {8, 8, '_'}, {9, 9, 29}, {'/', '?', 31}, {'-', '=', '-'}, {10, 10, 10}};
+    for (int c = 0; c < 7; c++)
+        for (int r = 0; r < 8; r++) {
+            int k = alone[c][r];
+            if (k >= 'a') { b(k); b(k - 32); b(k & 31); } else for (int i = 0; i < 3; i++) b(other[k][i]);
+        }
+}
 
 static void program(void)
 {
@@ -44,7 +62,9 @@ static void program(void)
     L("debut");
     put(4); put(0); put(5); put(7); put(23); put(12);        /* blanc sur noir, mode page, efface */
     message("titre");
-    swi(0x00); op(ANDA, 0x5F);
+    swi(0x00);
+    b(0x1F); b(0x89); b(0xC4); b(0x20); b(0xC8); b(0x20); ext(STBE, LOCKED);   /* TFR A,B ; ANDB ; EORB : majuscule, clavier verrouillé */
+    op(ANDA, 0x5F);
     ext(CLRE, MINITEL); op(CMPA, 'O'); br(BNE, "regle"); ext(0x7C, MINITEL);  /* INC */
     L("regle");
     ext(CLRE, SKIP); ext(CLRE, MOSAIC); ext(CLRE, LAST); ext(CLRE, REPEAT); ext(CLRE, POS); ext(CLRE, COUNT); ext(CLRE, BACK); ext(CLRE, HEAD); ext(CLRE, TAIL); ext(CLRE, ESCAPE);
@@ -57,6 +77,9 @@ static void program(void)
     L("ligne");
     put(21);                                                 /* curseur éteint : le moniteur redessinerait la lettre effacée qu'il cache */
     op(LDAI, 12); ext(STAE, RING); ext(INCE, HEAD);          /* premier caractère à traiter : effacement */
+    ext(LDAE, 0xF044); ext(STAE, SAVED); ext(CLRE, GUARD); ext(CLRE, HELD); ext(CLRE, WAIT); ext(CLRE, OUTHEAD); ext(CLRE, OUTTAIL);
+    b(0x5F);                                                 /* CLRB ; les touches déjà enfoncées ne comptent pas */
+    L("depart"); ext(STBE, KCOL); to(JSR, "colonnes"); b(0xA7); b(0x84); ext(LDBE, KCOL); b(0x5C); b(0xC1); b(7); br(BNE, "depart");      /* STA ,X ; INCB ; CMPB */
 
     L("boucle");
     br(BSR, "recoit");
@@ -72,10 +95,16 @@ static void program(void)
     L("recoit");                                             /* ACIA vers le tampon */
     ext(LDAE, 0xF050); op(BITA, 1); br(BEQ, "r1");
     ext(LDAE, 0xF051); op(ANDA, 0x7F); ext(LDXI, RING); ext(LDBE, HEAD); b(0x3A); b(0xA7); b(0x84); ext(INCE, HEAD);
-    L("r1"); b(RTS);
+    L("r1");                                                 /* tampon d'émission vers l'ACIA */
+    ext(LDAE, 0xF050); op(BITA, 2); br(BEQ, "r2");
+    ext(LDBE, OUTTAIL); ext(CMPBE, OUTHEAD); br(BEQ, "r2");
+    ext(LDXI, OUT); b(0x3A); b(0xA6); b(0x84); ext(STAE, 0xF051); ext(INCE, OUTTAIL);
+    L("r2"); b(RTS);
+    L("sort");                                               /* A au tampon d'émission ; garde A et X */
+    b(0x34); b(0x10); ext(LDXI, OUT); ext(LDBE, OUTHEAD); b(0x3A); b(0xA7); b(0x84); ext(INCE, OUTHEAD); b(0x35); b(0x90);
     L("vide");
     ext(LDAE, 0xF050); op(BITA, 4); br(BNE, "coupe");
-    swi(0x03); br(BEQ, "suite"); swi(0x00);
+    to(JSR, "clavier"); br(BEQ, "suite");
     ext(TSTE, ESCAPE); br(BNE, "apres"); op(CMPA, 27); br(BNE, "touche");
     ext(INCE, ESCAPE);                                       /* Échap : la touche suivante dira laquelle ; on reçoit toujours */
     L("suite"); to(JMP, "boucle");
@@ -83,19 +112,51 @@ static void program(void)
     b(0x1F); b(0x89); b(0xCA); b(0x90);                      /* TFR A,B ; ORB #$90 : chiffre, ou son signe si le clavier est verrouillé, en $B1-$B9 */
     b(0xC1); b(0xB1); br(BEQ, "fin");                        /* CMPB : Échap 1, Connexion/Fin */
     ext(TSTE, MINITEL); br(BNE, "code");
-    b(0x34); b(0x02); op(LDAI, 27); swi(0x45); b(0x35); b(0x02); br(BRA, "emet");      /* texte : Échap puis la touche */
+    b(0x34); b(0x02); op(LDAI, 27); to(JSR, "sort"); b(0x35); b(0x02); br(BRA, "emet");      /* texte : Échap puis la touche */
     L("code"); b(0x1F); b(0x98);                             /* TFR B,A */
     L("touche");
     ext(TSTE, MINITEL); br(BEQ, "emet");
     to(LDXI, "touches");                                     /* touche, puis code de fonction ; 0 : fin */
     L("cherche"); b(0x6D); b(0x84); br(BEQ, "autres");       /* TST ,X */
     b(0xA1); b(0x81); br(BEQ, "fonction"); br(BRA, "cherche");                /* CMPA ,X++ */
-    L("fonction"); op(LDAI, 0x13); swi(0x45); b(0xA6); b(0x1F);               /* SEP, puis LDA -1,X */
+    L("fonction"); op(LDAI, 0x13); to(JSR, "sort"); b(0xA6); b(0x1F);               /* SEP, puis LDA -1,X */
     L("autres"); b(0x4D); br(0x2B, "suite");                 /* TSTA, BMI : ni caractère ni fonction */
-    L("emet"); swi(0x45); to(JMP, "boucle");
-    L("coupe"); message("coupure"); br(BRA, "raccroche");
-    L("fin"); message("adieu");
+    L("emet"); to(JSR, "sort"); to(JMP, "boucle");
+    L("coupe"); to(JSR, "lache"); message("coupure"); br(BRA, "raccroche");
+    L("fin"); to(JSR, "recoit"); ext(LDAE, OUTTAIL); ext(0xB1, OUTHEAD); br(BNE, "fin");        /* CMPA ; émet d'abord ce qui reste */
+    to(JSR, "lache"); message("adieu");
     L("raccroche"); put(22); put(20); op(LDAI, 0x40); swi(0x47); swi(0x00); to(JMP, "debut");
+
+    L("lache");                                              /* rend le clavier au moniteur, touches relâchées */
+    op(LDAI, 1); ext(STAE, 0xF044); ext(LDAE, 0xF046); op(CMPA, 0xFF); br(BNE, "lache"); ext(LDAE, SAVED); ext(STAE, 0xF044); b(RTS);
+
+    L("colonnes");                                           /* A : touches enfoncées de la colonne KCOL, X : leur ancien état */
+    ext(LDBE, KCOL); to(LDXI, "masques"); b(0x3A); b(0xA6); b(0x84); ext(STAE, 0xF044);
+    ext(LDXI, KROWS); b(0x3A); ext(LDAE, 0xF046); b(0x43); b(RTS);             /* COMA */
+    L("clavier");                                            /* touche nouvelle ou répétée dans A, sinon 0 et Z ; une colonne par appel, sans jamais attendre */
+    ext(LDAE, 0xF000); op(ANDA, 2); ext(0xB1, FRAME); br(BEQ, "c1"); ext(STAE, FRAME); b(0x4D); br(BEQ, "c1");      /* une image de plus */
+    ext(TSTE, GUARD); br(BEQ, "c0"); ext(DECE, GUARD);
+    L("c0"); ext(TSTE, WAIT); br(BEQ, "c1"); ext(DECE, WAIT);
+    L("c1"); ext(TSTE, GUARD); br(BEQ, "lit"); to(JMP, "rien3");
+    L("lit");
+    op(LDAI, 15); ext(STAE, 0xF060); ext(LDBE, 0xF061);      /* actifs à 0 : bit 4 Lock, 5 Shift, 6 Ctrl */
+    b(0xC5); b(0x20); br(BNE, "c2"); ext(CLRE, LOCKED); br(BRA, "c3");         /* BITB */
+    L("c2"); b(0xC5); b(0x10); br(BNE, "c3"); op(LDAI, 1); ext(STAE, LOCKED);
+    L("c3"); ext(LDBE, KCOL); b(0x5C); b(0xC1); b(7); br(BNE, "c4"); b(0x5F); L("c4"); ext(STBE, KCOL);
+    br(BSR, "colonnes"); b(0xA1); b(0x84); br(BEQ, "tenue");                   /* CMPA ,X */
+    b(0xE6); b(0x84); b(0xA7); b(0x84); b(0x53); ext(STBE, NEWKEYS); b(0xC6); b(2); ext(STBE, GUARD);         /* LDB ,X ; STA ,X ; COMB ; LDB # */
+    ext(0xB4, NEWKEYS); br(BNE, "neuve"); ext(CLRE, HELD); br(BRA, "rien3");   /* ANDA */
+    L("neuve"); b(0xC6); b(0xFF); L("rang2"); b(0x5C); b(0x44); br(BCC, "rang2");             /* INCB ; LSRA : rang du bit */
+    ext(STBE, NEWKEYS); ext(LDAE, KCOL); b(0x48); b(0x48); b(0x48); ext(0xBB, NEWKEYS); ext(STAE, NEWKEYS); b(0x48); ext(0xBB, NEWKEYS);       /* 3 x (8 x colonne + rang) */
+    to(LDXI, "clefs"); b(0x1F); b(0x89); b(0x3A);
+    ext(LDAE, 0xF061); op(BITA, 0x40); br(BNE, "c5"); b(0x30); b(2); br(BRA, "c7");           /* Ctrl : LEAX 2,X */
+    L("c5"); op(BITA, 0x20); br(BEQ, "c6"); ext(TSTE, LOCKED); br(BEQ, "c7");
+    L("c6"); b(0x30); b(1);
+    L("c7"); b(0xA6); b(0x84); ext(STAE, HELD); b(0xC6); b(25); ext(STBE, WAIT); b(0x4D); b(RTS);
+    L("tenue"); ext(TSTE, WAIT); br(BNE, "rien3"); op(LDAI, 7); ext(STAE, WAIT); ext(LDAE, HELD); b(RTS);     /* sept par seconde, comme la ligne */
+    L("rien3"); b(0x4F); b(RTS);                             /* CLRA */
+    L("masques"); for (int i = 1; i < 8; i++) b(0xFF & ~(1 << i));
+    L("clefs"); keyboard();
 
     L("montre");                                             /* un caractère reçu, dans A */
     ext(TSTE, MINITEL); br(BEQ, "texte"); to(JMP, "videotex");

@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.29.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.29.1** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -118,7 +118,7 @@ c'est le calcul du moniteur 2R1 : `(XPEN-4)/2` donne la colonne, à quatre point
 Le modem V23 du Squale (réception à 1 200 bauds, émission à 75) appelle ici une adresse TCP. La donner par la ligne « Modem » du menu F1 (`HOTE:PORT`,
 Entrée pour valider, Suppr pour débrancher) ou par `--modem HOTE:PORT`. **L'appel ne part que lorsqu'un programme du Squale prend la ligne** ; rien n'est chiffré.
 
-`make` fabrique `cartouches/terminal.rom`, un petit terminal qui demande le moniteur 2R1 :
+`make` fabrique `cartouches/terminal.rom`, un petit terminal, pour le moniteur 2R1 ou SQLMON :
 
 ```bash
 make run CART=cartouches/terminal.rom ARGS="--modem localhost:2300"
@@ -135,7 +135,8 @@ Les touches sont celles de SQTEL, le terminal d'époque, d'après sa page d'aide
 | Correction | Échap 3 ou gauche | | Suite | Échap 9 ou bas |
 | Répétition | Échap 4 | | | |
 
-Appuyer sur Échap, relâcher, puis le chiffre. L'archivage (Échap 0) et l'aide (flèche droite) de SQTEL n'existent pas ici. En texte simple, Échap 1 raccroche aussi, et une page
+Appuyer sur Échap, relâcher, puis le chiffre. L'archivage (Échap 0) et l'aide (flèche droite) de SQTEL n'existent pas ici. On peut taper pendant la réception : rien ne se perd. En ligne, le terminal lit lui-même le clavier ; le voyant Lock ne suit donc plus
+la touche Shift jusqu'à la fin de l'appel, et les accents ne se tapent pas. En texte simple, Échap 1 raccroche aussi, et une page
 pleine s'efface au lieu de défiler, le défilement étant trop lent pour 1 200 bauds.
 
 ## Débogueur

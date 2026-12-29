@@ -67,7 +67,7 @@ static void test_addresses(void)
     CHECK(media_modem(m, &c, "", msg) && !m->modem && !*c.modem);
 }
 
-/* terminal en cartouche, avec le moniteur d'origine */
+/* terminal en cartouche, avec le moniteur d'origine et avec SQLMON */
 static void frames(int n) { while (n--) squale_frame(m); }
 static void type(const char *s) { CHECK(squale_type(m, s)); frames(20 + 12 * (int)strlen(s)); }
 static int ink(int row, int col, int color)                  /* points d'une couleur dans une case de 6 x 9, ligne et colonne depuis 1 */
@@ -80,10 +80,20 @@ static int ink(int row, int col, int color)                  /* points d'une cou
 static int lost;                           /* images où l'ACIA signale un caractère perdu */
 static void watch(int n) { while (n--) { squale_frame(m); lost += m->acia.ovrn; } }
 
-static void test_terminal(void)
+/* le texte tapé arrive en entier au serveur, par morceaux */
+static void typed(const char *s, const char *want)
 {
+    char b[128]; int n = 0, k;
+    CHECK(squale_type(m, s));
+    for (int i = 0; i < 40 + 10 * (int)strlen(s) && n < 100; i++) { watch(1); if (i % 8 == 0 && (k = heard(b + n, sizeof b - (size_t)n)) > 0) n += k; }
+    CHECK_EQ(n, (int)strlen(want)); CHECK(!memcmp(b, want, strlen(want)));
+}
+
+static void test_terminal(const char *rom)
+{
+    lost = 0;
     char b[16], page[1200];
-    if (!squale_load_rom(m, "roms/sqmon_2r1.bin")) { puts("modem : moniteur 2R1 absent, terminal non essayé"); return; }
+    if (!squale_load_rom(m, rom)) { printf("modem : %s absent, terminal non essayé avec lui\n", rom); return; }
     CHECK(squale_load_cart(m, "cartouches/terminal.rom")); CHECK(media_modem(m, &c, address, msg));
     squale_load_charset(m, "roms/charset_ef9365.rom");
     squale_reset(m); frames(300); type("o"); CHECK(until(LINE_OPEN)); answer(); frames(60);
@@ -122,6 +132,18 @@ static void test_terminal(void)
     CHECK(ink(15, 8, 0) > 5 && !ink(3, 9, 0) && !ink(4, 9, 0) && !ink(17, 1, 0));      /* 25 lignes, effacement, puis 15 */
     type("b\n"); frames(40); CHECK(heard(b, 16) == 2 && !memcmp(b, "b\r", 2));
     type("\x1B""xa"); frames(40); CHECK(heard(b, 16) == 3 && !memcmp(b, "\x1Bxa", 3));
+    /* toutes les touches, puis taper pendant que le serveur parle : rien ne se perd, ni dans un sens ni dans l'autre */
+    static const char *const all[] = {"abcdefghijklm", "nopqrstuvwxyz", "ABCDEFGHIJKLM", "NOPQRSTUVWXYZ", "0123456789,;:.-/", "!\"#$%&'()<>?=*+ "};
+    for (size_t i = 0; i < sizeof all / sizeof *all; i++) typed(all[i], all[i]);
+    k = sprintf(page, "\x0C"); for (int row = 0; row < 24; row++) { k += sprintf(page + k, "%s", row ? "\r\n" : ""); for (int col = 1; col <= 39; col++) page[k++] = 'H'; }
+    say(page, (size_t)k); typed("abcdefghijklmnopqrstuvwxyz0123456789", "abcdefghijklmnopqrstuvwxyz0123456789"); watch(200); whole = 0;
+    for (int row = 1; row <= 24; row++) for (int col = 1; col <= 39; col++) whole += ink(row, col, 0) == ink(1, 1, 0);
+    CHECK(ink(1, 1, 0) > 8); CHECK_EQ(whole, 24 * 39); CHECK_EQ(lost, 0);
+    key_set(m, 7, 3, true); watch(100); key_set(m, 7, 3, false); watch(100);                  /* deux secondes : répétée après une demie, au rythme de la ligne */
+    { char t[64]; k = heard(t, 64); CHECK(k >= 9 && k <= 13); for (int i = 0; i < k; i++) CHECK_EQ(t[i], 'c'); }
+    type("\x1B""1"); type("x"); key_set(m, 7, 5, true); CHECK(until(LINE_OPEN)); answer(); frames(20); key_set(m, 7, 5, false); frames(60);
+    CHECK(heard(b, 16) < 0);                                 /* la touche qui a répondu à la question n'est pas envoyée */
+    type("\x1B""1");
 }
 
 int main(void)
@@ -138,7 +160,7 @@ int main(void)
     squale_init(m);
     config_init(&c);
     CHECK(media_modem(m, &c, address, msg));
-    test_line(); test_addresses(); test_terminal();
+    test_line(); test_addresses(); test_terminal("roms/sqmon_2r1.bin"); test_terminal("rom/moniteur.bin");
     squale_free(m);
     free(m);
     return done("modem");

@@ -44,7 +44,7 @@ cartouches/terminal.rom: tools/terminal.c
 	@mkdir -p cartouches build
 	$(CC) $(CFLAGS) -o build/terminal $<
 	build/terminal $@
-test_modem: cartouches/terminal.rom
+test_modem: cartouches/terminal.rom rom/moniteur.bin
 $(TESTS): %: $(B)/%
 	$<
 $(B)/tests/test_pads.o: tests/test_pads.c
