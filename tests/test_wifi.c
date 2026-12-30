@@ -91,6 +91,9 @@ static void test_appel(void)
     compose(); squale_reset(m); CHECK_EQ(r(ETAT), LIBRE | SEULE); usleep(2000); CHECK_EQ(recv(peer, b, 1, MSG_DONTWAIT), 0);
     compose(); m->frame_pos = 0; CHECK(state_save(m, &c, "build/wifi.sqs", msg)); CHECK_EQ(state_load(m, &c, "build/wifi.sqs", msg), STATE_OK);
     CHECK(m->wifi != NULL); CHECK_EQ(r(ETAT), LIBRE | SEULE); usleep(2000); CHECK_EQ(recv(peer, b, 1, MSG_DONTWAIT), 0); CHECK(!called(20));
+    /* retirée puis rebranchée par le menu */
+    compose(); CHECK(media_wifi(m, &c, false, msg) && !c.wifi); CHECK_EQ(r(ETAT), 0xFF); usleep(2000); CHECK_EQ(recv(peer, b, 1, MSG_DONTWAIT), 0);
+    CHECK(media_wifi(m, &c, true, msg) && c.wifi); CHECK_EQ(r(ETAT), LIBRE | SEULE); tape("ATE0\r"); lit("OK\r\n"); compose(); w(ETAT, 0x43); run(2000);
 }
 
 /* un appel sans réponse n'arrête pas le Squale ; pendant ce temps la carte est occupée si on lui demande de raccrocher */

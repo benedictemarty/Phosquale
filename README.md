@@ -76,7 +76,7 @@ disquette.
 ## Menu (F1)
 
 La machine s'arrête pendant que le menu est ouvert. On y choisit la ROM (moniteur libre, d'origine, ROM d'amorçage ou fichier), la cartouche, la cassette et les deux disquettes, la protection
-des disquettes, le volume et la taille de la fenêtre. La liste montre d'abord les fichiers de `cartouches/`, `cassettes/`, `disquettes/`, `roms/`, `rom/`, du dossier
+des disquettes, le volume et la taille de la fenêtre, l'imprimante, l'adresse du modem et la carte Wi-Fi. La liste montre d'abord les fichiers de `cartouches/`, `cassettes/`, `disquettes/`, `roms/`, `rom/`, du dossier
 courant et de celui du fichier en place.
 
 **« Parcourir les dossiers de l'ordinateur »**, en deuxième ligne, mène partout ailleurs : Entrée ouvre un dossier ou prend un fichier, Gauche ou Effacement remonte
@@ -131,7 +131,7 @@ Entrée pour valider, Suppr pour débrancher) ou par `--modem HOTE:PORT`. **L'ap
 
 ### Carte Wi-Fi
 
-`--wifi` branche la carte Wi-Fi picowifi2ext (un Raspberry Pi Pico W sur la prise d'extension, projet de 2026 pas encore construit) en F0A0-F0AF, pour essayer sans matériel les programmes qui s'en servent. Absente par défaut ; pour l'avoir à chaque lancement avec fenêtre, écrire `wifi=oui` dans `phosquale.cfg`.
+`--wifi` branche la carte Wi-Fi picowifi2ext (un Raspberry Pi Pico W sur la prise d'extension, projet de 2026 pas encore construit) en F0A0-F0AF, pour essayer sans matériel les programmes qui s'en servent. Absente par défaut. La ligne « Carte Wi-Fi » du menu F1 la branche ou la retire en marche (la retirer coupe l'appel) et dit si un appel est en cours ; « Enregistrer la configuration » la garde pour les lancements suivants. Un programme qui ne cherche la carte qu'à son départ est à relancer.
 Le programme compose lui-même par `ATDT hôte:port` ; **rien ne part avant**. Le Wi-Fi est le réseau de l'ordinateur : toujours joint, tout nom et tout mot de passe sont acceptés et rien n'en est gardé sur le disque. Pas de liaison chiffrée : un appel vers un port donné par `AT+TLSPORT` finit par `NO CARRIER`, sans rien envoyer. Pas d'appel reçu.
 
 ### Terminal

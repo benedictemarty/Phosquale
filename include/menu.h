@@ -6,7 +6,7 @@
 
 enum { MENU_W = 640, MENU_H = 480, MENU_FILES = 4096 };
 enum { K_UP = 256, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_DEL, K_ESC, K_HOME, K_END, K_PGUP, K_PGDN };     /* sinon : une lettre */
-enum { I_ROM, I_CART, I_TAPE, I_PLAY, I_TURBO, I_DISK1, I_DISK2, I_PROTECT, I_VOLUME, I_SCALE, I_FULL, I_PRINTER, I_MODEM, I_STATE, I_RESET, I_SAVE, I_RESUME, I_COUNT };
+enum { I_ROM, I_CART, I_TAPE, I_PLAY, I_TURBO, I_DISK1, I_DISK2, I_PROTECT, I_VOLUME, I_SCALE, I_FULL, I_PRINTER, I_MODEM, I_WIFI, I_STATE, I_RESET, I_SAVE, I_RESUME, I_COUNT };
 
 typedef struct {
     bool open, browsing, editing, error;   /* editing : saisie de l'adresse du modem ; les lettres viennent alors du texte tapé */

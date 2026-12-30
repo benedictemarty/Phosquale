@@ -32,6 +32,7 @@ bool media_disk(squale_t *m, config_t *c, int drive, const char *path, char msg[
 bool media_drop(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);    /* d'après l'extension */
 void media_printer(squale_t *m, config_t *c, int type);      /* feuille neuve, dans PRINT_DIR */
 bool media_modem(squale_t *m, config_t *c, const char *address, char msg[MSG_CAP]);        /* "" : débranche */
+bool media_wifi(squale_t *m, config_t *c, bool present, char msg[MSG_CAP]);       /* branche ou retire la carte ; la retirer coupe l'appel */
 void media_protect(squale_t *m, const config_t *c);
 /* Écrit une disquette modifiée sans la sortir ; mêmes règles que media_eject */
 bool media_flush(squale_t *m, int drive, char msg[MSG_CAP]);

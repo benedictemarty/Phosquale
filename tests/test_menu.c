@@ -68,7 +68,7 @@ static void test_keys(void)
     at(I_CART);
     CHECK(n.open);
     menu_key(&n, K_UP); CHECK_EQ(n.cursor, I_ROM); menu_key(&n, K_UP); CHECK_EQ(n.cursor, I_RESUME);
-    menu_key(&n, K_RIGHT); CHECK_EQ(n.cursor, I_RESET); menu_key(&n, K_UP); CHECK_EQ(n.cursor, I_STATE); menu_key(&n, K_UP); menu_key(&n, K_UP); menu_key(&n, K_UP);
+    menu_key(&n, K_RIGHT); CHECK_EQ(n.cursor, I_RESET); menu_key(&n, K_UP); CHECK_EQ(n.cursor, I_STATE); for (int i = 0; i < 4; i++) menu_key(&n, K_UP);
     menu_key(&n, K_ENTER); CHECK(c.full && n.window); menu_key(&n, K_LEFT); CHECK(!c.full);
     at(I_VOLUME); menu_key(&n, K_RIGHT); CHECK_EQ(c.volume, 0); menu_key(&n, K_LEFT); CHECK_EQ(c.volume, 100);
     c.volume = 45; menu_key(&n, K_RIGHT); CHECK_EQ(c.volume, 50); c.volume = 100;
@@ -80,6 +80,9 @@ static void test_keys(void)
     menu_key(&n, K_ENTER); for (int i = 0; i < 100; i++) menu_key(&n, 'a'); CHECK_EQ(strlen(n.text), LINE_CAP - 1); menu_draw(&n, rgb);
     menu_key(&n, K_ESC); CHECK(n.open && !n.editing && !strcmp(c.modem, "hote:23")); menu_draw(&n, rgb);
     menu_key(&n, K_DEL); CHECK(!m->modem && !*c.modem);
+    at(I_WIFI); CHECK_EQ(squale_peek(m, 0xF0A2), 0xFF); menu_draw(&n, rgb); menu_key(&n, K_DEL); CHECK(!m->wifi && !c.wifi);       /* Suppr ne branche pas */
+    menu_key(&n, K_ENTER); CHECK(n.open && !n.error && c.wifi && m->wifi && *n.msg); CHECK_EQ(squale_peek(m, 0xF0A2), 0x50); CHECK_EQ(squale_peek(m, 0xF0A3), 1); menu_draw(&n, rgb);
+    menu_key(&n, K_RIGHT); CHECK(!m->wifi && !c.wifi); CHECK_EQ(squale_peek(m, 0xF0A2), 0xFF); menu_key(&n, K_LEFT); CHECK(m->wifi && c.wifi); menu_key(&n, K_DEL); CHECK(!m->wifi && !c.wifi);
     at(I_SCALE); for (int i = 0; i < 4; i++) menu_key(&n, K_RIGHT);
     CHECK_EQ(c.scale, 1); c.scale = 3;
     at(I_SAVE); menu_key(&n, K_ENTER); CHECK(!n.error && n.open && *n.msg);

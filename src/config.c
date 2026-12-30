@@ -140,6 +140,15 @@ bool media_modem(squale_t *m, config_t *c, const char *address, char msg[MSG_CAP
     return line ? say(msg, true, "Modem relié à ", address) : say(msg, true, "Modem débranché", "");
 }
 
+bool media_wifi(squale_t *m, config_t *c, bool present, char msg[MSG_CAP])
+{
+    wifi_t *card = present ? wifi_open() : NULL;
+    if (present && !card) return say(msg, false, "Carte Wi-Fi : mémoire insuffisante", "");
+    squale_plug_wifi(m, card);
+    c->wifi = present;
+    return say(msg, true, present ? "Carte Wi-Fi branchée en F0A0" : "Carte Wi-Fi retirée", "");
+}
+
 void media_printer(squale_t *m, config_t *c, int type)
 {
     char p[48] = PRINT_DIR "/page.png";
