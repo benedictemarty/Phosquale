@@ -64,7 +64,10 @@ At the monitor prompt "*", D boots a floppy disk, E loads and runs a tape.
   F11         full screen
   F12         screenshot
 PC gamepads are used as Squale joysticks. "./phosquale --help" lists the
-options.
+options. "--wifi" adds an emulated picowifi2ext Wi-Fi card at F0A0 (a project
+not built yet): nothing is sent until a Squale program dials.
+"--charset libre" selects the free EF9365 characters, which are also used when
+charset_ef9365.rom is not there.
 
 5. Status
 ---------
