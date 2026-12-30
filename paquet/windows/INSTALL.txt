@@ -54,7 +54,7 @@ At the monitor prompt "*", D boots a floppy disk, E loads and runs a tape.
 
 4. Emulator keys
 ----------------
-  F1          menu: cartridge, tape, disks, monitor, printer, snapshots...
+  F1          menu: cartridge, tape, disks, printer, modem, Wi-Fi card...
   F2 / F4     quick save / quick restore
   F5          reset
   F6 / F7     tape: play or pause / rewind
@@ -62,8 +62,9 @@ At the monitor prompt "*", D boots a floppy disk, E loads and runs a tape.
   F11         full screen
   F12         screenshot
 PC gamepads are used as Squale joysticks. "phosquale.exe --help" lists the
-options. "--wifi" adds an emulated picowifi2ext Wi-Fi card at F0A0 (a project
-not built yet): nothing is sent until a Squale program dials.
+options. "--wifi", or the line "Carte Wi-Fi" of the F1 menu, adds an emulated
+picowifi2ext Wi-Fi card at F0A0 (a project not built yet): nothing is sent
+until a Squale program dials.
 "--charset libre" selects the free EF9365 characters, which are also used when
 charset_ef9365.rom is not there.
 
