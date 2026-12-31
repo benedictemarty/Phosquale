@@ -34,6 +34,15 @@ juge()
 }
 
 {
+epreuve net-protection reseau reseau.asm 's/LDB #\$40 .*/CLRB/' &
+epreuve net-autre-lecteur reseau reseau.asm '/^ESTN/,/PULS/s/CMPA #3/CMPA #0/' &
+epreuve net-code reseau reseau.asm 's/FCC "206",0/FCB 0/' &
+epreuve net-coupure reseau reseau.asm 's/LDA #\$14/LDA #$10/' &
+epreuve net-bavard reseau reseau.asm 's/LEAY -1,Y$/LEAY 1,Y/;s/LDY #4096/LDY #2/' &
+epreuve net-piste reseau reseau.asm 's/LDA 39,X/LDA #31/' &
+epreuve net-version reseau net.asm 's/CMPA #1$/CMPA #2/' &
+epreuve net-debranche reseau net.asm 's/^ORIGINE FDB DLIT,DECR/ORIGINE FDB HLIT,DECR/' &
+epreuve net-prefixe reseau noyau.inc "s/CMPA #'n$/CMPA #'!/" &
 epreuve pilote-registre-B imprimante print.asm 's/PSHS A,B,X/CLRB\n        PSHS A,B,X/' &
 epreuve pilote-amorce imprimante print.asm 's/STA IMPRC/STA $0100/' &
 epreuve pilote-prete imprimante print.asm 's/ORCC #\$08/ANDCC #$F7/' &

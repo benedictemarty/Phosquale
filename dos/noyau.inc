@@ -329,7 +329,7 @@ LISNOM2 PSHS X,Y
         CMPA #$20       ; espaces en tête
         BEQ .tete
         BRA .faux
-.debut  BSR LECT        ; lecteur en tête ?
+.debut  JSR LECTN       ; lecteur en tête ?
         BCS .nom
         CMPA #'.
         BNE .faux
@@ -816,6 +816,28 @@ MQUOI   FCC "WHAT?",FIN
 MABSENT FCC "NOT THERE",FIN
 MLIEN   FCC "NO LINK",FIN
 MERR    FCC "DISK ERROR #",FIN
+
+; Lecteur en tête d'un nom : chiffre, comme LECT, ou « N: » quand NET a branché le réseau. Le « : » est aussi le séparateur de commandes
+LECTN   CMPA #'n
+        BEQ .n
+        CMPA #'N
+        BNE .chif
+.n      LDB [PTR]
+        CMPB #':
+        BNE .chif
+        LDB DLIRE+1     ; le pilote est en C7xx
+        CMPB #$C7
+        BNE .chif
+        LDA #3
+        STA FLECT,X
+        INC LECDON
+        LDD PTR
+        ADDD #1
+        STD PTR
+        LDA #'.         ; comme après un chiffre
+        RTS             ; C = 0
+.chif   JMP LECT
+NSUITE  EQU *           ; place libre, prise par le pilote de N:
 
 ; ---------- adresses de la console, à place fixe : des programmes les appellent par saut indirect ----------
         ORG $D3E5

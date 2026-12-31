@@ -57,7 +57,7 @@ VALIDE  PSHS A,B,X
         PULS A,B,X,PC
 
 ; Note que le secteur D est pris ; C = 1 s'il l'était déjà : la place libre boucle. Garde tout.
-; Lecteurs 0 et 1, 2815 secteurs au plus ; au-delà, rien n'est contrôlé
+; Lecteurs 0 et 1, 2560 secteurs au plus ; au-delà, rien n'est contrôlé
 MARQUE  PSHS A,B,X
         LDB FLECT,U
         CMPB #1

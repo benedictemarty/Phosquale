@@ -149,6 +149,29 @@ bool media_wifi(squale_t *m, config_t *c, bool present, char msg[MSG_CAP])
     return say(msg, true, present ? "Carte Wi-Fi branchée en F0A0" : "Carte Wi-Fi retirée", "");
 }
 
+int media_net_state(const squale_t *m)
+{
+    /* À l'invite, le bas de la pile de SQLDOS ramène juste après LDX #INVITE, JSR TEXTE, JSR INBUFF */
+    enum { PILE = 0xC07F };
+    const uint8_t *r = m->ram;
+    const int retour = r[PILE - 2] << 8 | r[PILE - 1];
+    if (m->cpu.s > PILE - 2 || m->cpu.s < PILE - 64 || retour < 0xCD00 + 9 || retour >= 0xD400) return NET_AILLEURS;
+    const uint8_t *p = r + retour - 9;
+    if (memcmp(p, "\x8E\xCC\x8E\xBD", 4) || memcmp(p + 6, "\xBD\xCD\x1B", 3)) return NET_AILLEURS;
+    if (memcmp(r + 0xCCFD, "SQ", 2)) return NET_ANCIEN;
+    return r[0xDE01] == 0xC7 ? NET_BRANCHE : NET_LIBRE;
+}
+
+bool media_net(squale_t *m, config_t *c, char msg[MSG_CAP])
+{
+    const int e = media_net_state(m);
+    if (e == NET_AILLEURS) return say(msg, false, "Démarrer SQLDOS et attendre son invite +++, puis revenir ici", "");
+    if (e == NET_ANCIEN) return say(msg, false, "Ce SQLDOS n'a pas la commande NET ; il faut une disquette de la 0.45.0 ou après", "");
+    if (e == NET_LIBRE && !m->wifi && !media_wifi(m, c, true, msg)) return false;
+    squale_type(m, e == NET_BRANCHE ? "NET OFF\n" : "NET\n");
+    return say(msg, true, e == NET_BRANCHE ? "N: débranché" : "N: demandé au serveur", "");
+}
+
 void media_printer(squale_t *m, config_t *c, int type)
 {
     char p[48] = PRINT_DIR "/page.png";

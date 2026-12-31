@@ -3,12 +3,18 @@
 /* Essais du système sur l'émulateur : essai_dos DOSSIER [groupe | rapide]. DOSSIER contient les fichiers construits (systeme.imd, disque, *.CMD).
  * L'écran est relevé aux appels SWI 01 et 40 ; les touches sont fournies aux appels SWI 00 et 03, sauf dans l'essai du vrai clavier.
  * Rend 0 si tout passe. Toutes les disquettes sont faites par disque.c. */
-#include "squale.h"
+#include "config.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <arpa/inet.h>
+#include <signal.h>
+#include <sys/prctl.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 enum { ATTENTE = 1, MONITEUR, RETOUR, TROP_LONG, COUPURE };
 #define SECONDE 875000L
@@ -32,6 +38,7 @@ static int muet;                                              /* fonction 11, bi
 static int inversions;                                        /* changements de densité demandés */
 static int coupe_a;                                           /* non nul : arrêter la machine avant cette écriture */
 static const char *groupe = "";
+static bool reseau_reel;
 
 static bool verifie(bool ok, const char *f, ...)
 {
@@ -88,6 +95,8 @@ static int pas(void)
     }
     m->audio_len = 0;
     squale_step(m);
+    static int tours;
+    if (reseau_reel && m->wifi && pc >= 0xE5C0 && pc < 0xE600 && !(wifi_peek(m->wifi, 0) & 1) && !(++tours & 511)) usleep(60);   /* le pilote attend un octet : la machine va plus vite que le serveur */
     return 0;
 }
 
@@ -395,7 +404,7 @@ static int compte(const char *s, const char *t) { int n = 0; while ((s = strstr(
 static void demarrage(void)
 {
     allume("cas.imd", NULL);
-    verifie(cours(30) == ATTENTE, "pas de question sur la date");
+    verifie(cours(30) == ATTENTE, "pas de question sur la date"); verifie(media_net_state(m) == NET_AILLEURS, "menu : la question sur la date passe pour l'invite");
     verifie(compte(sortie, "SQLDOS 2026.1 PAR BMARTY - EUPL 1.2") == 1, "titre : %.80s", sortie);
     montre("JJ/MM/AA");
     bool nul = true;
@@ -785,7 +794,7 @@ static void fichiers(void)
         int c = lit8(FCB1 + 4); if (!c) libres++; else if (c & 0x80) effaces++; else noms++;
         if (!memcmp(m->ram + FCB1 + 4, "PETIT\0\0\0BIN", 11)) verifie(!lit8(FCB1 + 47) && lit8(FCB1 + 48) == 5 + (noms + effaces - 1) / 10 && lit8(FCB1 + 49) == 16 + 24 * ((noms + effaces - 1) % 10) && lit16(FCB1 + 21) == 5 && lit8(FCB1 + 15) == 0xC0, "place de l'entrée %d,%d,%d", lit8(FCB1 + 47), lit8(FCB1 + 48), lit8(FCB1 + 49));
     }
-    verifie(e == 8 && noms == 33 && effaces == 1 && noms + effaces + libres == 160, "répertoire : %d, %d, %d, erreur %d", noms, effaces, libres, e);
+    verifie(e == 8 && noms == 35 && effaces == 1 && noms + effaces + libres == 160, "répertoire : %d, %d, %d, erreur %d", noms, effaces, libres, e);
     verifie(!lit16(0xD409), "le répertoire entre dans la chaîne");
     verifie(!fms(FCB1, 16, 0) && !memcmp(m->ram + FCB1 + 80, "SQLDOS\0", 7) && lit8(FCB1 + 64 + 39) == 32, "SIR");
     nomme(FCB1, 0, ""); met16(FCB1 + 30, 3); verifie(!fms(FCB1, 9, 0) && lit8(FCB1 + 64 + 38) == 39, "secteur désigné");
@@ -1130,6 +1139,126 @@ static void imprimante(void)                                  /* PRINT.SYS, char
     /* le pilote reste en place d'une commande à l'autre */
     if (!demarre("cas.imd", NULL)) return;
     commande("GET PRINT.SYS", 20); commande("CAT", 60); montre("PRINT.SYS"); verifie(lit8(0xCCE4) != 0x39, "pilote perdu après CAT");
+}
+
+/* ---------- N:, lecteur du réseau ; le serveur est ici même, rien ne sort de l'ordinateur ---------- */
+
+enum { S_BON, S_COUPE, S_ABSENT, S_ENTIER, S_MUET, S_BAVARD, S_CASSE, S_REFUS };      /* coupe : raccroche après chaque réponse ; entier : ignore Range ; casse : une réponse sur trois tronquée ; refus : le bon contenu sous un code 404 */
+
+static pid_t sert(int genre, int *port)
+{
+    char p[512]; static uint8_t d[1 << 20];
+    snprintf(p, sizeof p, "%s/essais/net.dsk", dossier);
+    FILE *f = fopen(p, "rb");
+    if (!f) { perror(p); exit(2); }
+    const long taille = (long)fread(d, 1, sizeof d, f);
+    fclose(f);
+    struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+    socklen_t l = sizeof a;
+    int e = socket(AF_INET, SOCK_STREAM, 0);
+    if (e < 0 || bind(e, (struct sockaddr *)&a, sizeof a) || listen(e, 4) || getsockname(e, (struct sockaddr *)&a, &l)) { perror("serveur"); exit(2); }
+    *port = ntohs(a.sin_port);
+    fflush(stdout);
+    pid_t fils = fork();
+    if (fils) { close(e); return fils; }
+    prctl(PR_SET_PDEATHSIG, SIGKILL); signal(SIGPIPE, SIG_IGN);
+    for (int n = 0;;) {
+        int c = accept(e, NULL, NULL);
+        char q[2048], r[700]; size_t k = 0;
+        for (ssize_t i; c >= 0 && (i = recv(c, q + k, sizeof q - 1 - k, 0)) > 0;) {
+            q[k += (size_t)i] = 0;
+            if (!strstr(q, "\r\n\r\n")) continue;
+            k = 0;
+            long x = -1, y = -1;
+            const char *g = strstr(q, "\r\nRange: bytes=");
+            const bool juste = !strncmp(q, "GET /d/net.dsk HTTP/1.1\r\nHost: 127.0.0.1:", 41) && g && sscanf(g + 15, "%8ld-%8ld\r\n", &x, &y) == 2 && y == x + 255;
+            if (genre == S_MUET) continue;
+            if (genre == S_BAVARD) { while (send(c, "HTTP/1.1 206 X\r\nX: ", 19, 0) > 0 && send(c, "abcdefgh\r\n", 10, 0) > 0) { } break; }
+            if (genre == S_ABSENT || !juste || y >= taille) { int m1 = snprintf(r, sizeof r, "HTTP/1.1 %s\r\nContent-Length: 4\r\n\r\nnon\n", juste && genre != S_ABSENT ? "416 Range Not Satisfiable" : "404 Not Found"); send(c, r, (size_t)m1, 0); continue; }
+            int m1 = genre == S_ENTIER ? snprintf(r, 400, "HTTP/1.1 200 OK\r\nContent-Length: %ld\r\n\r\n", taille)
+                : snprintf(r, 400, "HTTP/1.1 206 Partial Content\r\nServer: essai\r\nContent-Length: 256\r\nContent-Range: bytes %ld-%ld/%ld\r\n\r\n", x, y, taille);
+            if (genre == S_ENTIER) { send(c, r, (size_t)m1, 0); send(c, d, (size_t)taille, 0); continue; }
+            if (genre == S_REFUS) memcpy(r + 9, "404", 3);
+            const bool casse = genre == S_CASSE && ++n % 3 == 0;
+            memcpy(r + m1, d + x, 256); send(c, r, (size_t)m1 + (casse ? 100 : 256), 0);          /* d'un coup, comme un vrai serveur */
+            if (casse) break;
+            if (genre == S_COUPE) break;
+        }
+        if (c >= 0) { shutdown(c, SHUT_WR); close(c); }
+    }
+}
+static void arrete(pid_t p) { kill(p, SIGKILL); waitpid(p, NULL, 0); }
+
+static bool demarre_n(int port, bool attendu)
+{
+    char s[80];
+    if (!demarre("net0.imd", "net1.imd")) return false;
+    squale_plug_wifi(m, wifi_open()); reseau_reel = true;
+    snprintf(s, sizeof s, "NET 127.0.0.1:%d/d/net.dsk", port);
+    commande(s, 400);
+    return attendu ? montre("N: LOINTAINE") : tait("N: LOINTAINE");
+}
+
+static void reseau(void)
+{
+    int port; pid_t p; char s[200];
+    static uint8_t gros[30000]; uint32_t h = 7;
+    for (size_t i = 0; i < sizeof gros; i++) gros[i] = (uint8_t)((h = h * 1103515245 + 12345) >> 16);
+    fichier("gros.bin", gros, sizeof gros); fichier("loin.txt", "BONJOUR DU SERVEUR\n", 19);
+    disque("creer net.imd -n LOINTAINE -v 9 -p 12"); disque("ajouter net.imd -t loin.txt LOIN.TXT"); disque("ajouter net.imd -d gros.bin GROS.DAT"); disque("ajouter net.imd -b ../JUMP.CMD SAUTE.CMD"); disque("brut net.imd net.dsk");
+    disque("creer net1.imd -n RECOIT -v 2");
+    snprintf(s, sizeof s, "cp %s/systeme.imd %s/essais/net0.imd", dossier, dossier); if (system(s)) exit(2);
+
+    /* sans NET : N: n'existe pas, et « : » sépare toujours les commandes */
+    if (!demarre("net0.imd", NULL)) return;
+    const uint16_t avant = (uint16_t)lit16(0xDE01);
+    /* ligne « Disque N: » du menu F1 : ne tape qu'à l'invite */
+    config_t reg; char msg[MSG_CAP]; config_init(&reg);
+    verifie(media_net_state(m) == NET_LIBRE, "menu : l'invite n'est pas reconnue"); met8(0xCCFD, 0); verifie(media_net_state(m) == NET_ANCIEN && !media_net(m, &reg, msg) && !m->wifi && !m->type[0], "menu : SQLDOS sans NET"); met8(0xCCFD, 'S');
+    verifie(media_net(m, &reg, msg) && m->wifi && reg.wifi && !strcmp(m->type, "NET\n"), "menu : NET n'est pas tapé"); m->type[0] = 0; squale_plug_wifi(m, NULL);
+    commande("LIST N:DATE", 30); montre("introuvable"); montre("DATE INCONNUE"); commande("CAT N:", 30); tait("SECTEUR(S) LIBRE(S)");
+    commande("NET", 60); montre("PAS DE CARTE WI-FI"); verifie(lit16(0xDE01) == avant && !lit8(0xC74D), "NET a touché au système sans carte");
+    squale_plug_wifi(m, wifi_open()); reseau_reel = true;
+    for (const char **c = (const char *[]){"NET /X", "NET HOTE", "NET HOTE:80", "NET UN.NOM.D'HOTE.BEAUCOUP.TROP.LONG.POUR.LA.PLACE/X", "NET H/CHEMIN/BEAUCOUP/TROP/LONG/POUR/LA/PLACE/QUI/LUI/EST/DONNEE", NULL}; *c; c++) { commande(*c, 30); montre("ADRESSE ATTENDUE"); }
+    commande("NET 127.0.0.1:1/X", 100); montre("SERVEUR INJOIGNABLE"); verifie(lit16(0xDE01) == avant, "N: branché sans serveur");
+    met8(0xCCFF, 2); commande("NET", 20); montre("PAS DE CETTE VERSION"); verifie(lit16(0xDE01) == avant, "N: branché sur un autre système");
+
+    p = sert(S_BON, &port); permis = true;
+    if (demarre_n(port, true)) {
+        verifie(media_net_state(m) == NET_BRANCHE && media_net(m, &reg, msg) && !strcmp(m->type, "NET OFF\n"), "menu : NET OFF n'est pas tapé"); m->type[0] = 0;
+        commande("CAT N:", 60); montre("LOIN"); montre("GROS"); commande("CAT 3,GR", 60); montre("GROS"); tait("LOIN.TXT");
+        commande("LIST N:LOIN", 60); montre("BONJOUR DU SERVEUR"); commande("LIST n:LOIN.TXT", 60); montre("BONJOUR DU SERVEUR"); commande("LIST 3.LOIN", 60); montre("BONJOUR DU SERVEUR");
+        commande("N:SAUTE CD03", 60); tait("NOT THERE"); commande("N:ABSENT", 60); montre("NOT THERE"); commande("N:", 30); montre("WHAT?");
+        commande("LIST N:LOIN:LIST N:LOIN", 60); { const char *a = strstr(sortie, "BONJOUR"); verifie(a && strstr(a + 1, "BONJOUR"), "deux commandes sur une ligne"); }
+        commande("LIST NET:DATE", 30); montre("introuvable"); montre("DATE INCONNUE");
+        /* tout copier, puis comparer hors de SQLDOS */
+        commande("COPY N:,1", 400); commande("COPY N:LOIN.TXT,1.AUTRE.TXT", 60); commande("NET", 60); montre("N: LOINTAINE");
+        /* rien ne s'écrit sur N: ; FORMAT 3 ne doit toucher à aucune vraie disquette */
+        const int e = ecritures;
+        for (const char **c = (const char *[]){"DELETE N:LOIN.TXT", "RENAME N:LOIN.TXT,X.TXT", "COPY 0.LISEZMOI.TXT,N:", "SAVE N:X,0,10", "PROT N:LOIN.TXT,W", "LINK N:SAUTE.CMD", "FORMAT 3", "RECUP 3", NULL}; *c; c++) {
+            snprintf(s, sizeof s, "%s\nOO\nFORMAT", *c); commande(s, 200); verifie(ecritures == e, "« %s » a écrit sur une disquette", *c);
+        }
+        commande("RENAME N:LOIN.TXT,X.TXT", 60); montre(" contre l'"); commande("CAT N:", 60); montre("LOIN"); tait("X.TXT");
+        commande("ASN W=3,S=3", 30); commande("0.NET OFF", 60); montre("DEBRANCHE"); verifie(lit16(0xDE01) == avant && !lit8(0xCC0B) && !lit8(0xCC0C), "NET OFF laisse des traces");
+        commande("CAT 3", 30); tait("LOIN"); commande("CAT 0", 60); montre("NET");
+        snprintf(s, sizeof s, "%s/essais/net1b.imd", dossier); verifie(disk_save(m->fdc.disk[1], s), "disquette 1 non enregistrée");
+        if (ratés) goto fin;                                    /* rien de juste à extraire */
+        disque("controler net1b.imd"); disque("extraire net1b.imd GROS.DAT gros2.bin"); disque("extraire net1b.imd LOIN.TXT loin2.txt -t"); disque("extraire net1b.imd AUTRE.TXT autre2.txt -t");
+        snprintf(s, sizeof s, "cd %s/essais && head -c 30000 gros2.bin | cmp -s - gros.bin && cmp -s loin2.txt loin.txt && cmp -s autre2.txt loin.txt", dossier); verifie(!system(s), "copies différentes de l'original");
+        /* carte retirée en marche, puis remise : erreur, puis tout reprend */
+        snprintf(s, sizeof s, "NET 127.0.0.1:%d/d/net.dsk", port); commande(s, 100); montre("N: LOINTAINE");
+        squale_plug_wifi(m, NULL); commande("CAT N:", 100); tait("LOIN"); squale_plug_wifi(m, wifi_open()); commande("CAT N:", 100); montre("LOIN");
+    }
+    arrete(p); commande("CAT N:", 200); tait("GROS"); commande("CAT 0", 60); montre("NET");
+
+    p = sert(S_COUPE, &port); if (demarre_n(port, true)) { commande("LIST N:LOIN", 100); montre("BONJOUR DU SERVEUR"); } arrete(p);
+    p = sert(S_CASSE, &port); if (demarre_n(port, true)) { commande("COPY N:GROS.DAT,1", 900); snprintf(s, sizeof s, "%s/essais/net1b.imd", dossier); disk_save(m->fdc.disk[1], s); disque("extraire net1b.imd GROS.DAT gros2.bin");
+        snprintf(s, sizeof s, "cd %s/essais && head -c 30000 gros2.bin | cmp -s - gros.bin", dossier); verifie(!system(s), "copie fausse quand le serveur coupe"); } arrete(p);
+    for (const int *g = (const int[]){S_ABSENT, S_ENTIER, S_MUET, S_BAVARD, S_REFUS, -1}; *g >= 0; g++) { p = sert(*g, &port); demarre_n(port, false); verifie(lit16(0xDE01) == avant, "genre %d : N: resté branché", *g); arrete(p); }
+fin:
+    if (p > 0 && !waitpid(p, NULL, WNOHANG)) arrete(p);
+    reseau_reel = false;
+    eteint(); permis = false;
 }
 
 /* ---------- suite au hasard, comparée à un modèle ---------- */
@@ -1682,7 +1811,7 @@ int main(int argc, char **argv)
 {
     static const struct { const char *nom; void (*f)(void); } groupes[] = {
         {"demarrage", demarrage}, {"interprete", interprete}, {"saisie", saisie}, {"entrees", entrees}, {"pages", pages}, {"commandes", commandes},
-        {"fichiers", fichiers}, {"formats", formats}, {"defauts", defauts}, {"deux", deux}, {"densite", densite}, {"clavier", clavier}, {"ecriture", ecriture}, {"directs", directs}, {"epoque", epoque}, {"imprimante", imprimante}, {"ecrire", ecrire}, {"neuves", neuves}, {"limites", limites}, {"recup", recup}, {"coupures", coupures}, {"hasard", au_hasard}};
+        {"fichiers", fichiers}, {"formats", formats}, {"defauts", defauts}, {"deux", deux}, {"densite", densite}, {"clavier", clavier}, {"ecriture", ecriture}, {"directs", directs}, {"epoque", epoque}, {"imprimante", imprimante}, {"reseau", reseau}, {"ecrire", ecrire}, {"neuves", neuves}, {"limites", limites}, {"recup", recup}, {"coupures", coupures}, {"hasard", au_hasard}};
     if (argc < 2) { fprintf(stderr, "essai_dos DOSSIER [groupe | rapide]\n"); return 2; }
     setvbuf(stdout, NULL, _IOLBF, 0);
     dossier = argv[1];

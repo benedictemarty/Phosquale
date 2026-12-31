@@ -51,6 +51,28 @@ Le catalogue Prophet a aussi `atelier.imd` (`make dist-atelier`) : Dynastar, le 
 
 `PRINT.SYS`, sur la disquette système, est le pilote de l'imprimante. Les programmes FLEX qui impriment le chargent seuls ; les commandes de SQLDOS n'impriment pas. Avec Phosquale, choisir l'imprimante dans le menu F1 ou par `--printer FICHIER` ; sans imprimante, un programme qui imprime attend.
 
+## N:, le disque du réseau
+
+`NET` branche un lecteur de plus, **N:**, dont la disquette est sur un serveur : par défaut, le catalogue Prophet, avec SQLBASIC, Dynastar, Dynasoft Pascal et DynaForm. Il faut la carte Wi-Fi : `--wifi`, ou le menu F1 ; la version pour navigateur l'a toujours.
+
+| Pour | Taper |
+|---|---|
+| brancher N: | `NET`, ou **F1, « Disque N: du réseau », Entrée**, qui branche aussi la carte |
+| voir ses fichiers, son aide | `CAT N:`, `LIST N:LISEZMOI` |
+| copier un programme | `COPY N:SQLBASIC.CMD,0` |
+| tout copier sur le lecteur 1 | `COPY N:,1` |
+| lancer sans copier | `N:SQLBASIC` |
+| débrancher | `NET OFF`, ou la même ligne du menu |
+
+La ligne du menu ne marche qu'à l'invite `+++` ; ailleurs, elle le dit et ne tape rien.
+
+- **Lecture seule.** Rien ne part vers le serveur, sauf les demandes de lecture. La liaison n'est pas chiffrée.
+- N: est le lecteur 3 : `CAT 3` convient aussi. Il est débranché au redémarrage.
+- Les programmes en plusieurs fichiers, comme Dynastar ou Pascal, cherchent les autres sur le lecteur des commandes : les copier d'abord.
+- « SERVEUR INJOIGNABLE » : réseau absent, ou mauvaise adresse. « PAS D'IMAGE DE DISQUETTE » : le serveur répond, mais pas avec une disquette.
+- **Son propre serveur** : `NET hôte[:port]/chemin/image.dsk`, sur une ligne à part ; hôte et port 37 caractères, chemin 43 au plus. Le serveur doit accepter les demandes partielles (`Range`). L'image se fait avec `build/dos/disque brut image.imd image.dsk`.
+- Dans un navigateur, seul le site de la page est joignable.
+
 ## Préparer une disquette neuve
 
 **FORMAT efface tout ce que contient la disquette.** Il refuse celle d'où vient la commande.

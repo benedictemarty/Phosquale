@@ -26,14 +26,16 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 | Zone | Adresses | Pris | Libre |
 |---|---|---|---|
 | Démarrage à froid | C200-C6FF | 420 | 860 |
-| Variables privées et tables | CC50-CCBF | 70 | 42 |
-| DOS | CD00-D3FF | 1702 | 90 |
+| Variables privées et tables | CC50-CCBF | 70 | 42, l'adresse de N: |
+| DOS | CD00-D3FF | 1748 | 44 |
 | Gestion des fichiers | D400-DDFF | 2428 | 132 |
 | Accès aux disques, fin d'un fichier neuf, entrées du répertoire | DE00-DFFF | 487 | 25 |
-| Effacer, renommer, prolonger | E2C0-E5FF | 832 | 0 |
+| Effacer, renommer, prolonger | E280-E5FF | 838 | 58 |
 | Amorce | C100-C1FF | 197 | 59 |
 
-- **E000-E5FF est employé.** L'écriture ne tenait pas dans D400-DFFF : il manquait environ 300 octets. E000-E2BF porte les marques des secteurs pris (deux fois 352 octets), E2C0-E5FF, **plein**, le code qui efface, renomme et prolonge, et depuis l'étape 3 des parties de la lecture et de l'ouverture. Un programme qui écrit dans cette zone casse donc aussi la lecture, jusqu'au prochain démarrage. Aucun des logiciels essayés ne l'a fait.
+- **E000-E5FF est employé.** L'écriture ne tenait pas dans D400-DFFF : il manquait environ 300 octets. E000-E27F porte les marques des secteurs pris (deux fois 320 octets : 2560 secteurs, plus que 80 pistes, 2 faces et 16 secteurs), E280-E5FF le code qui efface, renomme et prolonge, et depuis l'étape 3 des parties de la lecture et de l'ouverture. Un programme qui écrit dans cette zone casse donc aussi la lecture, jusqu'au prochain démarrage. Aucun des logiciels essayés ne l'a fait.
+- **Corrigé dans la 0.45.0** : jusque-là, ce code débordait de six octets en E600-E605, zone du moniteur ; le tableau n'en disait rien. L'option `-Z` de `asmram` refuse maintenant tout octet hors des zones.
+- **NET.SYS occupe presque tout ce qui reste** : C700-C718, C71C-C74B (demande), C74D-C83F, CBF7-CBFF, CC42-CC4D, CC96-CCBF (hôte), CCF8, D3BA-D3E4, D417-D434, D721-D753, DD88-DDA1, DDE6-DDFC, DFE7-DFFF, E5C6-E5FF. C719, C71B et C74C restent libres : des programmes y touchent. Si une de ces places change, augmenter le numéro en CCFF et dans `net.asm`.
 - C980-CABF : FCB du système. CAC0-CBBF : secteur de passage. CBC0-CBF6 : état de la place libre, noms à renommer. CBF7-CBFF : libre.
 - Le démarrage à froid loge dans la zone des commandes, qui le recouvre ensuite. Il change alors CD00 en départ à chaud : un programme qui saute en CD00 plus tard retrouve l'invite, sans titre ni date.
 - Commandes, C100-C6FF, 1536 octets, réservations comprises : FORMAT en prend 1523 (13 libres) et COPY 1439 (97 libres) ; CAT en a 714 de libres, les autres plus de 800. Dans COPY, le tampon du second FCB recouvre la lecture de la ligne, qui ne sert qu'une fois. L'assemblage échoue si une commande dépasse C6FF.

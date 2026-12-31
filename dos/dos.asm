@@ -6,7 +6,7 @@
 ;          CC00 variables et tables, CD00 DOS
 ;          D400 gestion des fichiers
 ;          DE00 accès aux disques, fin de l'écriture des fichiers
-;          E000 marques des secteurs pris (E000-E2BF), effacer et renommer
+;          E000 marques des secteurs pris (E000-E27F), effacer et renommer
         INCLUDE "equ.inc"
         INCLUDE "variables.inc"
         INCLUDE "noyau.inc"

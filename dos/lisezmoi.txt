@@ -42,6 +42,13 @@ GET FICHIER charge sans lancer
 MON         retour au moniteur ;
             GCD03 en revient
 
+NET         branche N:, le disque du
+            réseau, à lire seulement ;
+            il faut la carte Wi-Fi
+CAT N:      ses fichiers
+COPY N:PROG.CMD,0
+NET OFF     le débranche
+
 PRINT.SYS   pilote de l'imprimante,
             pour les programmes qui
             impriment

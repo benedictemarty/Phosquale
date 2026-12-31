@@ -18,7 +18,8 @@ En ligne : https://prophet.3617.fr/squale
 - **Ctrl** : le navigateur garde Ctrl+N, Ctrl+T et Ctrl+W ; Alt sert de Ctrl, et le clavier à l'écran a une touche Ctrl.
 - **Disquettes** : en mémoire seulement. Le bouton Enregistrer télécharge un `.imd` ; la page prévient avant de perdre des changements.
 - **Imprimante** : toujours branchée, en texte.
-- **Absents** : modem, carte Wi-Fi, instantanés, débogueur, impression Epson.
+- **Réseau** : la carte Wi-Fi est toujours branchée, pour le disque N: de SQLDOS. Un navigateur ne fait pas de TCP : `src/io/net.c` y remplace la connexion par `fetch`, vers le site de la page seulement, et ne comprend que GET.
+- **Absents** : modem, instantanés, débogueur, impression Epson.
 - **Droits** : moniteur et caractères libres seulement, aucune ROM d'origine.
 - **Hébergement** : tous les scripts sont dans des fichiers ; la règle `script-src 'self' 'wasm-unsafe-eval'` suffit. Servir `.wasm` en `application/wasm`. Le son demande HTTPS, ou 127.0.0.1.
 

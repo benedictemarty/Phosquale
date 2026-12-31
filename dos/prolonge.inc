@@ -228,3 +228,4 @@ APRESFIN LDX FENR,U
         LDB #8
         ORCC #1
         RTS
+NHAUT   EQU *           ; place libre, prise par le pilote de N:

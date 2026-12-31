@@ -1,8 +1,8 @@
 ; SPDX-License-Identifier: EUPL-1.2
 ; Auteur : bmarty
-; Écriture des fichiers, fin : effacer, renommer. En $E2C0-$E5FF, faute de place dans D400-DFFF.
+; Écriture des fichiers, fin : effacer, renommer. En $E280-$E5FF, faute de place dans D400-DFFF.
 
-        ORG $E2C0
+        ORG CARTES+2*LCARTE
 ; ---------- 12 : effacer ----------
 
 ; L'entrée marquée, puis la fin de la place libre reliée au fichier, puis le SIR

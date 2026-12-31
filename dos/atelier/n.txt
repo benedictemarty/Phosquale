@@ -1,0 +1,20 @@
+N:, LE DISQUE DU RESEAU
+
+Il se lit seulement. Pour garder un
+programme, le copier :
+
+  COPY N:SQLBASIC.CMD,0
+  COPY N:,1   tout, sur le lecteur 1
+
+SQLBASIC      Basic pour le Squale
+DS            Dynastar, editeur
+              DYNASTAR.SYS, GOTOXY.SYS
+PASCAL, RUN   Dynasoft Pascal 1.5
+              PASCAL15.SYS INTERP15.SYS
+DF            DynaForm, mise en page
+              DYNAFORM.SYS
+ATELIER.TXT   mode d'emploi
+BONJOUR.TXT, LETTRE.TXT : exemples
+
+Dynastar, Pascal et DynaForm : Allan G.
+Jost, 1982, domaine public.

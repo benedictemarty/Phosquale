@@ -4,6 +4,7 @@
  *   -l ADR            sortie en blocs FLEX ($02, adresse, nombre, données), lancement en ADR ($16)
  *   -r DEBUT FIN      sortie brute de DEBUT à FIN comprise, complétée par des zéros
  *   -z NOM DEBUT FIN  affiche la place prise et libre d'une zone (répétable)
+ *   -Z                refuse tout octet hors des zones
  *   -f ADR            dernière adresse permise, réservations (RMB) comprises
  *   -L FICHIER        liste d'assemblage
  *   -s FICHIER        symboles : « NOM valeur »
@@ -95,6 +96,8 @@ static void blocs(FILE *f, long lance)
 
 int main(int argc, char **argv)
 {
+    static uint8_t zone[0x10000];
+    bool strict = false;
     long lance = -1, debut = -1, fin = -1;
     const char *symboles = NULL;
     if (argc < 4) { fprintf(stderr, "asmram source.asm sortie -l ADR | -r DEBUT FIN [-f ADR] [-z NOM DEBUT FIN]... [-L liste] [-s symboles]\n"); return 2; }
@@ -102,7 +105,8 @@ int main(int argc, char **argv)
         if (!strcmp(argv[i], "-l") && i + 1 < argc) lance = hexa(argv[++i]);
         else if (!strcmp(argv[i], "-r") && i + 2 < argc) { debut = hexa(argv[++i]); fin = hexa(argv[++i]); }
         else if (!strcmp(argv[i], "-f") && i + 1 < argc) haut = hexa(argv[++i]);
-        else if (!strcmp(argv[i], "-z") && i + 3 < argc) i += 3;
+        else if (!strcmp(argv[i], "-z") && i + 3 < argc) { for (long a = hexa(argv[i + 2]); a <= hexa(argv[i + 3]); a++) zone[a] = 1; i += 3; }
+        else if (!strcmp(argv[i], "-Z")) strict = true;
         else if (!strcmp(argv[i], "-L") && i + 1 < argc) { if (!(liste = fopen(argv[++i], "w"))) { perror(argv[i]); return 1; } }
         else if (!strcmp(argv[i], "-s") && i + 1 < argc) symboles = argv[++i];
         else { fprintf(stderr, "Option inconnue : %s\n", argv[i]); return 2; }
@@ -119,6 +123,7 @@ int main(int argc, char **argv)
     }
     if (liste) fclose(liste);
     if (debut >= 0) for (int a = 0; a < 0x10000; a++) if (pris[a] && (a < debut || a > fin)) { fprintf(stderr, "$%X hors de la sortie\n", (unsigned)a); errors++; break; }
+    if (strict) for (int a = 0; a < 0x10000; a++) if (pris[a] && !zone[a]) { fprintf(stderr, "$%X hors des zones\n", (unsigned)a); errors++; break; }
     if (errors) { fprintf(stderr, "%d erreur(s)\n", errors); return 1; }
     FILE *f = fopen(argv[2], "wb");
     if (!f) { perror(argv[2]); return 1; }

@@ -20,6 +20,7 @@ EXPORTE bool web_debut(void)
     config_init(&c);
     media_set_rom(m, ROM_OPEN);
     squale_plug_printer(m, printer_open(PRN_TEXT, PAPIER));
+    squale_plug_wifi(m, wifi_open());                         /* pour N: ; net.c n'y laisse passer que le site de la page */
     media_restart(m);
     return true;
 }

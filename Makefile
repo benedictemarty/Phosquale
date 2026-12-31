@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_wifi test_rom_libre
 
-.PHONY: web run-web test-web dist-atelier dist-dynastar dynastar test-dynastar exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
+.PHONY: dist-n web run-web test-web dist-atelier dist-dynastar dynastar test-dynastar exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -340,4 +340,22 @@ dist-atelier: $(B)/seance dos build/dos/GOTOXY.GXY
 	python3 paquet/couverture.py $D/couvertures/atelier-squale.png ATELIER "Write, code, print on the Squale" paquet/images/atelier.jpg paquet/images/squale.png 220 206
 clean:
 	rm -rf build phosquale rom/moniteur.bin rom/charset_libre.rom
+# image du lecteur N:, servie par le catalogue ; NET y va sans adresse. n.dsk doit rester le troisième fichier, dans l'ordre des noms : /files/n-squale/2
+N := $D/squale/n-squale
+SQLBASIC ?= ../SQLBasic/build/paquet/sqlbasic-squale/sqlbasic.cmd
+dist-n: dos build/dos/GOTOXY.GXY
+	cksum roms/dynastar/DS.CMD roms/dynastar/DYNASTAR.SYS roms/dynastar/DF.CMD roms/dynastar/DYNAFORM.SYS roms/pascal/PASCAL.CMD roms/pascal/RUN.CMD roms/pascal/PASCAL15.SYS roms/pascal/INTERP15.SYS | cmp - dos/atelier/sommes
+	mkdir -p $N $D/couvertures
+	build/dos/disque creer $D/n.imd -n SQNET -v 1 -d $$(date +%d/%m/%y)
+	build/dos/disque ajouter $D/n.imd -t dos/atelier/n.txt LISEZMOI.TXT
+	build/dos/disque ajouter $D/n.imd -b $(SQLBASIC) SQLBASIC.CMD
+	for f in $$(cut -d' ' -f3 dos/atelier/sommes); do build/dos/disque ajouter $D/n.imd -b $$f $${f##*/} || exit 1; done
+	build/dos/disque ajouter $D/n.imd -b build/dos/GOTOXY.GXY GOTOXY.SYS
+	for f in ATELIER BONJOUR LETTRE; do build/dos/disque ajouter $D/n.imd -t dos/atelier/$$(echo $$f | tr A-Z a-z).txt $$f.TXT || exit 1; done
+	build/dos/disque controler $D/n.imd
+	build/dos/disque brut $D/n.imd $N/n.dsk
+	cp LICENSE $N/LICENSE.txt
+	sed 's/@VERSION@/$(VERSION)/g' paquet/squale/n-squale.txt > $N/README.txt
+	sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/squale/n-squale.yaml > $N/desc.yaml
+	python3 paquet/couverture.py $D/couvertures/n-squale.png "N:" "Network drive for the Squale" paquet/images/squale.png paquet/images/squale.png 220 206
 -include $(shell find build -name '*.d' 2>/dev/null)

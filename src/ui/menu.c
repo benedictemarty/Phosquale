@@ -12,7 +12,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
-enum { COLS = 80, ROWS = 30, LIST = 18, BUTTONS = 25 };
+enum { COLS = 80, ROWS = 30, LIST = 18, BUTTONS = 26 };
 enum { BLACK, RED, GREEN, YELLOW, BLUE, MAGENTA, CYAN, WHITE, NAVY };
 #define A(fg, bg) ((uint8_t)((fg) << 4 | (bg)))
 
@@ -229,6 +229,7 @@ static void change(menu_t *n, int step)                      /* gauche, droite o
     case I_FULL: c->full = !c->full; n->window = true; break;
     case I_PRINTER: media_printer(m, c, (c->printer + PRN_COUNT + step) % PRN_COUNT); break;
     case I_WIFI: n->error = !media_wifi(m, c, !c->wifi, n->msg); break;
+    case I_NET: n->error = !media_net(m, c, n->msg); n->open = n->error; break;      /* la suite se lit sur l'écran du Squale */
     default: break;
     }
 }
@@ -298,7 +299,7 @@ void menu_key(menu_t *n, int key)
     case K_DEL: if (file_item(n->cursor)) insert(n, NULL); else if (n->cursor == I_MODEM) n->error = !media_modem(n->m, n->c, "", n->msg); else if (n->cursor == I_WIFI && n->c->wifi) change(n, 1); break;
     case K_LEFT: case K_RIGHT:
         if (n->cursor >= I_RESET) n->cursor = I_RESET + (n->cursor - I_RESET + (key == K_LEFT ? 2 : 1)) % 3;
-        else change(n, key == K_LEFT ? -1 : 1);
+        else if (n->cursor != I_NET) change(n, key == K_LEFT ? -1 : 1);
         break;
     case K_ENTER:
         if (file_item(n->cursor) || n->cursor == I_STATE) browse(n);
@@ -435,7 +436,7 @@ static void draw_main(const menu_t *n, grid_t *g)
         file_line(n, g, 12 + d, I_DISK1 + d, d ? "Disquette 2" : "Disquette 1", c->disk[d], !k ? "" : k->dirty ? "modifiée, sera réécrite" : k->protect ? "protégée" : "");
     }
     yes_no(n, g, 14, I_PROTECT, "Protéger les disquettes", c->protect, c->protect ? "aucune écriture possible" : "les fichiers sont réécrits");
-    box(g, 16, 9, "Son, affichage, imprimante, modem, Wi-Fi, instantanés");
+    box(g, 16, 10, "Son, affichage, imprimante, modem, Wi-Fi, instantanés");
     snprintf(t, sizeof t, "%d %%", c->volume);
     line(n, g, 17, I_VOLUME, "Volume", c->volume ? GREEN : RED, t, "");
     snprintf(t, sizeof t, "x %d", c->scale);
@@ -447,7 +448,9 @@ static void draw_main(const menu_t *n, grid_t *g)
     if (n->editing) { snprintf(t, sizeof t, "%s_", n->text); line(n, g, 21, I_MODEM, "Modem", GREEN, strlen(t) > 32 ? t + strlen(t) - 32 : t, "HOTE:PORT"); }
     else line(n, g, 21, I_MODEM, "Modem", *c->modem ? GREEN : CYAN, *c->modem ? c->modem : "- débranché -", m->modem ? line_names[modem_state(m->modem)] : "");
     yes_no(n, g, 22, I_WIFI, "Carte Wi-Fi", m->wifi, !m->wifi ? "le programme y compose lui-même" : wifi_peek(m->wifi, 0) & 4 ? "ligne libre" : "en ligne");
-    line(n, g, 23, I_STATE, "Instantanés", CYAN, "enregistrer ou reprendre", "aussi par F2 et F4");
+    const int net = media_net_state(m);
+    line(n, g, 23, I_NET, "Disque N: du réseau", net == NET_BRANCHE ? GREEN : CYAN, net == NET_BRANCHE ? "branché" : net == NET_LIBRE ? "brancher" : "-", net == NET_BRANCHE ? "Entrée le débranche" : net == NET_LIBRE ? "catalogue Prophet" : net == NET_ANCIEN ? "SQLDOS trop ancien" : "à l'invite +++ de SQLDOS");
+    line(n, g, 24, I_STATE, "Instantanés", CYAN, "enregistrer ou reprendre", "aussi par F2 et F4");
     button(n, g, 2, 22, I_RESET, "Réinitialiser (F5)");
     button(n, g, 26, 32, I_SAVE, "Enregistrer la configuration");
     button(n, g, 60, 18, I_RESUME, "Reprendre");
@@ -477,6 +480,7 @@ void menu_draw(const menu_t *n, uint8_t *rgb)
         : n->editing ? "Taper l'adresse   Effacement corrige   Entrée accepter   Échap annuler"
         : n->cursor == I_MODEM ? "Entrée saisir l'adresse à appeler   Suppr débrancher   Échap ou F1 reprendre"
         : n->cursor == I_WIFI ? "Entrée brancher ou retirer la carte   Échap ou F1 reprendre"
+        : n->cursor == I_NET ? "Entrée brancher ou débrancher N:   Échap ou F1 reprendre"
         : n->cursor == I_PLAY ? "Entrée lecture ou arrêt   Gauche rembobiner   Échap ou F1 reprendre"
         : file_item(n->cursor) ? n->cursor == I_ROM ? "Entrée choisir   Suppr par défaut   Échap ou F1 reprendre" : "Entrée choisir   Suppr retirer   Échap ou F1 reprendre"
         : "Haut/Bas ligne   Gauche/Droite changer   Entrée activer   Échap reprendre");

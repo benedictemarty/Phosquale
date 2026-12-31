@@ -88,6 +88,15 @@ DISQUE  STA DEPUIS
 ; Un chiffre seul est un lecteur : C = 0 et A = lecteur, ligne avancée
 LECTEUR LDX PTR
         LDD ,X
+        ANDA #$DF       ; « N: » seul est le lecteur 3
+        CMPD #$4E3A
+        BNE .lu
+        LDA 2,X
+        CMPA #',
+        BHI .lu         ; un nom suit
+        LDD #$3320
+        STD ,X
+.lu     LDD ,X
         CMPA #'0
         BLO .non
         CMPA #'3

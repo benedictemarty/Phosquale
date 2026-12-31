@@ -33,6 +33,9 @@ bool media_drop(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]); 
 void media_printer(squale_t *m, config_t *c, int type);      /* feuille neuve, dans PRINT_DIR */
 bool media_modem(squale_t *m, config_t *c, const char *address, char msg[MSG_CAP]);        /* "" : débranche */
 bool media_wifi(squale_t *m, config_t *c, bool present, char msg[MSG_CAP]);       /* branche ou retire la carte ; la retirer coupe l'appel */
+enum { NET_AILLEURS, NET_ANCIEN, NET_LIBRE, NET_BRANCHE };     /* SQLDOS n'attend pas de commande ; il ne connaît pas NET ; prêt ; N: est branché */
+int media_net_state(const squale_t *m);
+bool media_net(squale_t *m, config_t *c, char msg[MSG_CAP]);   /* branche N: par la commande NET, tapée à la place de l'utilisateur, avec la carte s'il le faut ; ou le débranche */
 void media_protect(squale_t *m, const config_t *c);
 /* Écrit une disquette modifiée sans la sortir ; mêmes règles que media_eject */
 bool media_flush(squale_t *m, int drive, char msg[MSG_CAP]);

@@ -15,7 +15,7 @@ VIEUX   EQU $CBEB
 SENS    EQU $CBF6       ; accès en cours : 0 lire, 1 écrire
 ; Secteurs pris dans la place libre, un bit chacun, lecteurs 0 et 1
 CARTES  EQU $E000
-LCARTE  EQU 352
+LCARTE  EQU 320          ; 2560 secteurs : 80 pistes, 2 faces, 16 par face
 
         ORG $CC00
         FCB $08         ; CC00 effacement arrière
@@ -75,3 +75,4 @@ IPRETE  SWI             ; N = 1 si l'imprimante est prête
         RTS             ; envoyer A ; $39 tant qu'aucun pilote n'est chargé
         ORG $CCFC
         FCB 0           ; pas d'impression de fond
+        FCC "SQ",1      ; CCFD : version des places que le pilote de N: emploie, voir JOURNAL.md

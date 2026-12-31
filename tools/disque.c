@@ -590,6 +590,7 @@ static void aide(void)
          "      -t texte converti, espaces serrés ; -b tel quel ; -d fichier direct ; -e messages d'erreur, direct\n"
          "disque amorce F.imd AMORCE.bin NOM.EXT      secteur d'amorçage et lien vers le système\n"
          "disque extraire F.imd NOM.EXT SORTIE [-t]\n"
+         "disque brut F.imd SORTIE.dsk                image sans en-tête, pour le lecteur N: d'un serveur\n"
          "disque effacer F.imd NOM.EXT\n"
          "disque proteger F.imd NOM.EXT [WDRC]        écriture, effacement, lecture, catalogue ; rien : lève tout\n"
          "disque lister F.imd\n"
@@ -597,6 +598,20 @@ static void aide(void)
          "disque controler F.imd [-c]                 rend 1 si la disquette est abîmée ; -c : après une coupure, des secteurs perdus sont permis\n"
          "disque defaut F.imd illisible P S | boucle NOM | boucle-rep | numero NOM | coupe NOM | perdre NOM\n"
          "                    | libre-boucle N | libre-hors N | libre-coupe N | libre-compte N");
+}
+
+/* Image sans en-tête, pour N: : secteurs de 256 octets, autant dans chaque piste, piste 0 comprise (complétée par des zéros) */
+static void brut(const char *nom)
+{
+    static const uint8_t zero[256];
+    const int fin = sir()[38];
+    FILE *f = fopen(nom, "wb");
+    if (!f) fatal("Écriture impossible : %s", nom);
+    for (int p = 0; p <= fin; p++) for (int s = 1; s <= par_piste(); s++) {
+        const uint8_t *d = p < PISTES && s <= SECTEURS && sect[p][s].la ? sect[p][s].d : zero;
+        if (fwrite(d, 1, 256, f) != 256) fatal("Écriture impossible : %s", nom);
+    }
+    if (fclose(f)) fatal("Écriture impossible : %s", nom);
 }
 
 int main(int argc, char **argv)
@@ -608,6 +623,7 @@ int main(int argc, char **argv)
     if (!strcmp(c, "lister") && argc == 3) { lister(); return 0; }
     if (!strcmp(c, "sommes") && argc == 3) { sommes(); return 0; }
     if (!strcmp(c, "controler") && (argc == 3 || (argc == 4 && !strcmp(argv[3], "-c")))) return controler(argc == 4);
+    if (!strcmp(c, "brut") && argc == 4) { brut(argv[3]); return 0; }
     if (!strcmp(c, "extraire") && (argc == 5 || (argc == 6 && !strcmp(argv[5], "-t")))) { extraire(argv[3], argv[4], argc == 6); return 0; }
     if (!strcmp(c, "ajouter") && argc == 6 && argv[3][0] == '-' && argv[3][1] && strchr("tbde", argv[3][1]) && !argv[3][2]) ranger(argv[3][1], argv[4], argv[5]);
     else if (!strcmp(c, "amorce") && argc == 5) amorcer(argv[3], argv[4]);

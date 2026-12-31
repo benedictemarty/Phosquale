@@ -1,5 +1,50 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 #include "net.h"
+#ifdef __EMSCRIPTEN__
+/* Dans un navigateur, pas de TCP. Une « connexion » vers le site de la page, et lui seul, comprend une chose : GET chemin, avec ou sans Range,
+ * qu'elle confie à fetch. Assez pour N: ; tout autre serveur est refusé. */
+#include <emscripten.h>
+#include <string.h>
+EM_JS(int, js_ouvre, (const char *hote), {
+    if (UTF8ToString(hote).toLowerCase() !== location.hostname.toLowerCase()) return -1;
+    const l = Module.lignes || (Module.lignes = []);
+    let i = l.findIndex(x => !x);
+    if (i < 0) i = l.length;
+    l[i] = { q: "", r: [], suite: Promise.resolve() };
+    return i;
+});
+EM_JS(void, js_ferme, (int i), { Module.lignes[i] = null; });
+EM_JS(int, js_envoie, (int i, const void *d, int n), {
+    const c = Module.lignes[i];
+    c.q += String.fromCharCode(...HEAPU8.subarray(d, d + n));
+    for (let f; (f = c.q.indexOf("\r\n\r\n")) >= 0; c.q = c.q.slice(f + 4)) {
+        const l = c.q.slice(0, f).split("\r\n"), g = l[0].split(" "), p = l.find(x => x.startsWith("Range: bytes="));
+        const juste = g.length === 3 && g[0] === "GET" && g[1][0] === "/" && new URL(g[1], location.origin).origin === location.origin;
+        c.suite = c.suite.then(async () => {
+            let tete = "HTTP/1.1 400 Bad Request", corps = new Uint8Array(0);
+            if (juste) try {
+                const r = await fetch(g[1], { headers: p ? { Range: p.slice(7) } : {}, credentials: "omit", redirect: "error", cache: "no-store" });
+                tete = "HTTP/1.1 " + r.status + " X";
+                corps = new Uint8Array(await r.arrayBuffer());
+            } catch (e) { tete = "HTTP/1.1 502 X"; }
+            c.r.push(...new TextEncoder().encode(tete + "\r\nContent-Length: " + corps.length + "\r\n\r\n"));
+            for (const o of corps.subarray(0, 1 << 20)) c.r.push(o);
+        });
+    }
+    if (c.q.length > 4096) c.q = "";
+    return n;
+});
+EM_JS(int, js_recoit, (int i, void *d, int n), {
+    const c = Module.lignes[i], b = c.r.splice(0, n);
+    HEAPU8.set(b, d);
+    return b.length || -1;
+});
+bool net_ready(void) { return false; }      /* pas de fil : js_ouvre n'attend pas, l'appel se fait dans le tour même */
+int net_connect(const char *host, const char *port, bool *resolved) { (void)port; int i = js_ouvre(host); if (resolved) *resolved = i >= 0; return i; }
+void net_close(int fd) { js_ferme(fd); }
+int net_recv(int fd, void *d, size_t n) { return js_recoit(fd, d, (int)n); }
+int net_send(int fd, const void *d, size_t n) { return js_envoie(fd, d, (int)n); }
+#else
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -59,3 +104,4 @@ int net_send(int fd, const void *d, size_t n)
     int k = (int)send(fd, d, n, MSG_NOSIGNAL);
     return k >= 0 ? k : again() ? NET_WAIT : NET_ERROR;
 }
+#endif

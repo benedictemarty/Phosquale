@@ -21,7 +21,15 @@ DEPART  LDX PTR
         LBEQ .lus
         CMPA SEPAR
         LBEQ .lus
-        JSR NXTCH
+        ANDA #$DF
+        CMPA #'N
+        BNE .suite
+        LDA 1,X
+        CMPA #':
+        BNE .suite
+        LDD #$3320      ; « N: » est le lecteur 3
+        STD ,X
+.suite  JSR NXTCH
         CMPA #',
         BEQ DEPART
         CMPA #$20

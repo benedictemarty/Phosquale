@@ -1,0 +1,12 @@
+title: "N: network drive (Squale)"
+author: Bénédicte Marty; Allan G. Jost for the 1982 programs
+platform: squale
+date: @DATE@
+version-number: @VERSION@
+description: >
+  Read-only network disk for the Apollo 7 Squale. With SQLDOS from Phosquale
+  0.45 or later and the picowifi2ext Wi-Fi card, the NET command mounts this
+  image as drive N:, one 256-byte sector at a time over HTTP. Holds SQLBASIC,
+  the DynaStar editor, Dynasoft Pascal and DynaForm. Works in the Phosquale
+  emulator, on a PC and in the browser; the real card is not built yet.
+tags: [reseau, wifi, flex, squale, 6809, noplay, beta]

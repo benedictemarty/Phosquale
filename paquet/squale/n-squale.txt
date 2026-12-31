@@ -1,0 +1,25 @@
+N: network drive for the Apollo 7 Squale - Phosquale @VERSION@ (beta)
+
+  n.dsk        raw FLEX disk image, read by the Squale over the network
+
+You do not need to download it. In SQLDOS (Phosquale 0.45 or later, started
+with --wifi, or the browser version), at the "+++" prompt:
+
+  NET                       mounts this image as drive N:
+  CAT N:                    lists it
+  LIST N:LISEZMOI           summary, in French
+  COPY N:SQLBASIC.CMD,0     copies a program to drive 0
+  NET OFF                   unmounts it
+
+N: is read-only. The transfer is not encrypted. Your own server works too:
+NET host:port/path/image.dsk ; it must accept HTTP Range requests. Make the
+image with "disque brut image.imd image.dsk", from the Phosquale sources.
+
+Tested in the emulator only: the picowifi2ext card is not built yet.
+
+Licences
+- DynaStar, DynaForm, Dynasoft Pascal: Allan G. Jost, 1982, placed in the
+  public domain by the author:
+  http://www.flexusergroup.com/flexusergroup/fug7.htm
+- SQLBASIC, SQLDOS and the other files: EUPL 1.2 (LICENSE.txt)
+  Sources: https://github.com/benedictemarty/Phosquale

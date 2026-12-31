@@ -359,6 +359,7 @@ Même cadre qu'à la section 7. Extension par défaut et questions en français.
 | LINK fichier | rend la disquette amorçable avec ce système : octets 5 et 6 du secteur 1 ; refuser si le secteur 1 n'est pas un amorçage de SQLDOS |
 | FORMAT lecteur[,nom][,numéro] | disquette neuve, format de la section 2 ; deux confirmations, la seconde en tapant FORMAT ; montre le nom du volume qui va disparaître s'il y en a un. Refuser le lecteur dont la commande a été chargée. Vérifier chaque secteur ; piste mauvaise : retirer ses secteurs de la place libre ; piste 0 mauvaise : abandon. Écrit un amorçage de SQLDOS sans système, qui dit « PAS DE SYSTEME » |
 | RECUP lecteur | rend libres les secteurs qui ne sont ni libres, ni dans un fichier [C]. Lit d'abord toute la disquette ; un fichier ou le répertoire abîmé : rien n'est touché. Place libre abîmée : refaite. Demande avant d'écrire. Une piste où un secteur perdu est illisible est laissée. Refuse, erreur 2, si un fichier est ouvert. Emploie la mémoire des programmes de 0100 à 043F |
+| NET [[http://]hôte[:port]/chemin] ; NET OFF | branche ou débranche N: [C] ; voir section 12. Le reste de la ligne lui appartient, « : » compris |
 | TTYSET [XX=valeur...] | BS, DL, EL, DP, WD, NL, TB, BE, EJ, PS, ES pour CC00 à CC0A dans cet ordre ; sans paramètre : montre tout. PS=Y ou N ; DP et WD en décimal ; caractères en hexadécimal |
 
 Avec le moniteur libre, SWI 17 choisit la face d'après le premier numéro de secteur trouvé dans l'image de piste : au-delà du nombre de secteurs par face, c'est la face 1. Une image par face, donc deux appels par piste ; image de 6 Kio environ en double densité.
@@ -373,3 +374,12 @@ Place : si D400-DDFF ne suffit pas, E000-E5FF est permis pour du code du systèm
 - Disquettes pleine, protégée, à une face, en simple densité, répertoire plein, place libre abîmée, disquette changée entre deux commandes.
 - Une disquette faite par FORMAT est comparée à celle de `disque.c`, puis reçoit le système par COPY et LINK, et démarre.
 - Contre-épreuves pour chacun de ces points.
+
+## 12. N:, lecteur du réseau [C]
+
+- N: est le lecteur 3, que le moniteur ne connaît jamais. `NET` charge le pilote `NET.SYS` et remplace les adresses de DE00, DE03, DE09, DE0C, DE0F et DE12 ; pour les autres lecteurs, rien ne change. `NET OFF` et le démarrage remettent celles du système. Aucune place de la mémoire des programmes n'est prise.
+- **Image** : suite de secteurs de 256 octets, autant dans chaque piste, piste 0 comprise, sans en-tête. Le secteur S de la piste P est au rang P x N + S - 1, N étant l'octet 39 du SIR.
+- **Transport** : HTTP/1.1, `GET chemin` avec `Range: bytes=` et huit chiffres pour chaque borne ; seule la réponse 206 est acceptée. La connexion est gardée ; coupée, elle est refaite. Par la carte picowifi2ext, sans chiffrement.
+- **Erreurs** : écrire, 11 ; serveur injoignable ou carte absente, 16 ; réponse fausse ou coupée, trois essais, puis 9. Silence : onze secondes par essai. En-têtes sans fin : abandon après 4096 octets.
+- **Noms** : quand N: est branché, `N:` en tête d'un nom de fichier désigne ce lecteur ; sinon « : » reste le séparateur de commandes. `CAT N:` et `COPY N:,...` : le lecteur entier.
+- `NET` refuse un autre système que celui pour lequel il est fait : « SQ » et un numéro en CCFD-CCFF.

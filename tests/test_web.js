@@ -10,6 +10,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const serveur = http.createServer((q, r) => {
   const f = path.join(dossier, path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/\/$/, '/index.html'));
   if (!f.startsWith(dossier) || !fs.existsSync(f)) { r.writeHead(404); r.end(); return; }
+  const plage = /^bytes=(\d+)-(\d+)$/.exec(q.headers.range || '');
+  if (plage) { const d = fs.readFileSync(f).subarray(+plage[1], +plage[2] + 1); r.writeHead(d.length ? 206 : 416, { 'Content-Length': d.length }); r.end(d); return; }
   r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream',
     'Content-Security-Policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'" });
   r.end(fs.readFileSync(f));
@@ -99,6 +101,20 @@ const serveur = http.createServer((q, r) => {
   verifie(await p.evaluate(() => document.getElementById('clavier').getBoundingClientRect().top >= document.getElementById('ecran').getBoundingClientRect().bottom), 'clavier sur l\'écran d\'un téléphone');
   await p.screenshot({ path: path.join(T, 'telephone.png'), fullPage: true });
   };
+  /* N: : la carte Wi-Fi de la page, qui ne joint que le site de la page */
+  const lecteurN = async () => {
+  const f = path.join(T, 'n.imd'), brut = path.join(dossier, 'supports', 'n.dsk'); fs.writeFileSync(path.join(T, 'n.txt'), 'VENU DU SITE\n');
+  for (const a of [['creer', f, '-n', 'SURLESITE', '-p', '5'], ['ajouter', f, '-t', path.join(T, 'n.txt'), 'NOUVELLE.TXT'], ['brut', f, brut]]) execFileSync(disque, a, { stdio: 'ignore' });
+  const p = await ouvre('?p=sqldos'); await p.click('#depart'); await avance(p, 900); await tape(p, '\r', 400);
+  const attend = async (nom, texte) => { for (let i = 0; i < 80; i++) { await p.waitForTimeout(100); await avance(p, 20); const t = extrait(await enregistre1(nom), 'COPIE.TXT'); if (t === texte) return true; } return false; };
+  const enregistre1 = async nom => { const o = await p.evaluate(() => { const P = window.phosquale; P.M.ccall('web_enregistre', 'number', ['number', 'string'], [1, '/k/v.imd']); return Array.from(P.M.FS.readFile('/k/v.imd')); }); fs.writeFileSync(path.join(T, nom), Buffer.from(o)); return path.join(T, nom); };
+  await tape(p, 'NET 127.0.0.1:' + serveur.address().port + '/supports/n.dsk\r', 200); await p.waitForTimeout(2500);
+  await tape(p, 'COPY N:NOUVELLE.TXT,1.COPIE.TXT\r', 200);
+  verifie(await attend('n1.imd', 'VENU DU SITE'), 'N: : fichier du site non copié');
+  await tape(p, 'NET example.org/supports/n.dsk\r', 300); await p.waitForTimeout(500); await p.screenshot({ path: path.join(T, 'n.png') });
+  await p.close(); fs.rmSync(brut);
+  };
+
   /* même allure que Phosphoric et Phosphoneo : barre à gauche, clavier posé sur l'écran, volet, filtre CRT */
   const allure = async () => {
   const p = await ouvre('?p=invasion', { viewport: { width: 1280, height: 720 } }); await avance(p, 700);
@@ -118,7 +134,7 @@ const serveur = http.createServer((q, r) => {
   await p.click('#montre-clavier'); await p.click('#montre-clavier'); await p.keyboard.press('A'); verifie(await p.isVisible('#clavier'), 'clavier demandé, puis caché en tapant');
   await p.close();
   };
-  await Promise.all([seanceSqldos(), seanceAtelier(), telephone(), allure()]);
+  await Promise.all([seanceSqldos(), seanceAtelier(), telephone(), allure(), lecteurN()]);
   await nav.close(); serveur.close();
   console.log(rates ? 'web : ' + rates + ' échec(s)' : 'web : OK');
   process.exit(rates ? 1 : 0);
