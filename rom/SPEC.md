@@ -252,9 +252,9 @@ $20-$7E : caractères de la puce. $80-$93 : é, ñ, ¿, §, è, ù, ç, à, °, 
 | 08, 09, 0A, 0B | gauche, droite, bas, haut. À gauche de la première colonne : dernière de la ligne précédente ; à droite de la dernière : première de la suivante. En haut, 0B passe à la dernière ligne |
 | 0C | efface la fenêtre dans la couleur de fond, curseur en haut à gauche |
 | 0D | début de ligne |
-| 0E, 18 | efface du curseur à la fin de la ligne ; le curseur ne bouge pas |
-| 0F | efface du curseur à la fin de la fenêtre |
-| 10 | efface la ligne depuis la première colonne de la fenêtre ; le curseur ne bouge pas |
+| 0E, 18 | écrit des espaces de la case du curseur au bord droit, celui de la fenêtre ou, de dehors, la colonne 40, puis remet le curseur. Ce sont des caractères ordinaires : sur la dernière ligne de la fenêtre, le dernier fait défiler, sauf en mode page ; à gauche de la fenêtre, la suite va sur les lignes suivantes [O] |
+| 0F | efface les colonnes de la fenêtre sous la ligne du curseur, voir plus bas, puis comme 0E [O] |
+| 10 | comme 0E depuis la première colonne de la fenêtre ; le curseur ne bouge pas [O] |
 | 12 n | écrit n fois (modulo 64, 0 : 256 fois) le caractère de la case d'avant le curseur, dans les couleurs courantes ; en (1, 1) : des espaces [O] |
 | 14, 15 | montre, cache le curseur |
 | 16 | mode rouleau, celui du démarrage : au bas de la fenêtre, le texte monte d'une ligne |
@@ -265,7 +265,8 @@ $20-$7E : caractères de la puce. $80-$93 : é, ñ, ¿, §, è, ù, ç, à, °, 
 
 Après la dernière colonne, le curseur passe tout de suite au début de la ligne suivante (et fait défiler s'il le faut).
 
-Curseur hors de la fenêtre [O] : les caractères s'écrivent ; 08 et 09 s'arrêtent aux bords de l'écran, 0B à la première ligne ; 0D va en colonne 1 ; 0E, 0F, 0C et 10 n'effacent qu'une ligne, jusqu'à la colonne 40 ; rien ne défile.
+Curseur hors de la fenêtre [O] : les caractères s'écrivent ; 08 et 09 s'arrêtent aux bords de l'écran, 0B à la première ligne ; 0D va en colonne 1 ; rien ne défile, sauf 0E et 10 lancés à gauche de la fenêtre.
+**Lignes effacées par 0F et 0C** [O] : (dernière ligne de la fenêtre - ligne du curseur) x 9 lignes de points, modulo 256, 0 valant 256, en remontant depuis le bas de la dernière ligne et en reprenant par le bas de l'écran ; largeur (6 x colonnes - 1) modulo 256, plus 1. Pour 0C, partir de la ligne avant la fenêtre. Depuis la dernière ligne ou plus bas, presque tout l'écran est donc vidé à l'image, alors que le texte au-dessus reste retenu : un défilement ne redessine que les cases qui changent. Le type de trait est celui des tracés. 0C donne aux tracés la couleur du texte.
 0A va à l'endroit retenu par le dernier effacement : début de la fenêtre après 0C, première colonne de la fenêtre sur la ligne suivante après 0F, (1, 1) au départ.
 
 Texte et tracés partagent la couleur courante et le point courant [O] : un caractère écrit, ou un curseur montré, donne aux tracés la couleur du texte et le point (6 x colonne + 8, 249 - 9 x ligne).

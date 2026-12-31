@@ -211,9 +211,9 @@ pose    cmpa    #$94
         jmp     avance
 
 codes   fdb     rien,vaen,ditou,rien,coult,coulf,fenetre,cloche
-        fdb     recule,avance,descend,remonte,vide,debut,finlig,finfen
+        fdb     recule,avance,descend,remonte,vide,debut,effbas,effin
         fdb     touteli,rien,repete,rien,curoui,curnon,rouleau,enpage
-        fdb     finlig,rien,rien,rien,rien,rien,coin,vaus
+        fdb     effbas,rien,rien,rien,rien,rien,coin,vaus
 * Par code : nombre de paramètres
 genres  fcb     0,2,0,0,1,1,4,0,0,0,0,0,0,0,0,0
         fcb     0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,2
@@ -416,7 +416,8 @@ son     ldd     ,x++
 .fin    rts
 
 * Efface la fenêtre, curseur en haut à gauche
-vide    ldd     fen0
+vide    jsr     teinter
+        ldd     fen0
         std     ligne
         std     suite
         cmpd    #$0101
@@ -442,7 +443,12 @@ efftout tfr     b,a
         bne     .case
         clr     cvu
         rts
-videpar bsr     finfen
+videpar lda     couleurs
+        anda    #15
+        jsr     couleur
+        lda     fen0
+        deca
+        bsr     sous
         ldd     fen0
         std     ligne
         std     suite
@@ -452,68 +458,97 @@ touteli ldx     ligne
         pshs    x
         lda     fen0+1
         sta     colonne
-        jsr     finlig
+        jsr     effbas
         jmp     rends
-* Du curseur à la fin de la fenêtre. Les lignes entières sont pleines, sans joints. De dehors : la fin de la ligne seule.
-finfen  ldd     fen0            ; de dehors, le code 0A ira au début de la ligne suivante, comme sur l'original
+* 0E, 18 : comme sur l'original, écrit autant d'espaces qu'il y a de cases jusqu'au bord, puis remet le curseur. Sur la dernière
+* ligne, le dernier fait donc défiler, sauf en mode page ; à gauche de la fenêtre, la suite va sur les lignes d'après.
+effbas  ldx     ligne
+        pshs    x
+        jsr     dernc
+        suba    colonne
+        inca
+        pshs    a
+.case   lda     #$20
+        jsr     pose
+        dec     ,s
+        bne     .case
+        leas    1,s
+       lbra     rends
+* 0F : les colonnes de la fenêtre sur les lignes suivantes, puis la fin de la ligne
+effin   ldd     fen0            ; le code 0A ira au début de la ligne suivante, comme sur l'original
         lda     ligne
         cmpa    #LIGNES
         bhs     .suite
         inca
 .suite  std     suite
-        jsr     dehors
-        bcs     finlig
-        ldx     ligne
-        pshs    x
-        lda     colonne
-        cmpa    fen0+1
-        beq     .plein
-        bsr     finlig
-        jsr     debut
-        inc     ligne
-        lda     ligne
-        cmpa    fen1
-        bhi     rends
-.plein  lda     couleurs
+        lda     couleurs
         anda    #15
         jsr     couleur
-        clr     EFCTRL2
-        clr     EFDY
-.ligne  jsr     place
+        lda     ligne
+        bsr     sous
+        bra     effbas
+
+* Efface les colonnes de la fenêtre, de la ligne sous A à la dernière, sans joints. Comme sur l'original, le nombre de lignes de
+* points est pris modulo 256, 0 valant 256 : depuis la dernière ligne ou plus bas, l'effacement remonte du bas de la fenêtre et
+* reprend par le bas de l'écran, à l'image seulement ; un défilement ne redessine ensuite que les cases qui changent. Perd D, X, Y.
+sous    ldx     ligne
+        pshs    a,x
+        lda     fen1
+        suba    ,s
+        ldb     #9
+        mul
         pshs    b
-        ldb     fen1+1
-        subb    colonne
+        jsr     attend
+        clr     EFDY            ; le type de trait reste celui des tracés, comme sur l'original
+        ldd     fen1
+        subb    fen0+1
         incb
-        pshs    b
         lda     #6
         mul
         decb
         stb     EFDX
-        jsr     case
-        ldy     blanc
-        puls    b
-.case   sty     ,x++
-        decb
-        bne     .case
-        lda     #9
-        ldb     ,s
+        lda     fen1
+        ldb     #9
+        mul
+        negb
+        addb    #249
+        clra
+        std     EFY
+        lda     fen0+1
+        ldb     #6
+        mul
+        addb    #2
+        std     EFX
 .trait  jsr     attend
         stb     EFXL
-        pshs    a
         lda     #$10
         sta     EFCMD
         jsr     attend
         inc     EFYL
-        puls    a
-        deca
+        dec     ,s
         bne     .trait
         leas    1,s
-        inc     ligne
-        lda     ligne
+        puls    a
+        ldb     fen1            ; cases oubliées : jusqu'à cette ligne, ou la dernière de l'écran en partant de plus bas
         cmpa    fen1
-        bls     .ligne
-        lda     trait
-        sta     EFCTRL2
+        blo     .borne
+        ldb     #LIGNES
+.borne  pshs    b
+.ligne  inca
+        cmpa    ,s
+        bhi     .fin
+        ldb     fen0+1
+        std     ligne
+        jsr     case
+        ldy     blanc
+        ldb     fen1+1
+        subb    colonne
+.case   sty     ,x++
+        decb
+        bpl     .case
+        lda     ligne
+        bra     .ligne
+.fin    leas    1,s
 rends   puls    x
         stx     ligne
         rts

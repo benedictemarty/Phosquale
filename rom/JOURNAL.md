@@ -60,7 +60,10 @@ Corrigé d'après elle : les codes 12 et 1F, jusque-là ignorés ; 01, 06, 0A, 0
 - 16 ou 1F juste après un changement d'unité ou de densité : l'original garde l'ancien lecteur ;
 - SWI 12 refuse un pilote inconnu ;
 - SWI 32 s'arrête aux points déjà de la couleur courante : l'original ne finit pas, 33 fois sur 34 ; SWI 31 remplit juste, l'original se trompe 22 fois sur 26 ;
-- curseur caché : le point courant ne suit pas les effacements ; octet d'option de SWI 11 sur cartouche.
+- 0A après un 0F lancé de dehors en ligne 25 : reste en ligne 25, l'original sort de l'écran ;
+- octet d'option de SWI 11 sur cartouche.
+
+**Effacements (2026.9).** Écart gardé jusque-là par le comparateur, qui effaçait en mode page, sans qu'il figure dans la liste : sur la dernière ligne, l'original défile. Vu avec Dynastar. Mesuré en envoyant les mêmes octets aux deux moniteurs ; règles dans la spécification. Le comparateur efface maintenant dans tous les modes. Restent, comme avant, quelques points au bord des accents.
 
 ## Écarts et limites connus
 

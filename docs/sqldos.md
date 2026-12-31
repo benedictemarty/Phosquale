@@ -31,6 +31,18 @@ Les disquettes sont enregistrées sur le PC quand on **quitte Phosquale** (F10).
 
 Dans XBASIC : `SAVE "1.PROG"` enregistre le programme sur sa disquette, `LOAD "1.PROG"` le reprend, `FLEX` revient à SQLDOS.
 
+## Écrire avec Dynastar
+
+Dynastar 2.2 est un éditeur plein écran de 1982, en anglais. Le catalogue Prophet en a une disquette prête, `dynastar.imd` (`make dist-dynastar`), qui marche avec un seul lecteur. Pour la faire soi-même, mettre `DS.CMD`, `DYNASTAR.SYS` et `INTERP15.SYS`, extraits d'une [copie saine](squale/logiciels.md#logiciels-flex-dépoque-sous-sqldos), dans `roms/dynastar`, puis :
+
+```sh
+make dynastar     # SQLDOS et Dynastar, avec disquettes/travail.imd dans le lecteur 1
+```
+
+1. `ASN,W=1`, puis `DS LETTRE.TXT`. Attendre la règle `!----!`, une vingtaine de secondes, avant d'écrire.
+2. **Ctrl+N** ouvre le menu : `X` enregistre et quitte, `E` revient au texte, `H` montre ou cache l'aide, faite pour 64 colonnes et mal coupée à 40.
+3. « Can't open scratch file » : un brouillon reste d'une séance interrompue. Échap, quitter, puis garder ce texte par `RENAME 1.SCRATCH.TXT,REPRISE`, ou l'effacer par `DELETE 1.SCRATCH.TXT`.
+
 ## Préparer une disquette neuve
 
 **FORMAT efface tout ce que contient la disquette.** Il refuse celle d'où vient la commande.

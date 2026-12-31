@@ -1,0 +1,36 @@
+DynaStar 2.2 for the Apollo 7 Squale - Phosquale @VERSION@ (beta)
+
+  dynastar.imd  bootable floppy disk: SQLDOS and the DynaStar text editor
+
+DynaStar is a full screen editor of 1982 by Allan G. Jost, Dynasoft Systems
+Ltd, for FLEX. Its program files are the original ones, unchanged. New for the
+Squale: the screen module GOTOXY.SYS, 25 lines of 40 columns.
+
+Emulator (Phosquale, package "phosquale" of this repository):
+  ./phosquale --rom libre --disk dynastar.imd
+
+Press Return at the date question. At the "+++" prompt:
+  DS LETTER.TXT     new text, or opens it if it exists. Wait about twenty
+                    seconds for the ruler line "!----!" before typing
+  Ctrl+N            menu: X saves and quits, E goes back to the text,
+                    H shows or hides the help, made for 64 columns
+  LIST LETTER.TXT   shows the text, back at the "+++" prompt
+  LIST DYNASTAR     help, in French
+
+"Can't open scratch file": a draft remains from an interrupted session. Press
+Esc, quit, then keep it with RENAME SCRATCH.TXT,DRAFT or delete it with
+DELETE SCRATCH.TXT.
+
+Tested in the emulator only, never on a real Squale.
+
+Licences
+- DynaStar and its Dynasoft Pascal interpreter: (c) 1982 Dynasoft Systems Ltd.
+  Released by the author, on http://www.flexusergroup.com/flexusergroup/fug7.htm
+  "Any 6800/6809 software that I wrote prior to 1990 that you have in your
+  possession may be freely distributed without restriction. I hereby place it
+  in the public domain. This includes both the FLEX and OS-9 versions of
+  Dynasoft Pascal, Dyna-C, DynaForm, and DynaStar. No warranties are expressed
+  or implied, and no support will be available from the author."
+  The 1982 manual is not included.
+- SQLDOS and the screen module: EUPL 1.2 (LICENSE.txt).
+  Sources: https://github.com/benedictemarty/Phosquale

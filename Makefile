@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_wifi test_rom_libre
 
-.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
+.PHONY: dist-dynastar dynastar test-dynastar exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -200,6 +200,18 @@ travail: phosquale dos
 	@mkdir -p disquettes
 	@[ -f disquettes/travail.imd ] || build/dos/disque creer disquettes/travail.imd -n TRAVAIL -v 1 -d $$(date +%d/%m/%y)
 	./phosquale --rom libre --disk $(firstword $(wildcard roms/jeux.imd) build/dos/systeme.imd) --disk2 disquettes/travail.imd $(ARGS)
+# Dynastar 2.2, éditeur de texte de 1982, avec un module d'écran pour le Squale. Ses trois fichiers sont à mettre dans roms/dynastar (non versionnés)
+build/dos/GOTOXY.GXY: dos/dynastar.asm | dos
+	build/dos/asmram $< $@ -r 0100 0124
+dynastar: phosquale dos build/dos/GOTOXY.GXY
+	cp build/dos/systeme.imd build/dos/dynastar.imd
+	for f in DS.CMD DYNASTAR.SYS INTERP15.SYS; do build/dos/disque ajouter build/dos/dynastar.imd -b roms/dynastar/$$f $$f || exit 1; done
+	build/dos/disque ajouter build/dos/dynastar.imd -b build/dos/GOTOXY.GXY GOTOXY.SYS
+	@mkdir -p disquettes
+	@[ -f disquettes/travail.imd ] || build/dos/disque creer disquettes/travail.imd -n TRAVAIL -v 1 -d $$(date +%d/%m/%y)
+	./phosquale --rom libre --disk build/dos/dynastar.imd --disk2 disquettes/travail.imd $(ARGS)
+test-dynastar: $(B)/phosquale dos build/dos/GOTOXY.GXY
+	sh tests/test_dynastar.sh $< $(B)/essai_dynastar
 test_sqldos test-sqldos-long: $(B)/test_sqldos dos
 	@mkdir -p $(B)/dos
 	cp build/dos/systeme.imd build/dos/disque build/dos/*.CMD build/dos/*.SYS build/dos/amorce.bin build/dos/dos.sym rom/moniteur.bin dos/erreurs.txt dos/lisezmoi.txt $(B)/dos/
@@ -223,7 +235,7 @@ test-sbasic: $(B)/phosquale
 	sh tests/test_sbasic.sh $<
 test-libre: $(B)/phosquale
 	sh tests/test_libre.sh $<
-tests: $(TESTS) $(PADS) test_exemples test_cassette test_invasion test_sqldos test-sqldos-origine test-cli test-rom test-flex test-sbasic test-libre
+tests: $(TESTS) $(PADS) test_exemples test_cassette test_invasion test_sqldos test-sqldos-origine test-cli test-rom test-flex test-sbasic test-libre test-dynastar
 # paquet Linux x86-64 dans build/paquet/phosquale : programme pour glibc 2.34 au moins, jeu, SQLDOS, notices en anglais, image du catalogue
 VERSION := $(shell sed -n 's/.*PHOSQUALE_VERSION "\(.*\)"/\1/p' include/squale.h)
 D := build/paquet
@@ -272,6 +284,21 @@ dist-squale: phosquale dos supports cartouches/invasion.rom rom/moniteur.bin
 	mkdir -p $D/couvertures && python3 paquet/couverture.py $D/couvertures/invasion-squale.png INVASION "Space shooter for the Squale" paquet/images/invasion.jpg paquet/images/squale.png 218 204
 	python3 paquet/couverture.py $D/couvertures/sqldos.png SQLDOS "Free FLEX-compatible DOS" paquet/images/sqldos.jpg paquet/images/squale.png 8 204
 	python3 paquet/couverture.py $D/couvertures/sqlmon.png SQLMON "Free monitor ROM" paquet/images/sqlmon.jpg paquet/images/squale.png 14 80
+# disquette Dynastar pour le catalogue ; il faut roms/dynastar, voir docs/squale/logiciels.md
+$(B)/test_paquet_dynastar: $(B)/tests/test_paquet_dynastar.o $(COREO)
+	$(CC) $(LDFLAGS) -o $@ $^ -lm -lpthread
+dist-dynastar: $(B)/test_paquet_dynastar dos build/dos/GOTOXY.GXY
+	[ "$$(cksum < roms/dynastar/DYNASTAR.SYS)" = "2943467690 14364" ]
+	rm -rf $D/squale/dynastar-squale && mkdir -p $D/squale/dynastar-squale $D/couvertures
+	cp build/dos/systeme.imd $D/squale/dynastar-squale/dynastar.imd
+	for f in DS.CMD DYNASTAR.SYS INTERP15.SYS; do build/dos/disque ajouter $D/squale/dynastar-squale/dynastar.imd -b roms/dynastar/$$f $$f || exit 1; done
+	build/dos/disque ajouter $D/squale/dynastar-squale/dynastar.imd -b build/dos/GOTOXY.GXY GOTOXY.SYS
+	build/dos/disque ajouter $D/squale/dynastar-squale/dynastar.imd -t dos/dynastar.txt DYNASTAR.TXT
+	cp LICENSE $D/squale/dynastar-squale/LICENSE.txt
+	sed 's/@VERSION@/$(VERSION)/g' paquet/squale/dynastar-squale.txt > $D/squale/dynastar-squale/README.txt
+	sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/squale/dynastar-squale.yaml > $D/squale/dynastar-squale/desc.yaml
+	sh tests/test_paquet_dynastar.sh $< $D/squale/dynastar-squale
+	python3 paquet/couverture.py $D/couvertures/dynastar-squale.png DYNASTAR "1982 text editor for the Squale" paquet/images/dynastar.png paquet/images/squale.png 212 150
 clean:
 	rm -rf build phosquale rom/moniteur.bin rom/charset_libre.rom
 -include $(shell find build -name '*.d' 2>/dev/null)

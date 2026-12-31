@@ -1,0 +1,12 @@
+title: DynaStar 2.2, text editor (Squale)
+author: Allan G. Jost; Squale screen module by Bénédicte Marty
+platform: squale
+date: @DATE@
+version-number: @VERSION@
+description: >
+  Full screen text editor of 1982 for FLEX, by Allan G. Jost, who placed it in
+  the public domain. Original program files with a new screen module for the
+  Apollo 7 Squale, 25 lines of 40 columns. Bootable disk image (.imd) with
+  SQLDOS, a free FLEX-compatible DOS. In English. Tested in the Phosquale
+  emulator only, never on a real Squale.
+tags: [editeur, texte, flex, squale, 6809, beta]

@@ -168,7 +168,7 @@ static void tire(int g, int k, appel_t *c)
         case 1: if (g) codes(c, 3, 1, 1 + de(63) + 64 * de(4), 1 + de(63) + 64 * de(4), 0, 0);   /* ligne ou colonne 0 : hors de l'écran sur l'original */ else codes(c, 3, 1, 25, 30 + de(11), 0, 0); break;
         case 2: codes(c, 2, 4, de(g ? 256 : 16), 0, 0, 0); break;
         case 3: { static const uint8_t s[] = {0x14, 0x15, 0x16, 0x17}; codes(c, 1, s[de(4)], 0, 0, 0, 0); break; }
-        case 4: { static const uint8_t s[] = {0x0C, 0x0E, 0x0F, 0x10, 0x18, 7}; codes(c, 3, 0x17, s[de(6)], 0x16, 0, 0); if (g || c->seq[1] == 0x0F) codes(c, 4, 0x17, 0x1E, c->seq[1], 0x16, 0); break; }   /* mode page : sinon l'original défile en effaçant la dernière ligne */
+        case 4: { static const uint8_t s[] = {0x0C, 0x0E, 0x0F, 0x10, 0x18, 7}; codes(c, 1, s[de(6)], 0, 0, 0, 0); break; }
         case 5: { static const uint8_t s[] = {0, 3, 0x11, 0x12, 0x13, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F}; codes(c, 1, s[de(12)], 0, 0, 0, 0);
             if (c->seq[0] == 0x12) { c->ns = 2; c->seq[1] = (uint8_t)(de(4) ? de(12) + 1 : de(256)); }
             if (c->seq[0] == 0x1F) { c->ns = 3; c->seq[1] = (uint8_t)(de(3) ? 0x40 + de(25) : de(256)); c->seq[2] = (uint8_t)(de(3) ? 0x41 + de(40) : de(256)); }
@@ -220,7 +220,6 @@ static void tire(int g, int k, appel_t *c)
         if (!de(3)) tire(0, k, c); else tire(3, k + 1, c);
         if (!de(25)) { memset(c, 0, sizeof *c); c->n = 0x22; c->x = BLOC; }
         if (!c->ns && (c->n == 0x20 || c->n == 0x21 || c->n == 0x23)) c->n = 0x24;   /* fond de l'écran autre que celui du texte */
-        if (c->ns >= 3 && c->seq[0] == 0x17) codes(c, 1, 0x14, 0, 0, 0, 0);   /* le curseur caché, l'original laisse le point courant au bout de l'effacement */
         break;
     case 11:                                                  /* chaînes et motifs graphiques */
         if (k < 2) { c->n = k ? 0x24 : 0x20; c->a = 2; break; }

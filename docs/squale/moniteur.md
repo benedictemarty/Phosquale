@@ -67,6 +67,11 @@ La documentation technique décrit la V2R0. Le 2R1, observé dans Phosquale pour
 
 On ne sait pas si la V2R0 se comportait comme sa documentation : elle n'a pas été essayée.
 
+## Effacer sur la dernière ligne ✔
+
+Avec le 2R1, les codes `0E`, `18`, `10` et `0F` envoyés sur la dernière ligne de la fenêtre font défiler l'écran, sauf en mode page : le moniteur efface en écrivant des espaces, et le dernier tombe dans la dernière case.
+Pour effacer sans défiler : `17 0E 16`, mode page, effacer, mode rouleau. `0F` y vide en plus presque tout l'écran à l'image ; `17 0F 16` aussi. SQLMON fait de même depuis la version 2026.9 ; avant, il ne défilait pas. Mesuré en envoyant les mêmes octets à F10F.
+
 ## Modem par le moniteur 2R1 ✔
 
 | Appel | Effet |

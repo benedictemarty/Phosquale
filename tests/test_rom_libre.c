@@ -118,7 +118,7 @@ static int mot(int a) { return m->ram[a] << 8 | m->ram[a + 1]; }
 typedef struct { uint8_t c, ink, bg; } case_t;
 static struct {
     case_t k[26][41];
-    uint8_t fond[256][256];                                   /* ce qui se voit entre les pavés */
+    uint8_t image[256][256];                                  /* chaque point de l'écran, y depuis le haut */
     int l, c, l0, c0, l1, c1, ink, bg, sl, sc;                /* sl, sc : où va 0A de dehors */
     bool page, on, vu, dessine;                               /* curseur : permis, à effacer, à l'écran */
     int crayon, teinte;                                       /* couleur des tracés, couleur du curseur dessiné */
@@ -126,26 +126,35 @@ static struct {
 static void t_debut(void)                                     /* après F103 : le curseur attend le prochain code */
 {
     T.l = T.c = T.l0 = T.c0 = T.sl = T.sc = 1; T.l1 = 25; T.c1 = 40; T.ink = T.crayon = ENCRE; T.bg = FOND; T.page = T.dessine = false; T.on = T.vu = true;
-    memset(T.fond, FOND, sizeof T.fond);
+    memset(T.image, FOND, sizeof T.image);
     for (int l = 1; l <= 25; l++) for (int c = 1; c <= 40; c++) T.k[l][c] = (case_t){' ', ENCRE, FOND};
 }
 static bool t_dehors(void) { return T.l < T.l0 || T.l > T.l1 || T.c < T.c0 || T.c > T.c1; }
-static void t_vide(int l, int c, int fin) { for (; c <= fin; c++) T.k[l][c] = (case_t){' ', (uint8_t)T.ink, (uint8_t)T.bg}; }
-static void t_ligne(void) { t_vide(T.l, T.c, t_dehors() ? 40 : T.c1); }                                /* jusqu'au bout */
-static void t_pleines(int l)                                  /* lignes entières : sans joints */
+static uint8_t dessins[21][40];                               /* $7F à $93, relevés à l'écran par l'essai « dessins » */
+static bool dessine(int c, int x, int y)                      /* point allumé ? y depuis le haut du pavé */
 {
-    for (; l <= T.l1; l++) {
-        t_vide(l, T.c0, T.c1);
-        for (int y = 9 * l - 2; y < 9 * l + 7; y++) memset(T.fond[y] + 6 * T.c0 + 2, T.bg, (size_t)(6 * (T.c1 - T.c0 + 1)));
-    }
+    if (c >= 0x7F) return dessins[c - 0x7F][y * 5 + x];
+    int bit = y * 5 + x;
+    return m->gdp.charset[(c - 0x20) * 5 + (bit >> 3)] & (0x80 >> (bit & 7));
+}
+static void t_pave(int l, int c, int encre, int fond)
+{
+    for (int y = 0; y < 8; y++) for (int x = 0; x < 5; x++) T.image[9 * l - 1 + y][6 * c + 2 + x] = (uint8_t)(dessine(T.k[l][c].c, x, y) ? encre : fond);
+}
+static void t_montre(int l, int c) { t_pave(l, c, T.k[l][c].ink, T.k[l][c].bg); }
+static void t_sous(int l)                                     /* colonnes de la fenêtre, de la ligne sous l à la dernière */
+{
+    int h = (T.l1 - l) * 9 & 255, w = (6 * (T.c1 - T.c0 + 1) - 1) & 255;
+    for (int y = 0; y < (h ? h : 256); y++) for (int x = 0; x <= w; x++) T.image[(9 * T.l1 + 6 - y) & 255][(6 * T.c0 + 2 + x) & 255] = (uint8_t)T.bg;
+    for (int k = l + 1; k <= (l < T.l1 ? T.l1 : 25); k++) for (int c = T.c0; c <= T.c1 || c == T.c0; c++) T.k[k][c] = (case_t){' ', (uint8_t)T.ink, (uint8_t)T.bg};
 }
 static void t_bas(void)
 {
     if (t_dehors()) { T.l = T.sl; T.c = T.sc; return; }
     if (T.l < T.l1) { T.l++; return; }
     if (T.page) { T.l = T.l0; return; }
-    for (int l = T.l0; l < T.l1; l++) for (int c = T.c0; c <= T.c1; c++) T.k[l][c] = T.k[l + 1][c];
-    t_vide(T.l1, T.c0, T.c1);
+    for (int l = T.l0; l < T.l1; l++) for (int c = T.c0; c <= T.c1; c++) if (memcmp(&T.k[l][c], &T.k[l + 1][c], sizeof(case_t))) { T.k[l][c] = T.k[l + 1][c]; t_montre(l, c); }
+    for (int c = T.c0; c <= T.c1; c++) { T.k[T.l1][c] = (case_t){' ', (uint8_t)T.ink, (uint8_t)T.bg}; t_montre(T.l1, c); }
 }
 static void t_avance(void)
 {
@@ -153,7 +162,13 @@ static void t_avance(void)
     if (T.c != (d ? 40 : T.c1)) T.c++; else if (!d) { T.c = T.c0; t_bas(); }
 }
 static void t_haut(void) { if (T.l > T.l0) T.l--; else if (!t_dehors()) T.l = T.l1; }
-static void t_ecrit(int c) { T.k[T.l][T.c] = (case_t){(uint8_t)(c >= 0x94 ? ' ' : c), (uint8_t)T.ink, (uint8_t)T.bg}; T.crayon = T.ink; t_avance(); }
+static void t_ecrit(int c) { T.k[T.l][T.c] = (case_t){(uint8_t)(c >= 0x94 ? ' ' : c), (uint8_t)T.ink, (uint8_t)T.bg}; t_montre(T.l, T.c); T.crayon = T.ink; t_avance(); }
+static void t_ligne(void)                                     /* des espaces jusqu'au bord, curseur remis */
+{
+    int l = T.l, c = T.c;
+    for (int n = (t_dehors() ? 40 : T.c1) - c + 1; n--;) t_ecrit(' ');
+    T.l = l; T.c = c;
+}
 static void t_code(const uint8_t *p)
 {
     int c = *p;
@@ -170,15 +185,15 @@ static void t_code(const uint8_t *p)
     case 0x0A: t_bas(); break;
     case 0x0B: t_haut(); break;
     case 0x0C:
-        T.l = T.sl = T.l0; T.c = T.sc = T.c0;
-        if (T.l0 == 1 && T.c0 == 1 && T.l1 == 25 && T.c1 == 40) memset(T.fond, T.bg, sizeof T.fond);
-        if (t_dehors()) t_ligne(); else t_pleines(T.l0);
+        T.l = T.sl = T.l0; T.c = T.sc = T.c0; T.crayon = T.ink;
+        if (T.l0 == 1 && T.c0 == 1 && T.l1 == 25 && T.c1 == 40) memset(T.image, T.bg, sizeof T.image);
+        t_sous(T.l0 - 1);
         break;
     case 0x0D: T.c = t_dehors() ? 1 : T.c0; break;
     case 0x0E: case 0x18: t_ligne(); break;
     case 0x0F:
         T.sl = T.l < 25 ? T.l + 1 : 25; T.sc = T.c0;
-        if (t_dehors()) t_ligne(); else if (T.c == T.c0) t_pleines(T.l); else { t_ligne(); t_pleines(T.l + 1); }
+        t_sous(T.l); t_ligne();
         break;
     case 0x10: { int k = T.c; T.c = T.c0; t_ligne(); T.c = k; break; }
     case 0x12: { int g = T.l == 1 && T.c == 1 ? ' ' : T.c > 1 ? T.k[T.l][T.c - 1].c : T.k[T.l - 1][40].c; for (int n = p[1] & 63 ? p[1] & 63 : 256; n--;) t_ecrit(g); break; }
@@ -198,33 +213,17 @@ static void t_code(const uint8_t *p)
 static void t_car(const uint8_t *p)                           /* un code et ses paramètres */
 {
     if (*p >= 0x20) t_ecrit(*p);
-    else { if (T.vu) T.crayon = T.ink; t_code(p); }
+    else { if (T.vu) { T.crayon = T.ink; t_montre(T.l, T.c); } t_code(p); }
     T.vu = T.dessine = T.on;
-    if (T.on) { T.teinte = T.crayon; T.crayon = T.ink; }      /* après 04, le curseur garde l'ancienne couleur */
-}
-static uint8_t dessins[21][40];                               /* $7F à $93, relevés à l'écran par l'essai « dessins » */
-static bool dessine(int c, int x, int y)                      /* point allumé ? y depuis le haut du pavé */
-{
-    if (c >= 0x7F) return dessins[c - 0x7F][y * 5 + x];
-    int bit = y * 5 + x;
-    return m->gdp.charset[(c - 0x20) * 5 + (bit >> 3)] & (0x80 >> (bit & 7));
+    if (T.on) { T.teinte = T.crayon; T.crayon = T.ink; t_pave(T.l, T.c, T.bg, T.teinte); }      /* après 04, le curseur garde l'ancienne couleur */
 }
 static int point(int x, int y) { return m->gdp.vram[y << 8 | x]; }             /* y depuis le haut */
 static bool compare(const char *quoi)                         /* tout l'écran contre le modèle */
 {
-    static uint8_t e[256][256];
     repos();
-    memcpy(e, T.fond, sizeof e);
-    for (int l = 1; l <= 25; l++)
-        for (int c = 1; c <= 40; c++) {
-            case_t k = T.k[l][c];
-            bool cur = T.dessine && l == T.l && c == T.c;
-            for (int y = 0; y < 8; y++) for (int x = 0; x < 5; x++)
-                e[9 * l - 1 + y][6 * c + 2 + x] = dessine(k.c, x, y) ? (cur ? (uint8_t)T.bg : k.ink) : cur ? (uint8_t)T.teinte : k.bg;
-        }
     for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++)
-        if (e[y][x] != point(x, y)) {
-            V(false, "%s : point (%d, %d) ligne %d colonne %d : %X au lieu de %X", quoi, x, y, (y + 1) / 9, (x - 2) / 6, point(x, y), e[y][x]);
+        if (T.image[y][x] != point(x, y)) {
+            V(false, "%s : point (%d, %d) ligne %d colonne %d : %X au lieu de %X", quoi, x, y, (y + 1) / 9, (x - 2) / 6, point(x, y), T.image[y][x]);
             return false;
         }
     V(true, "écran");
@@ -326,7 +325,7 @@ static void e_dessins(void)                                   /* à faire avant 
 static void e_texte(void)
 {
     demarre();
-    V(!strcmp(lis(1), "SQLMON 2026.8 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
+    V(!strcmp(lis(1), "SQLMON 2026.9 PAR BMARTY - EUPL 1.2"), "titre : %s", lis(1));
     V(lis(2)[0] == '*', "invite");
     V(point(0, 0) == FOND && point(255, 255) == FOND && point(255, 0) == FOND, "bords");
     regs(0x42, 0x24, 0x9999);
@@ -363,6 +362,24 @@ static void e_texte(void)
     envoie(3, 1, 4, 6); envoie(1, 0x0E); compare("0E");
     envoie(3, 1, 6, 9); envoie(1, 0x18); compare("18");
     envoie(3, 1, 8, 9); envoie(1, 0x10); compare("10");
+    /* 0F garde le type de trait des tracés : en pointillé, il laisse des points */
+    envoie(3, 1, 11, 1); regs(1, 0, 0); swi(0x25, MA | MB, 20000); repos();
+    { int avant = 0, apres = 0; for (int y = 107; y < 232; y++) for (int x = 0; x < 256; x++) avant += point(x, y) != FOND; car(0x0F); repos(); for (int y = 107; y < 232; y++) for (int x = 0; x < 256; x++) apres += point(x, y) != FOND; V(apres > 0 && apres < avant, "0F en pointillé : %d points sur %d", apres, avant); }
+    regs(0, 0, 0); swi(0x25, MA | MB, 20000); regs(0, 0, 0); jsr(0xF103, 0, 200000); t_debut();
+    for (int l = 1; l <= 25; l++) { envoie(3, 1, l, 1); envoie_texte("0123456789ABCDEFGHIJ"); }
+    /* effacer sur la dernière ligne : comme l'original, l'écran défile, sauf en mode page */
+    static const uint8_t efface[] = {0x0E, 0x18, 0x10, 0x0F};
+    for (int k = 0; k < 4; k++) for (int page = 0; page < 2; page++) for (int f = 0; f < 3; f++) {
+        static const uint8_t fen[3][4] = {{1, 1, 25, 40}, {6, 11, 16, 22}, {12, 10, 5, 20}};
+        for (int l = 1; l <= 25; l++) { envoie(3, 1, l, 1); for (int c = 0; c < 30; c++) envoie(1, 'A' + l); }
+        envoie(5, 6, fen[f][0], fen[f][1], fen[f][2], fen[f][3]); envoie(1, page ? 0x17 : 0x16);
+        for (int c = 5; c < 40; c += 11) for (int l = 0; l < 2; l++) { envoie(3, 1, fen[f][2 * l], c); envoie(1, efface[k]); compare("effacer en bas de la fenêtre"); envoie(1, 10); envoie(1, '#'); compare("effacer en bas, suite"); }
+        envoie(1, 0x16); envoie(5, 6, 1, 1, 25, 40); if (f == 1) { envoie(1, 0x0C); compare("0C après ces effacements"); }
+    }
+    for (int l = 1; l <= 25; l++) { envoie(3, 1, l, 1); envoie_texte(l == 24 ? "avant-derniere" : l == 25 ? "derniere" : "x"); }
+    envoie(1, 0x0E);
+    V(!strncmp(lis(23), "avant-derniere", 14) && !strncmp(lis(24), "derniere", 8), "0E en bas : « %.14s »", lis(23));
+    for (int l = 1; l <= 25; l++) { envoie(3, 1, l, 1); envoie_texte("0123456789ABCDEFGHIJ"); }
     envoie(1, 0x15); compare("15"); envoie(1, 0x14); compare("14");
     envoie(5, 6, 10, 5, 15, 20); compare("06");
     envoie(1, 0x0C); envoie_texte("fenetre de texte assez longue pour defiler dans ses seize colonnes, puis encore un peu plus loin que cela, et encore");
@@ -768,8 +785,8 @@ static void e_traits(void)
     }
     /* 22 : retour au texte, couleurs gardées */
     demarre(); codes(4, 4, 2, 5, 6); codes(5, 6, 3, 3, 9, 9); regs(0, 0, 0); swi(0x20, 0, 200000);
-    regs(1, 2, 3); swi(0x22, 0, 200000); t_debut(); T.ink = T.crayon = 2; T.bg = 6; memset(T.fond, 6, sizeof T.fond);
-    for (int l = 1; l <= 25; l++) t_vide(l, 1, 40);
+    regs(1, 2, 3); swi(0x22, 0, 200000); t_debut(); T.ink = T.crayon = 2; T.bg = 6; memset(T.image, 6, sizeof T.image);
+    for (int l = 1; l <= 25; l++) for (int c = 1; c <= 40; c++) T.k[l][c] = (case_t){' ', 2, 6};
     compare("SWI 22"); envoie_texte("texte"); compare("texte après SWI 22");
     V(point(0, 0) == 6, "SWI 22 : bords");
 }
@@ -1307,7 +1324,7 @@ static void e_commandes(void)
     /* R, touche tenue */
     m->ram[0xEFE0] = 5; m->ram[0x4001] = 9;
     squale_type(m, "r"); images(9); for (int i = 0; i < 4 && m->type[m->type_pos]; i++) images(1); key_set(m, 1, 3, true); m->type[0] = 0; m->type_pos = 0; images(150);
-    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.8 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
+    V(m->ram[0xEFE0] == 0 && !strcmp(lis(1), "SQLMON 2026.9 PAR BMARTY - EUPL 1.2") && !strcmp(lis(2), "*"), "R : « %s »", lis(2));
     key_set(m, 1, 3, false); images(5);
     tape_("d"); images(20); V(ecran_dit("Disquette illisible"), "D sans carte"); V(lis(4)[0] == '*', "D : invite");
 }
