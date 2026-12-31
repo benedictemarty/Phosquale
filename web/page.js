@@ -12,6 +12,7 @@ const PROGRAMMES = {
   invasion: { nom: 'Invasion', cartouche: 'invasion.rom', aide: ['<b>←</b> <b>→</b> déplacent, <b>espace</b> tire.', '<b>1</b> ou <b>2</b> : nombre de joueurs. <b>R</b> : réglages. <b>Échap</b> : retour.', 'La manette et le pavé numérique marchent aussi.'] },
   sqldos: { nom: 'SQLDOS', disques: ['sqldos.imd', 'vierge.imd'], aide: ['À la date, taper <b>Entrée</b>.', '<code>CAT</code> liste la disquette, <code>LIST LISEZMOI</code> montre l\'aide.', 'Le lecteur 1 a une disquette vide, prête à servir : <code>CAT 1</code>.'] },
   atelier: { nom: 'Atelier', disques: ['atelier.imd'], aide: ['À la date, taper <b>Entrée</b>, puis <code>LIST ATELIER</code>.', 'Écrire : <code>DS ESSAI.TXT</code>, attendre la règle <code>!----!</code>. <b>Alt+N</b> puis <b>X</b> enregistre et quitte.', 'Programmer : <code>PASCAL BONJOUR.TXT BONJOUR</code>, puis <code>RUN BONJOUR</code>.', 'Imprimer : <code>DF LETTRE.TXT</code>. La feuille sort plus bas.'] },
+  dynastar: { fiche: 'dynastar.imd', nom: 'Dynastar', aide: ['À la date, taper <b>Entrée</b>, puis <code>LIST DYNASTAR</code> pour l\'aide.', '<code>DS LETTRE.TXT</code> ouvre un texte ; attendre la règle <code>!----!</code>.', '<b>Alt+N</b> puis <b>X</b> enregistre et quitte.'] },
   moniteur: { nom: 'Moniteur', aide: ['SQLMON, le moniteur libre, attend une lettre : <b>M</b>C000 montre la mémoire (Échap en sort), <b>D</b> démarre la disquette, <b>E</b> charge et lance une cassette, <b>R</b> redémarre.', 'Pour vos propres cartouches, disquettes et cassettes.'] }
 };
 
@@ -325,7 +326,7 @@ document.addEventListener('visibilitychange', () => { if (son && !pause) documen
     duree = M._web_duree() / 1000;
     const presents = await (await fetch('supports/liste.json')).json();
     for (const [cle, p] of Object.entries(PROGRAMMES)) {
-      if (![p.cartouche, ...(p.disques || [])].every(n => !n || presents.includes(n))) continue;
+      if (p.fiche || ![p.cartouche, ...(p.disques || [])].every(n => !n || presents.includes(n))) continue;
       const b = bouton(p.nom, async () => { await lance(cle); if (actuel === cle) demarre(); });
       b.dataset.cle = cle; $('programmes').append(b);
     }
@@ -333,7 +334,9 @@ document.addEventListener('visibilitychange', () => { if (son && !pause) documen
     const q = new URLSearchParams(location.search), media = q.get('media'), p = q.get('p');
     if (media && /^\/[^/\\]/.test(media)) {
       const nom = decodeURIComponent(media.split('/').pop());
-      choisi(null); ouvre(nom, await telecharge(media), -1);
+      ouvre(nom, await telecharge(media), -1);
+      const cle = Object.keys(PROGRAMMES).find(k => [PROGRAMMES[k].cartouche, (PROGRAMMES[k].disques || [])[0], PROGRAMMES[k].fiche].includes(nom));
+      choisi(cle || null); dit('');
     } else await lance(p && $('programmes').querySelector('[data-cle="' + CSS.escape(p) + '"]') ? p : 'invasion');
     $('depart').textContent = 'Démarrer'; $('depart').disabled = false; $('depart').focus();
     requestAnimationFrame(t => { avant = t; boucle(t); });
