@@ -1,0 +1,22 @@
+# Version pour navigateur
+
+`make web` construit `build/web`, un dossier de fichiers statiques. `make run-web` le sert sur http://127.0.0.1:8090/ ; ouvrir `index.html` directement ne marche pas, le navigateur refuse alors de charger le programme.
+
+| Fichier | Rôle |
+|---|---|
+| `web/web.c` | les fonctions du cœur appelées par la page ; le reste du cœur est celui des versions PC, sans changement |
+| `web/page.js` | écran, clavier, manettes, son, fichiers |
+| `web/son.js` | file d'attente du son, dans le fil audio du navigateur |
+| `web/index.html`, `web/page.css` | la page |
+
+- **Adresse** : `?p=invasion`, `sqldos`, `atelier` ou `moniteur` choisit le programme ; `?media=/chemin/fichier.imd` ouvre un fichier du même site.
+- **Vitesse** : celle du Squale, une image toutes les 20 ms environ ; la lecture d'une cassette est accélérée. Page cachée : la machine s'arrête.
+- **Clavier** : on tape un caractère, la page enfonce la touche du Squale qui le donne, quelle que soit la disposition du clavier. Elle déverrouille le clavier du Squale à la première touche.
+- **Ctrl** : le navigateur garde Ctrl+N, Ctrl+T et Ctrl+W ; Alt sert de Ctrl, et le clavier à l'écran a une touche Ctrl.
+- **Disquettes** : en mémoire seulement. Le bouton Enregistrer télécharge un `.imd` ; la page prévient avant de perdre des changements.
+- **Imprimante** : toujours branchée, en texte.
+- **Absents** : modem, carte Wi-Fi, instantanés, débogueur, impression Epson.
+- **Droits** : moniteur et caractères libres seulement, aucune ROM d'origine.
+- **Hébergement** : tous les scripts sont dans des fichiers ; la règle `script-src 'self' 'wasm-unsafe-eval'` suffit. Servir `.wasm` en `application/wasm`. Le son demande HTTPS, ou 127.0.0.1.
+
+`make test-web` (Chrome et Playwright) : écrans identiques à ceux de la version PC pour le moniteur, Invasion et SQLDOS ; vitesse ; pause ; texte tapé et relu sur la disquette ; atelier entier, de Dynastar à l'imprimante ; page de 390 points de large. Le son n'est pas écouté par l'essai. Firefox, Safari et un vrai téléphone n'ont pas été essayés.

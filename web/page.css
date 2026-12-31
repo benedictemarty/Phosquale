@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: EUPL-1.2 */
+:root { color-scheme: dark; --fond: #090b22; --carte: #12163a; --trait: #2b3168; --texte: #e9e9f4; --doux: #a9aed2; --jaune: #ffdc28; --cyan: #78e6ff; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 16px/1.5 system-ui, sans-serif; }
+header, main, footer { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; padding-top: 14px; }
+h1 { margin: 0; font-size: 1.6rem; color: var(--jaune); }
+header p { margin: 0; color: var(--doux); }
+h2 { margin: 0 0 8px; font-size: 1rem; color: var(--cyan); }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px 20px; margin-top: 10px; }
+#programmes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; color: var(--texte); background: var(--carte); border: 1px solid var(--trait); border-radius: 8px; padding: 7px 13px; min-height: 40px; cursor: pointer; }
+button:hover { border-color: var(--cyan); }
+button:focus-visible, a:focus-visible, input:focus-visible, pre:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--jaune); border-color: var(--jaune); color: #14142c; }
+button:disabled { opacity: .55; cursor: default; }
+a { color: var(--cyan); }
+#cadre { position: relative; aspect-ratio: 4 / 3; max-height: 76vh; margin: 0 auto; background: #000; border-radius: 8px; overflow: hidden; }
+#ecran { display: block; width: 100%; height: 100%; image-rendering: pixelated; outline: none; touch-action: none; }
+#cadre:focus-within { box-shadow: 0 0 0 2px var(--cyan); }
+#cadre:fullscreen { max-height: none; border-radius: 0; display: grid; place-items: center; box-shadow: none; }
+#cadre:fullscreen #ecran { width: min(100vw, 133.333vh); height: min(100vh, 75vw); }
+#depart { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; padding: 14px 26px; font-size: 1.15rem; background: var(--jaune); border-color: var(--jaune); color: #14142c; }
+#message { min-height: 1.5em; margin: 8px 0; text-align: center; color: var(--doux); }
+#message.erreur { color: #ff9c9c; }
+#commandes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+#commandes label { display: flex; align-items: center; gap: 8px; color: var(--doux); }
+#commandes input { width: 110px; accent-color: var(--jaune); }
+#clavier { margin: 12px auto 0; max-width: 780px; display: grid; gap: 5px; user-select: none; -webkit-user-select: none; }
+#clavier div { display: flex; gap: 5px; }
+#clavier button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 2px; display: grid; place-content: center; line-height: 1.1; touch-action: none; }
+#clavier small { color: var(--doux); font-size: .72rem; }
+#clavier button.large { flex-grow: 1.7; font-size: .85rem; }
+#clavier button.espace { flex-grow: 6; }
+#clavier button.tenue { background: var(--cyan); color: #14142c; }
+#clavier button.tenue small, #clavier button[aria-pressed="true"] small { color: inherit; }
+aside { display: grid; gap: 12px; align-content: start; }
+aside section { background: var(--carte); border: 1px solid var(--trait); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+aside button { background: #1b2050; padding: 5px 10px; min-height: 36px; }
+aside p { margin: 8px 0 0; }
+aside code { color: var(--jaune); font-size: .95em; }
+aside ul { margin: 0; padding-left: 18px; }
+.note { color: var(--doux); font-size: .9rem; }
+.lecteur { padding: 6px 0; border-bottom: 1px solid var(--trait); }
+.lecteur span { display: block; overflow-wrap: anywhere; }
+.lecteur div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+pre { margin: 0; max-height: 260px; overflow: auto; background: #f4f1e4; color: #20202c; padding: 10px; border-radius: 6px; font-size: 12px; }
+pre:empty { display: none; }
+dl { margin: 0; }
+dt { font-weight: 600; }
+dd { margin: 0 0 6px; color: var(--doux); }
+footer { padding-top: 18px; padding-bottom: 24px; color: var(--doux); font-size: .88rem; }
+body.depot #cadre { box-shadow: 0 0 0 4px var(--jaune); }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { #clavier, #clavier div { gap: 3px; } #clavier button { border-radius: 5px; font-size: .85rem; } }

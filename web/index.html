@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: EUPL-1.2 -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phosquale : le Squale d'Apollo 7 dans le navigateur</title>
+<meta name="description" content="Émulateur du Squale d'Apollo 7, micro-ordinateur français de 1984, avec un jeu, un système de disquettes et un atelier de programmation.">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header>
+  <h1>Phosquale</h1>
+  <p>Le Squale d'Apollo 7 dans le navigateur</p>
+</header>
+<main>
+  <nav id="programmes" aria-label="Programmes"></nav>
+  <section id="poste" aria-label="Machine">
+    <div id="cadre">
+      <canvas id="ecran" width="256" height="256" tabindex="0" aria-label="Écran du Squale"></canvas>
+      <button id="depart" type="button" disabled>Chargement…</button>
+    </div>
+    <p id="message" role="status"></p>
+    <div id="commandes">
+      <button id="relance" type="button">Redémarrer</button>
+      <button id="pause" type="button" aria-pressed="false">Pause</button>
+      <button id="plein" type="button">Plein écran</button>
+      <button id="montre-clavier" type="button" aria-pressed="false">Clavier à l'écran</button>
+      <label>Son <input id="volume" type="range" min="0" max="100" value="60"></label>
+    </div>
+    <div id="clavier" hidden></div>
+  </section>
+  <aside>
+    <section id="aide" aria-live="polite"></section>
+    <section>
+      <h2>Disquettes et fichiers</h2>
+      <div class="lecteur" data-lecteur="0"></div>
+      <div class="lecteur" data-lecteur="1"></div>
+      <p><button id="ouvre" type="button">Ouvrir une cartouche ou une cassette</button></p>
+      <p class="note">Ou déposer un fichier sur la page : <b>.imd</b>, <b>.dsk</b>, <b>.rom</b>, <b>.wav</b>. Vos fichiers restent dans votre navigateur. Une disquette modifiée se perd si on ferme la page sans l'enregistrer.</p>
+    </section>
+    <section>
+      <h2>Imprimante</h2>
+      <pre id="papier" tabindex="0" aria-label="Papier de l'imprimante"></pre>
+      <p id="papier-vide" class="note">Rien d'imprimé pour l'instant.</p>
+      <p id="papier-boutons" hidden><button id="papier-enregistre" type="button">Enregistrer</button> <button id="papier-efface" type="button">Jeter la feuille</button></p>
+    </section>
+    <section>
+      <h2>Touches</h2>
+      <dl>
+        <dt>Lettres, chiffres, signes</dt><dd>comme sur votre clavier</dd>
+        <dt>Alt + lettre</dt><dd>Ctrl du Squale. Ctrl marche aussi, sauf Ctrl+N, Ctrl+T et Ctrl+W, que le navigateur garde pour lui</dd>
+        <dt>Pavé numérique, manette</dt><dd>manette 1 ; une seconde manette de jeu sert de manette 2</dd>
+        <dt>Clic sur l'écran</dt><dd>crayon optique</dd>
+      </dl>
+    </section>
+  </aside>
+</main>
+<footer>
+  <p>Phosquale, SQLMON, SQLDOS et Invasion : licence EUPL 1.2, <a href="https://github.com/benedictemarty/Phosquale">sources et versions PC</a>. Dynastar, Dynasoft Pascal et DynaForm : Allan G. Jost, 1982, <a href="http://www.flexusergroup.com/flexusergroup/fug7.htm">domaine public</a>. Moniteur et caractères libres : aucune ROM d'origine n'est utilisée. Le modem et la carte Wi-Fi ne sont que dans les versions PC.</p>
+</footer>
+<input id="fichier" type="file" hidden>
+<script src="coeur.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

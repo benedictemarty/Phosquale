@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_wifi test_rom_libre
 
-.PHONY: dist-atelier dist-dynastar dynastar test-dynastar exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
+.PHONY: web run-web test-web dist-atelier dist-dynastar dynastar test-dynastar exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -299,6 +299,25 @@ dist-dynastar: $(B)/test_paquet_dynastar dos build/dos/GOTOXY.GXY
 	sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/squale/dynastar-squale.yaml > $D/squale/dynastar-squale/desc.yaml
 	sh tests/test_paquet_dynastar.sh $< $D/squale/dynastar-squale
 	python3 paquet/couverture.py $D/couvertures/dynastar-squale.png DYNASTAR "1982 text editor for the Squale" paquet/images/dynastar.png paquet/images/squale.png 212 150
+# version pour navigateur, dans build/web ; la disquette atelier y est si make dist-atelier l'a faite. Il faut Emscripten.
+EMCC ?= $(or $(shell command -v emcc),$(HOME)/emsdk/upstream/emscripten/emcc)
+WEB := build/web
+$(WEB)/coeur.js: web/web.c $(CORE) $(wildcard include/*.h src/*/*.h src/*/*/*.h)
+	@mkdir -p $(WEB)
+	$(EMCC) -O2 -std=c11 -D_GNU_SOURCE -Iinclude -Wall -Wextra -o $@ web/web.c $(CORE) -lm -sMODULARIZE -sEXPORT_NAME=Phosquale -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH \
+	  -sDYNAMIC_EXECUTION=0 -sFORCE_FILESYSTEM -sEXPORTED_RUNTIME_METHODS=ccall,FS,HEAPU8,HEAP16
+web: $(WEB)/coeur.js cartouches/invasion.rom dos
+	rm -rf $(WEB)/supports && mkdir -p $(WEB)/supports
+	cp web/index.html web/page.css web/page.js web/son.js web/icone.svg LICENSE $(WEB)/
+	cp cartouches/invasion.rom $(WEB)/supports/
+	cp build/dos/systeme.imd $(WEB)/supports/sqldos.imd
+	build/dos/disque creer $(WEB)/supports/vierge.imd -n TRAVAIL -v 1 -d $$(date +%d/%m/%y)
+	[ ! -f $D/squale/atelier-squale/atelier.imd ] || cp $D/squale/atelier-squale/atelier.imd $(WEB)/supports/
+	cd $(WEB)/supports && ls | sed 's/.*/"&"/' | paste -sd, | sed 's/.*/[&]/' > ../liste.json && mv ../liste.json .
+run-web: web
+	python3 -m http.server 8090 --bind 127.0.0.1 --directory $(WEB)
+test-web: web phosquale
+	NODE_PATH=$${NODE_PATH:-$$(npm root -g)} node tests/test_web.js $(WEB) ./phosquale build/dos/disque $(B)/essai_web
 # disquette atelier : Dynastar, Dynasoft Pascal 1.5 et DynaForm, pour le catalogue ; il faut roms/dynastar et roms/pascal
 A := $D/squale/atelier-squale
 $(B)/seance: $(B)/tests/seance.o $(COREO)
