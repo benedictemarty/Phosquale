@@ -69,7 +69,7 @@ Aucune cassette d'époque n'est connue (p=105565). Neuf disquettes FLEX apparten
 | Jeux | Adventure, Esther |
 | Forth | FORTH et FF9 : le démarrage seulement |
 
-**Ne marchent ni avec FLEX, ni avec SQLDOS, dans ces essais** : Dynastar (lit une puce en FFD0, absente du Squale), EDIT, QUICK, des jeux compilés `.BAC`, PASCALC (erreur 21), et le chargement par LLOAD du programme Fortran d'essai. Dyna-C n'a pas pu être jugé (programme d'essai incomplet), ni PL/9 (il attend des touches que l'essai n'envoie pas).
+**Ne marchent ni avec FLEX, ni avec SQLDOS, dans ces essais** : Dynastar 2.2 (cause inconnue : il lit une fois FFD0, qui est dans la ROM du moniteur ; il rend la main sans rien afficher avec SQLDOS, quel que soit le moniteur, et finit par « ERROR 01 AT C698 » avec FLEX ; sa disquette porte des réglages pour trois terminaux, aucun pour le Squale), EDIT, QUICK, des jeux compilés `.BAC`, PASCALC (erreur 21), et le chargement par LLOAD du programme Fortran d'essai. Dyna-C n'a pas pu être jugé (programme d'essai incomplet), ni PL/9 (il attend des touches que l'essai n'envoie pas).
 
 **Différence restante** : sur un fichier abîmé, SQBASIC tourne sans fin avec FLEX ; SQLDOS annonce une erreur.
 
