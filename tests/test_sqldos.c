@@ -340,8 +340,8 @@ static void prepare(void)
     fichier("prog", prog, sizeof prog);
     static const uint8_t tronque[230 + 4] = {[230] = 2, 0x20, 0, 200};       /* le bloc dépasse la fin du secteur */
     fichier("tronque", tronque, sizeof tronque);
-    /* appelle DOCMND avec « DATE:PROG », puis range B en $2FF1 et revient */
-    static const uint8_t double_[] = {2, 0x24, 0, 24, 0x8E, 0x24, 0x20, 0x10, 0x8E, 0xC0, 0x80, 0xA6, 0x80, 0xA7, 0xA0, 0x81, 0x0D, 0x26, 0xF8, 0xBD, 0xCD, 0x4B, 0xF7, 0x2F, 0xF1, 0x7E, 0xCD, 3,
+    /* range « DATE:PROG » en C080, y met CC14, appelle DOCMND, puis range B en $2FF1 et revient */
+    static const uint8_t double_[] = {2, 0x24, 0, 32, 0x8E, 0x24, 0x20, 0x10, 0x8E, 0xC0, 0x80, 0xA6, 0x80, 0xA7, 0xA0, 0x81, 0x0D, 0x26, 0xF8, 0x10, 0x8E, 0xC0, 0x80, 0x10, 0xBF, 0xCC, 0x14, 0xBD, 0xCD, 0x4B, 0xF7, 0x2F, 0xF1, 0x7E, 0xCD, 3,
                                       2, 0x24, 0x20, 10, 'D', 'A', 'T', 'E', ':', 'P', 'R', 'O', 'G', '\r', 0x16, 0x24, 0};
     fichier("double", double_, sizeof double_);
     fichier("startup.txt", "DATE:LIST LISEZMOI,1-1\nCAT\n", 27);
@@ -597,8 +597,8 @@ static void entrees(void)
     met8(0xCC0C, 2);
     static const struct { const char *s; int lecteur; const char *nom; int ptr; } gf[] = {
         {"TOTO", 2, "TOTO\0\0\0\0\0\0\0", 4}, {"1.toto.txt,X", 1, "TOTO\0\0\0\0TXT", 11}, {"TOTO.TXT.0 X", 0, "TOTO\0\0\0\0TXT", 11}, {"TOTO.3", 3, "TOTO\0\0\0\0\0\0\0", 6}, {"A-B_9.C1:X", 2, "A-B_9\0\0\0C1\0", 8},
-        {"ABCDEFGH.IJK", 2, "ABCDEFGHIJK", 12}, {"ABCDEFGHI", -1, "", 0}, {"A.BCDE", -1, "", 0}, {"1A", -1, "", 0}, {"5.A", -1, "", 0}, {"", -1, "", 0}, {"A.", -1, "", 0}, {"1.A.0", -1, "", 0}, {"A*B", -1, "", 0}, {"A.1B", -1, "", 0}, {"0.", -1, "", 0}, {"-A", -1, "", 0}};
-    for (int i = 0; i < 17; i++) {
+        {"ABCDEFGH.IJK", 2, "ABCDEFGHIJK", 12}, {"ABCDEFGHI", -1, "", 0}, {"A.BCDE", -1, "", 0}, {"1A", -1, "", 0}, {"5.A", -1, "", 0}, {"", -1, "", 0}, {"A.", -1, "", 0}, {"1.A.0", -1, "", 0}, {"A*B", 2, "A\0\0\0\0\0\0\0\0\0\0", 2}, {"  B.C", 2, "B\0\0\0\0\0\0\0C\0\0", 5}, {"A.1.TXT", -1, "", 0}, {"A.TXT.1B", -1, "", 0}, {"1.S.F77\x04", 1, "S\0\0\0\0\0\0\0F77", 8}, {"A.1B", -1, "", 0}, {"0.", -1, "", 0}, {"-A", -1, "", 0}};
+    for (int i = 0; i < 21; i++) {
         memset(m->ram + FCB1, 0xA5, 320); ligne(gf[i].s); vaut(0xCD2D, 0, 0, FCB1, "X");
         if (gf[i].lecteur < 0) verifie(c1() && lit8(FCB1 + 1) == 21, "GETFIL accepte « %s »", gf[i].s);
         else verifie(!c1() && lit8(FCB1 + 3) == gf[i].lecteur && !memcmp(m->ram + FCB1 + 4, gf[i].nom, 11) && lit16(0xCC14) == 0xC080 + gf[i].ptr, "GETFIL « %s » : lecteur %d, %.8s, CC14 %04X", gf[i].s, lit8(FCB1 + 3), (char *)m->ram + FCB1 + 4, (unsigned)lit16(0xCC14));
@@ -775,7 +775,7 @@ static void fichiers(void)
     met16(FCB1 + 32, 0); verifie(!fms(FCB1, 21, 0) && lit16(FCB1 + 30) == lit16(FCB1 + 17) && !lit16(FCB1 + 66), "enregistrement 0 : la carte");
     met16(FCB1 + 32, 40); fms(FCB1, 21, 0); verifie(!fms(FCB1, 22, 0) && lit16(FCB1 + 66) == 39, "recul direct");
     /* plusieurs fichiers ouverts, fermés dans le désordre */
-    ouvre(FCB2, 0, "LONG.TXT"); ouvre(FCB3, 0, "PETIT.BIN"); fms(FCB2, 4, 0); verifie(fms(FCB2, 4, 0) == 13 && lit16(0xD409) == FCB3 + 28 && lit16(FCB3 + 28) == FCB1 + 28, "chaîne des FCB");
+    ouvre(FCB2, 0, "LONG.TXT"); ouvre(FCB3, 0, "PETIT.BIN"); fms(FCB2, 4, 0); verifie(fms(FCB2, 4, 0) == 13 && lit16(0xD409) == FCB1 + 28 && lit16(FCB1 + 28) == FCB3 + 28 && !lit16(FCB3 + 28), "chaîne des FCB, premier ouvert en tête");
     vaut(0xD403, 0, 0, 0, ""); verifie(z1() && !lit16(0xD409) && !lit8(FCB1 + 2) && !lit8(FCB3 + 2), "tout fermer");
     ouvre(FCB1, 0, "LONG.TXT"); memset(m->ram + FCB1, 0, 320); vaut(0xD403, 0, 0, 0, ""); verifie(z1() && !lit16(0xD409), "FCB recouvert dans la chaîne");
     /* répertoire */
@@ -964,6 +964,8 @@ static void ecriture(void)
     nomme(FCB1, 0, "SUITE.DAT"); verifie(fms(FCB1, 12, 0) == 12, "effacer malgré W"); controle(0, "refus", false);
     /* FCB recouvert pendant l'écriture : rien n'est écrit */
     verifie(!cree(FCB1, 0, "PERDU.BIN", 1) && !ecrit(FCB1, binaire, 600), "PERDU"); memset(m->ram + FCB1 + 30, 0x33, 290); e = ecritures; vaut(0xD403, 0, 0, 0, ""); verifie(!z1() && !lit16(0xD409) && ecritures == e, "FCB recouvert : %d écritures", ecritures - e); controle(0, "FCB recouvert", false);
+    /* recouvert de valeurs plausibles, qui ont l'air d'un fichier à prolonger : seule la marque de l'ouverture le trahit */
+    verifie(!cree(FCB1, 0, "PERDU2.BIN", 1) && !ecrit(FCB1, binaire, 600), "PERDU"); memset(m->ram + FCB1 + 17, 5, 11); met8(FCB1 + 23, 0); memset(m->ram + FCB1 + 30, 5, 290); e = ecritures; vaut(0xD403, 0, 0, 0, ""); verifie(!z1() && !lit16(0xD409) && ecritures == e, "FCB recouvert, valeurs plausibles : %d écritures", ecritures - e); controle(0, "FCB recouvert, valeurs plausibles", false);
     /* lecteur 1 : FF pour l'écriture vaut 0 ; lecteur vide */
     verifie(!cree(FCB1, 0xFF, "PARTOUT.BIN", 1) && !lit8(FCB1 + 3) && !ecrit(FCB1, binaire, 10) && !fms(FCB1, 4, 0), "écrire avec le lecteur $FF"); insere(1, NULL); verifie(cree(FCB1, 1, "X.BIN", 1) == 16, "lecteur vide : %d", lit8(FCB1 + 1)); verifie(cree(FCB1, 3, "X.BIN", 1) == 16, "lecteur 3"); verifie(cree(FCB1, 2, "X.BIN", 1) == 16, "cartouche absente : %d", lit8(FCB1 + 1));
 }
@@ -1006,9 +1008,97 @@ static void directs(void)                                     /* fichiers direct
     fms(FCB1, 18, 0x97); d[8 * 252 + 46] = 0x97; verifie(!fms(FCB1, 17, 0) && m->cpu.a == 0x97, "relire le rang"); verifie(!fms(FCB1, 5, 0), "retour au début"); verifie(!fms(FCB1, 4, 0), "fermeture"); controle(0, "mise à jour", false); voit(0, "XA.DAT", d, 7560, 1);
     /* fichier séquentiel en mise à jour, retour à chaud sans fermer */
     nomme(FCB1, 0, "LONG.TXT"); static uint8_t s[40000]; n = tasse((uint8_t *)texte, ntexte, s); verifie(!fms(FCB1, 3, 0) && !fms(FCB1, 0, 0), "LONG en mise à jour"); met8(FCB1 + 35, 4); fms(FCB1, 18, 'L'); s[0] = 'L'; commande("", 20); voit(0, "LONG.TXT", s, n, 0); controle(0, "retour à chaud", false);
-    static const int non[] = {11, 14, 19, 23, 24, 128, 255};
-    for (int i = 0; i < 7; i++) { nomme(FCB1, 0, "NEUF.TXT"); verifie(fms(FCB1, non[i], 'x') == 1, "fonction %d : erreur %d", non[i], lit8(FCB1 + 1)); }
+    static const int non[] = {14, 19, 23, 24, 128, 255};
+    for (int i = 0; i < 6; i++) { nomme(FCB1, 0, "NEUF.TXT"); verifie(fms(FCB1, non[i], 'x') == 1, "fonction %d : erreur %d", non[i], lit8(FCB1 + 1)); }
     met8(FCB1 + 2, 1); verifie(fms(FCB1, 18, 0) == 18, "écrire au rang en lecture"); met8(FCB1 + 2, 2); verifie(fms(FCB1, 17, 0) == 0 && fms(FCB1, 21, 0) == 18 && fms(FCB1, 5, 0) == 18, "lire en écriture"); met8(FCB1 + 59, 0xFF); met8(FCB1 + 34, 0); verifie(fms(FCB1, 0, 'x') == 18, "écrire hors de la chaîne : %d", lit8(FCB1 + 1));
+}
+
+/* ---------- ce que des programmes d'époque attendent au-delà du manuel ---------- */
+
+static int efface_nom(int l, const char *nom);
+static int depose(int l, const char *nom, const uint8_t *d, int n, int direct);
+static int lit_direct(int fcb, const uint8_t *d, int n)       /* n enregistrements relus par la fonction 21 ; rend le premier faux, 0 si tout va */
+{
+    for (int r = n; r > 0; r--) { met16(fcb + 32, r); if (fms(fcb, 21, 0) || memcmp(m->ram + fcb + 68, d + (r - 1) * 252, 252)) return r; }
+    return 0;
+}
+/* Prolonge comme XBASIC : lit le dernier enregistrement par la fonction 9, met le mode à 2, écrit à la suite et ferme */
+static int prolonge(int l, const char *nom, int de, const uint8_t *d, int n)
+{
+    int e = ouvre(FCB1, l, nom);
+    if (e) return e;
+    met16(FCB1 + 30, lit16(FCB1 + 19)); e = fms(FCB1, 9, 0); if (e) return e;
+    met16(FCB1 + 32, de); met8(FCB1 + 34, 0); met8(FCB1 + 2, 2); met8(FCB1 + 59, 0xFF);
+    e = ecrit(FCB1, d, n);
+    int f = fms(FCB1, 4, 0);
+    return e ? e : f;
+}
+
+static void epoque(void)
+{
+    static uint8_t d[60000], lu[60000];
+    int e, n;
+    permis = true;
+    for (int i = 0; i < 60000; i++) d[i] = (uint8_t)(i * 5 + i / 252 * 3 + 1);
+    if (!demarre("cas.imd", "morceaux.imd")) return;
+    /* TEST, VALIDATE : le SIR par les fonctions 16 et 7 */
+    nomme(FCB1, 0, ""); verifie(!fms(FCB1, 16, 0) && m->cpu.a == 16 && !fms(FCB1, 7, 0) && !memcmp(m->ram + FCB1 + 4, "SQLDOS\0", 7) && !memcmp(m->ram + FCB1 + 4, m->ram + FCB1 + 80, 24) && lit8(FCB1 + 34) == 40, "SIR par la fonction 7");
+    /* registres */
+    vaut(0xCD24, 0x41, 7, 8, "BX"); verifie(z1() && !m->cpu.a, "PCRLF : A = %02X", m->cpu.a);
+    tape("k"); vaut(0xCD15, 0, 1, 2, "BX"); verifie(z1() && m->cpu.a == 'k', "GETCHR : Z");
+    memset(m->ram + FCB1 + 12, 0, 3); vaut(0xCD33, 1, 7, FCB1, "X"); verifie(z1() && !m->cpu.b, "SETEXT : B = %02X", m->cpu.b);
+    /* LLOAD, RELASMB : le nom reste en 36-46 après une recherche */
+    verifie(ouvre(FCB1, 0, "ABSENT.REL") == 4 && !memcmp(m->ram + FCB1 + 36, "ABSENT\0\0REL", 11), "nom gardé, fichier absent");
+    verifie(!depose(0, "OTE.REL", d, 300, 0) && !efface_nom(0, "OTE.REL") && !memcmp(m->ram + FCB3 + 36, "OTE\0\0\0\0\0REL", 11), "nom gardé, fichier effacé");
+    /* fonctions 1, 2, 3 : A ; 15 et 21 : octet 0 remis à zéro, en erreur aussi */
+    verifie(!ouvre(FCB1, 0, "DIRECT.DAT") && m->cpu.a == 1, "ouvrir : A = %d", m->cpu.a); met8(FCB1 + 59, 0xFF);
+    met16(FCB1 + 32, 3); verifie(!fms(FCB1, 21, 0) && !lit8(FCB1), "fonction 21 : octet 0"); verifie(!fms(FCB1, 22, 0) && !lit8(FCB1), "fonction 22 : octet 0"); verifie(!fms(FCB1, 15, 0) && !lit8(FCB1), "fonction 15 : octet 0");
+    met16(FCB1 + 32, 900); verifie(fms(FCB1, 21, 0) == 24 && !lit8(FCB1), "fonction 21 en erreur : octet 0"); fms(FCB1, 4, 0);
+    /* RELASMB : revenir au début sans fonction 5, puis relire par la fonction 9 sans remettre le numéro */
+    ouvre(FCB1, 0, "PETIT.BIN"); met8(FCB1 + 59, 0xFF); int debut = lit16(FCB1 + 17);
+    fms(FCB3, 16, 0); met16(FCB1 + 30, debut); met16(FCB1 + 32, 0); met8(FCB1 + 34, 4);
+    n = octets(FCB1, lu, 2000, &e); verifie(n == 1260 && e == 8 && !memcmp(lu, binaire, 1260), "début sans lecture : %d octets, erreur %d", n, e);
+    verifie(lit16(FCB1 + 32) == 6 && fms(FCB1, 0, 0) == 8 && lit16(FCB1 + 32) == 7, "numéro après la fin : %d", lit16(FCB1 + 32));
+    met16(FCB1 + 30, debut); met8(FCB1 + 34, 9); verifie(!fms(FCB1, 9, 0) && lit8(FCB1 + 34) == 9, "fonction 9 : place changée"); met8(FCB1 + 34, 4);
+    n = octets(FCB1, lu, 2000, &e); verifie(n == 1260 && e == 8 && !memcmp(lu, binaire, 1260), "relire par la fonction 9 : %d octets, erreur %d", n, e); fms(FCB1, 4, 0);
+    /* Introl C : ligne en C080, CC14 un octet avant, CC11 = séparateur, retour par CD03 */
+    ligne("PROG"); met16(0xCC14, 0xC07F); met8(0xC07F, 'X'); met8(0xCC11, ':'); met8(0x2FF0, 0); m->cpu.pc = 0xCD03; vide(); tape("");
+    verifie(cours(30) == ATTENTE && lit8(0x2FF0) == 0x77, "commande enchaînée : %02X, %.80s", lit8(0x2FF0), sortie);
+    /* XBASIC : DOCMND lit la ligne là où CC14 la désigne */
+    ligne("RIEN"); memcpy(m->ram + 0x2500, "PROG\r", 5); met16(0xCC14, 0x2500); met8(0x2FF0, 0);
+    verifie(appelle(0xCD4B, 0, 0, 0, "", 20) == RETOUR && !m->cpu.b && lit8(0x2FF0) == 0x77, "DOCMND, ligne hors de C080 : erreur %d", m->cpu.b);
+    /* UNDELETE : fonction 11 */
+    nomme(FCB1, 0, "ONZE.BIN"); verifie(fms(FCB1, 11, 0) == 18, "fonction 11, FCB fermé : %d", lit8(FCB1 + 1));
+    verifie(!cree(FCB1, 0, "ONZE.BIN", 1), "ONZE"); met16(FCB1 + 21, 0x1234); verifie(!fms(FCB1, 11, 0), "fonction 11 : erreur %d", lit8(FCB1 + 1));
+    nomme(FCB3, 0, ""); fms(FCB3, 6, 0); while (!(e = fms(FCB3, 7, 0)) && memcmp(m->ram + FCB3 + 4, "ONZE\0\0\0\0BIN", 11)) { }
+    verifie(!e && lit16(FCB3 + 21) == 0x1234, "fonction 11 : entrée non écrite"); verifie(!fms(FCB1, 4, 0), "ONZE, fermeture"); absent(0, "ONZE.BIN"); controle(0, "fonction 11", false);
+    /* XBASIC, tableau virtuel : tampon changé par le programme, mode $83 */
+    for (int l = 0; l < 2; l++) {
+        verifie(!cree(FCB1, l, "TAB.DAT", 2) && !ecrit(FCB1, d, 1) && lit8(FCB1 + 23) == 2 && !fms(FCB1, 4, 0), "TAB : octet 23 = %d", lit8(FCB1 + 23));
+        ouvre(FCB1, l, "TAB.DAT"); met8(FCB1 + 2, 3); met16(FCB1 + 32, 1); verifie(!fms(FCB1, 21, 0), "TAB, enregistrement 1");
+        memcpy(m->ram + FCB1 + 68, d, 252); met8(FCB1 + 2, 0x83); met16(FCB1 + 32, 2);
+        verifie(fms(FCB1, 21, 0) == 24 && lit8(FCB1 + 2) == 3, "mode $83 : erreur %d, mode %02X", lit8(FCB1 + 1), lit8(FCB1 + 2));
+        /* agrandi dans le même FCB, un octet par enregistrement, les fonctions 15 et 0 en alternance, un autre fichier s'écrivant à côté */
+        verifie(!cree(FCB2, l, "COTE.BIN", 1), "COTE");
+        met16(FCB1 + 30, lit16(FCB1 + 19)); verifie(!fms(FCB1, 9, 0), "TAB, dernier secteur"); met16(FCB1 + 32, 1); met8(FCB1 + 34, 4); met8(FCB1 + 2, 2); met8(FCB1 + 59, 0xFF);
+        memset(lu, 0, 252 * 120); memcpy(lu, d, 252);
+        for (int r = 2; r <= 120; r++) { lu[(r - 1) * 252] = (uint8_t)r; if (fms(FCB1, 15, 0) || fms(FCB1, 0, r) || (r < 40 && ecrit(FCB2, d, 252))) { verifie(false, "agrandir, enregistrement %d : erreur %d", r, lit8(FCB1 + 1)); break; } }
+        verifie(!fms(FCB1, 4, 0) && !fms(FCB2, 4, 0), "TAB, fermeture : %d", lit8(FCB1 + 1)); controle(l, "tableau agrandi", false); voit(l, "TAB.DAT", lu, 120 * 252, 1); { static uint8_t c[38 * 252]; for (int i = 0; i < 38; i++) memcpy(c + i * 252, d, 252); voit(l, "COTE.BIN", c, sizeof c, 0); }
+        ouvre(FCB1, l, "TAB.DAT"); e = lit_direct(FCB1, lu, 120); verifie(!e, "TAB, enregistrement %d", e);
+        met16(FCB1 + 32, 60); fms(FCB1, 21, 0); met8(FCB1 + 68, 0x99); met8(FCB1 + 2, 0x83); vaut(0xD403, 0, 0, 0, ""); lu[59 * 252] = 0x99; verifie(z1() && !lit16(0xD409), "D403, mode $83"); voit(l, "TAB.DAT", lu, 120 * 252, 1);
+        /* une seconde fois, la carte étant déjà longue */
+        e = prolonge(l, "TAB.DAT", 120, d, 252 * 9); memcpy(lu + 120 * 252, d, 252 * 9); verifie(!e, "TAB prolongé : %d", e); controle(l, "tableau prolongé", false); voit(l, "TAB.DAT", lu, 129 * 252, 1);
+        ouvre(FCB1, l, "TAB.DAT"); e = lit_direct(FCB1, lu, 129); verifie(!e, "TAB prolongé, enregistrement %d", e); fms(FCB1, 4, 0);
+        /* séquentiel */
+        verifie(!depose(l, "SUITE.BIN", d, 1000, 0) && !prolonge(l, "SUITE.BIN", 4, d + 1008, 2000), "SUITE"); memcpy(lu, d, 1000); memset(lu + 1000, 0, 8); memcpy(lu + 1008, d + 1008, 2000);
+        controle(l, "séquentiel prolongé", false); voit(l, "SUITE.BIN", lu, 3008, 0);
+    }
+    /* refus : pas le dernier enregistrement, fichier protégé, ouvert ailleurs ; rien n'est écrit */
+    int ec = ecritures;
+    ouvre(FCB1, 0, "TAB.DAT"); met16(FCB1 + 32, 5); fms(FCB1, 21, 0); met8(FCB1 + 2, 2); met8(FCB1 + 34, 0); met8(FCB1 + 59, 0xFF); verifie(fms(FCB1, 0, 1) == 18, "prolonger au milieu : %d", lit8(FCB1 + 1)); verifie(fms(FCB1, 4, 0) == 18 && !lit16(0xD409), "fermer après ce refus");
+    verifie(prolonge(0, "PETIT.BIN", 5, d, 300) == 11, "prolonger un fichier protégé : %d", lit8(FCB1 + 1));
+    ouvre(FCB2, 0, "SUITE.BIN"); verifie(prolonge(0, "SUITE.BIN", 12, d, 300) == 2, "prolonger un fichier ouvert ailleurs : %d", lit8(FCB1 + 1)); fms(FCB2, 4, 0);
+    verifie(ecritures == ec, "un refus a écrit %d secteur(s)", ecritures - ec); verifie(!lit16(0xD409), "FCB resté ouvert"); controle(0, "refus", false);
 }
 
 /* ---------- suite au hasard, comparée à un modèle ---------- */
@@ -1128,6 +1218,8 @@ static void op_remplacer(void) { depose(0, "TRAVAIL.TMP", matiere, 1500, 0); eff
 static void op_deux(void) { cree(FCB1, 0, "NEUF.BIN", 1); cree(FCB2, 0, "AUTRE.BIN", 1); for (int i = 0; i < 4; i++) { ecrit(FCB1, matiere, 300); ecrit(FCB2, matiere, 300); } fms(FCB1, 4, 0); ecrit(FCB2, matiere, 600); fms(FCB2, 4, 0); }
 static void op_maj(void) { nomme(FCB1, 0, "VICTIME.BIN"); fms(FCB1, 3, 0); fms(FCB1, 0, 0); met8(FCB1 + 35, 9); fms(FCB1, 18, 1); fms(FCB1, 15, 0); fms(FCB1, 0, 0); fms(FCB1, 18, 1); fms(FCB1, 4, 0); }
 
+static void op_prolonge(void) { prolonge(0, "VICTIME.BIN", 5, matiere, 1500); }
+static void op_prolonge_direct(void) { prolonge(0, "VICTIME.DAT", 5, matiere, 1500); }
 static void op_copie(void) { met8(0xCC0B, 1); tape("COPY 1.LONG.TXT,0.VICTIME.BIN\nO\n"); cours(200); }
 
 static void sans_ecrire(const char *c)                       /* RECUP lit toute la disquette 1 : jusqu'à plusieurs minutes, sans rien écrire */
@@ -1206,34 +1298,53 @@ static void recup(void)
     }
 }
 
+static bool sain(int lecteur, const char *sauf)              /* contrôle après coupure ; seuls les défauts du fichier « sauf » sont tolérés, et rendent faux */
+{
+    char c[1100], l[256]; bool bon = true;
+    sauve(lecteur, "controle.imd");
+    snprintf(c, sizeof c, "%s/disque controler %s/essais/controle.imd -c", dossier, dossier);
+    FILE *f = popen(c, "r");
+    if (!f) exit(2);
+    while (fgets(l, sizeof l, f)) if (!strncmp(l + strspn(l, " "), sauf, strlen(sauf))) bon = false; else if (strncmp(l, "Disquette", 9)) verifie(false, "%s", l);
+    pclose(f);
+    return bon;
+}
+
 static void coupures(void)
 {
     static const struct { const char *quoi; void (*f)(void); const char *image; } ops[] = {
         {"créer", op_creer, "coupe.imd"}, {"créer un direct", op_direct, "coupe.imd"}, {"effacer", op_effacer, "coupe.imd"}, {"remplacer", op_remplacer, "coupe.imd"}, {"deux fichiers", op_deux, "coupe.imd"},
-        {"mettre à jour", op_maj, "coupe.imd"}, {"créer, répertoire plein", op_creer, "coupe60.imd"}, {"COPY qui remplace", op_copie, "coupe.imd"}};
+        {"mettre à jour", op_maj, "coupe.imd"}, {"créer, répertoire plein", op_creer, "coupe60.imd"}, {"COPY qui remplace", op_copie, "coupe.imd"}, {"prolonger", op_prolonge, "coupe.imd"}, {"prolonger un direct", op_prolonge_direct, "coupe_d.imd"}};
     char c[1100];
     permis = true;
     memcpy(matiere, binaire, sizeof matiere);
     /* petite disquette presque pleine, place libre en morceaux ; coupe60 : les soixante entrées du répertoire prises */
     disque("creer coupe.imd -s -f 1 -m 7 -n COUPE"); disque("ajouter coupe.imd -b donnees GROS.BIN"); disque("ajouter coupe.imd -b petit VICTIME.BIN"); disque("ajouter coupe.imd -d donnees AUTRE.DAT"); disque("ajouter coupe.imd -b petit OTE.BIN"); disque("ajouter coupe.imd -b ../lisezmoi.txt TEMOIN.TXT");
     copie_image("coupe.imd", "coupe60.imd"); disque("effacer coupe.imd OTE.BIN");
+    copie_image("coupe.imd", "coupe_d.imd"); disque("effacer coupe_d.imd GROS.BIN"); disque("ajouter coupe_d.imd -d petit VICTIME.DAT"); disque("effacer coupe_d.imd VICTIME.BIN"); disque("ajouter coupe_d.imd -b donnees GROS.BIN");
     snprintf(c, sizeof c, "cd %s/essais && for i in $(seq 55); do ../disque ajouter coupe60.imd -b petit F$i >/dev/null || exit 1; [ $i -gt 20 ] || ../disque effacer coupe60.imd F$i || exit 1; [ $i -gt 20 ] || ../disque ajouter coupe60.imd -b vide V$i || exit 1; [ $i -le 30 ] || ../disque effacer coupe60.imd F$i || exit 1; [ $i -le 30 ] || ../disque ajouter coupe60.imd -b vide V$i || exit 1; done", dossier);
     if (system(c)) { printf("coupe60\n"); exit(2); }
-    for (int o = 0; o < 8; o++) {
+    const char *une = getenv("COUPE");                        /* COUPE=n : la seule opération n, pour répartir les essais sur plusieurs cœurs */
+    for (int o = une ? atoi(une) : 0; o < (une ? atoi(une) + 1 : 10); o++) {
         static fiche_t avant[400], apres[400];
-        int k = 0;
+        int k = 0, avances = 0;
         for (bool fini = false; !fini; ) {
             char ou[100];
             k++; snprintf(ou, sizeof ou, "%s, coupé avant l'écriture %d", ops[o].quoi, k);
             if (!demarre("cas.imd", NULL)) return;
             insere(0, ops[o].image); insere(1, "cas.imd"); int na = fiches(0, avant, 400); ecritures = 0; coupe_a = k; ops[o].f(); fini = !arretee; coupe_a = 0;
             if (k > 200) { verifie(false, "%s ne finit pas", ops[o].quoi); break; }
-            controle(0, ou, !fini);
+            /* un fichier qu'on prolongeait peut se contredire : un séquentiel pendant une seule écriture, un direct tant que sa carte est en avance.
+               Ce qu'il contenait se lit toujours, et le reste de la disquette est bon */
+            bool enavance = o >= 8 && !fini && !sain(0, "VICTIME");
+            if (o >= 8) avances += enavance; else controle(0, ou, !fini);
+            if (o >= 8) { static uint8_t v[1300]; int f; insere(1, "cas.imd"); sauve(0, "vu.imd"); if (!demarre("cas.imd", "vu.imd")) return; verifie(!ouvre(FCB1, 1, o == 8 ? "VICTIME.BIN" : "VICTIME.DAT"), "%s : ouverture", ou); met8(FCB1 + 59, 0xFF); verifie(octets(FCB1, v, 1260, &f) == 1260 && !memcmp(v, binaire, 1260), "%s : l'ancien contenu est perdu", ou); fms(FCB1, 4, 0); insere(0, "vu.imd"); }
             int n = fiches(0, apres, 400), perdus = 0;
             for (int i = 0; i < na; i++) { if (!strncmp(avant[i].nom, "VICTIME", 7)) continue; const fiche_t *g = fiche(apres, n, avant[i].nom); if (!pareille(g, &avant[i])) perdus++; }
             verifie(!perdus, "%s : %d autres fichiers changés", ou, perdus);
             if (o == 3) { const fiche_t *v = fiche(apres, n, "VICTIME.BIN"), *t = fiche(apres, n, "TRAVAIL.TMP"); verifie((v && v->secteurs) || (t && t->somme == somme(matiere, 1500)), "%s : ni l'ancien ni le nouveau", ou); }
             if (o == 7) { const fiche_t *v = fiche(apres, n, "VICTIME.BIN"), *t = fiche(apres, n, "SQTEMP.TMP"); verifie((v && v->secteurs) || (t && t->secteurs == 18), "%s : ni l'ancien ni le nouveau", ou); }
+            if (enavance) continue;
             /* RECUP rend tout ce que la coupure a perdu : la disquette passe alors le contrôle complet */
             sauve(0, "suite.imd"); if (!demarre("cas.imd", NULL)) return;
             copie_image("suite.imd", "recup.imd"); insere(1, "recup.imd"); recupere(ou);
@@ -1247,6 +1358,7 @@ static void coupures(void)
         }
         printf("  %s : %d coupures\n", ops[o].quoi, k - 1);
         verifie(k > 2, "%s : rien n'est écrit", ops[o].quoi);
+        verifie(o != 8 || avances <= 1, "prolonger : %d états où le fichier se contredit", avances);
     }
 }
 
@@ -1539,7 +1651,7 @@ int main(int argc, char **argv)
 {
     static const struct { const char *nom; void (*f)(void); } groupes[] = {
         {"demarrage", demarrage}, {"interprete", interprete}, {"saisie", saisie}, {"entrees", entrees}, {"pages", pages}, {"commandes", commandes},
-        {"fichiers", fichiers}, {"formats", formats}, {"defauts", defauts}, {"deux", deux}, {"densite", densite}, {"clavier", clavier}, {"ecriture", ecriture}, {"directs", directs}, {"ecrire", ecrire}, {"neuves", neuves}, {"limites", limites}, {"recup", recup}, {"coupures", coupures}, {"hasard", au_hasard}};
+        {"fichiers", fichiers}, {"formats", formats}, {"defauts", defauts}, {"deux", deux}, {"densite", densite}, {"clavier", clavier}, {"ecriture", ecriture}, {"directs", directs}, {"epoque", epoque}, {"ecrire", ecrire}, {"neuves", neuves}, {"limites", limites}, {"recup", recup}, {"coupures", coupures}, {"hasard", au_hasard}};
     if (argc < 2) { fprintf(stderr, "essai_dos DOSSIER [groupe | rapide]\n"); return 2; }
     setvbuf(stdout, NULL, _IOLBF, 0);
     dossier = argv[1];

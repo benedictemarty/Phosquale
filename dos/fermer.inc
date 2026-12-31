@@ -50,6 +50,8 @@ FINIR   JSR VIDESP
         STD FTAMP,U
         JSR ECRSEC
         BCS .err
+        JSR JOINDRE
+        BCS .err
         BSR MEMENT
         BCS .err
         PULS CC,B,PC

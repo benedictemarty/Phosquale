@@ -1,4 +1,4 @@
-# SQLDOS : journal des étapes 1 (lire) et 2 (écrire)
+# SQLDOS : journal des étapes 1 (lire), 2 (écrire) et 3 (logiciels d'époque)
 
 Dans Phosquale : `essai_dos.c` est `tests/test_sqldos.c`, `asmram.c` et `disque.c` sont dans `tools/`, la disquette est `build/dos/systeme.imd`. `make essai` y est `make test-sqldos-long`, `make contre` est `make contre-dos`.
 Le vrai moniteur 2R1 et FLEX sont essayés par `make test-sqldos-origine` : démarrage des quatre sortes de disquettes, FORMAT, COPY, LINK, échanges de fichiers.
@@ -7,7 +7,7 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 
 ## Construire et essayer
 
-`make` construit `systeme.imd` ; `make essai` lance les essais ; `make contre` introduit 94 défauts, un par un, et vérifie que chacun est vu (plusieurs minutes). Le titre n'est écrit que dans `titre.inc`.
+`make` construit `systeme.imd` ; `make essai` lance les essais ; `make contre` introduit 112 défauts, un par un, et vérifie que chacun est vu (plusieurs minutes). Le titre n'est écrit que dans `titre.inc`.
 
 | Fichier | Contenu |
 |---|---|
@@ -25,15 +25,15 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 
 | Zone | Adresses | Pris | Libre |
 |---|---|---|---|
-| Démarrage à froid | C200-C6FF | 419 | 861 |
+| Démarrage à froid | C200-C6FF | 420 | 860 |
 | Variables privées et tables | CC50-CCBF | 70 | 42 |
-| DOS | CD00-D3FF | 1692 | 100 |
-| Gestion des fichiers | D400-DDFF | 2454 | 106 |
-| Accès aux disques, fin d'un fichier neuf, entrées du répertoire | DE00-DFFF | 482 | 30 |
-| Effacer, renommer | E2C0-E5FF | 365 | 467 |
+| DOS | CD00-D3FF | 1702 | 90 |
+| Gestion des fichiers | D400-DDFF | 2428 | 132 |
+| Accès aux disques, fin d'un fichier neuf, entrées du répertoire | DE00-DFFF | 487 | 25 |
+| Effacer, renommer, prolonger | E2C0-E5FF | 832 | 0 |
 | Amorce | C100-C1FF | 197 | 59 |
 
-- **E000-E5FF est employé.** L'écriture ne tenait pas dans D400-DFFF : il manquait environ 300 octets. E000-E2BF porte les marques des secteurs pris (deux fois 352 octets), E2C0-E5FF le code qui efface et renomme. Un programme qui écrit dans cette zone casse ces deux fonctions jusqu'au prochain démarrage.
+- **E000-E5FF est employé.** L'écriture ne tenait pas dans D400-DFFF : il manquait environ 300 octets. E000-E2BF porte les marques des secteurs pris (deux fois 352 octets), E2C0-E5FF, **plein**, le code qui efface, renomme et prolonge, et depuis l'étape 3 des parties de la lecture et de l'ouverture. Un programme qui écrit dans cette zone casse donc aussi la lecture, jusqu'au prochain démarrage. Aucun des logiciels essayés ne l'a fait.
 - C980-CABF : FCB du système. CAC0-CBBF : secteur de passage. CBC0-CBF6 : état de la place libre, noms à renommer. CBF7-CBFF : libre.
 - Le démarrage à froid loge dans la zone des commandes, qui le recouvre ensuite. Il change alors CD00 en départ à chaud : un programme qui saute en CD00 plus tard retrouve l'invite, sans titre ni date.
 - Commandes, C100-C6FF, 1536 octets, réservations comprises : FORMAT en prend 1523 (13 libres) et COPY 1439 (97 libres) ; CAT en a 714 de libres, les autres plus de 800. Dans COPY, le tampon du second FCB recouvre la lecture de la ligne, qui ne sert qu'une fois. L'assemblage échoue si une commande dépasse C6FF.
@@ -42,7 +42,8 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 
 - **Ouvrir** (2) prend tout de suite l'entrée du répertoire, avec une taille nulle ; elle disparaît à la fermeture si rien n'a été écrit. Une coupure laisse donc au pire un fichier vide, et la fermeture ne peut pas manquer de place au répertoire.
 - **La place libre** est tenue en mémoire tant qu'un fichier est ouvert en écriture sur le lecteur. Chaque secteur est lu avant d'être pris, son lien et son adresse contrôlés. Sur la disquette, la chaîne libre reste entière jusqu'à la fermeture.
-- **Fermer** : carte d'un fichier direct, SIR, dernier secteur, entrée.
+- **Fermer** : carte d'un fichier direct, SIR, dernier secteur, lien d'un fichier prolongé, entrée.
+- **Prolonger** : l'ancien dernier secteur est récrit sans suite, et n'est relié aux nouveaux qu'à la fermeture. Une coupure laisse l'ancien contenu lisible. Si elle tombe entre ce lien et l'entrée, le répertoire annonce encore l'ancienne longueur ; si elle tombe pendant l'agrandissement d'un fichier direct, sa carte est en avance sur la chaîne. RECUP dit alors « FICHIER ABIME » et ne répare pas : copier le fichier.
 - **Effacer** : entrée, lien de la dernière place libre, SIR.
 - **Répertoire agrandi** : SIR, secteur mis à zéro, lien du dernier secteur.
 - **Récupérer** (RECUP) : tout est lu avant d'écrire. Les secteurs perdus sont reliés entre eux, puis la fin de la place libre y mène, puis le SIR. Place libre abîmée : le SIR est d'abord mis à zéro secteur libre.
@@ -77,11 +78,11 @@ Dans les trois modes qui imitent le moniteur d'origine, la face formatée est au
 5. **Protection contre la lecture** (octet 15, bit 5) : aucune erreur n'est prévue pour elle. Elle n'est pas appliquée.
 6. **Erreur 19**, rang trop grand : l'octet 35 ne peut pas dépasser le tampon ; à la lecture, elle n'est jamais rendue (à l'écriture, voir 28).
 7. **DE03 et DE06** : DE03 essaie l'autre densité si le secteur est introuvable, comme DE00. Il ne peut pas lire le SIR pour reconnaître un lecteur vide, X portant les données : B = $10 dans les deux cas. DE06 contrôle la somme du secteur, pas son contenu.
-8. **Fonction 9** : place remise à 4. **Fonction 22** : valable aussi pour un fichier séquentiel, relu depuis le début ; avant le premier enregistrement, erreur 24. **Fonction 21** sur un fichier séquentiel : erreur 18. **Fonction 4** sur un FCB qui n'est pas ouvert : erreur 13.
-9. **FCB, octets 36-46** : contiennent le repère contre les boucles, pas le nom.
+8. **Fonction 9** : place gardée (4 jusqu'à l'étape 3). **Fonction 22** : valable aussi pour un fichier séquentiel, relu depuis le début ; avant le premier enregistrement, erreur 24. **Fonction 21** sur un fichier séquentiel : erreur 18. **Fonction 4** sur un FCB qui n'est pas ouvert : erreur 13.
+9. **FCB, octets 36-46** : le nom, après une recherche ; pendant la lecture du répertoire, le repère contre les boucles.
 10. **Décalage CC1B** : ajouté aux adresses de chargement, pas à l'adresse de lancement. Remis à zéro avant chaque commande.
 11. **Dates** : le démarrage demande JJ/MM/AA, la commande DATE prend mois,jour,année, comme écrit. DATE répond avec le mois en lettres pour lever le doute.
-12. **Fin d'un champ** : GETFIL n'accepte après un nom que l'espace, la virgule, la fin de ligne ou le séparateur ; GETHEX et INDEC s'arrêtent à tout caractère non alphanumérique (LIST en a besoin pour « 10-20 »). Les espaces et une virgule qui suivent sont passés.
+12. **Fin d'un champ** : GETFIL finit un nom à tout caractère qui ne peut pas y être, mais refuse « A.1.TXT » et « A.TXT.1B » ; GETHEX et INDEC s'arrêtent à tout caractère non alphanumérique (LIST en a besoin pour « 10-20 »). Les espaces et une virgule qui suivent sont passés.
 13. **INCH** : l'écho saute les caractères de commande, sauf $08 et $0D, sinon ils agiraient sur l'écran.
 14. **Erreur** : le reste de la ligne est abandonné. « NO LINK » rend 26 à l'appelant de DOCMND, « WHAT? » 21, « NOT THERE » 4.
 15. **ERRORS.SYS et STARTUP.TXT** sont cherchés sur le lecteur des commandes. Si c'est lui qui est vide, le message est « DISK ERROR #16 » : relire un lecteur vide dépasserait dix secondes.
@@ -116,6 +117,12 @@ Dans les trois modes qui imitent le moniteur d'origine, la face formatée est au
 40. **FORMAT** emploie la mémoire des programmes de 0100 à 1BFF : un programme qui y était est perdu. Une disquette vierge et un lecteur vide ne se distinguent pas avant d'écrire.
 41. **RECUP** emploie la mémoire des programmes de 0100 à 043F. Il laisse une piste entière si un de ses secteurs perdus est illisible, comme FORMAT ; il l'annonce de nouveau à chaque passage. Un fichier vide, laissé par une coupure, reste au catalogue : DELETE l'enlève.
 
+Étape 3, les programmes d'époque :
+
+42. **Méthode** : les mêmes touches envoyées à SQLDOS et à FLEX, disquettes copiées, textes affichés comparés. En cas d'écart, trace des appels aux entrées documentées et des réponses. Aucun désassemblage. Résultats, logiciel par logiciel : `docs/squale/logiciels.md`.
+43. **Écarts gardés avec FLEX** : GETFIL refuse les lecteurs 4 à 9 ; GETHEX accepte les minuscules ; CC49 (casse des noms, commande CASE d'Introl) est sans effet ; un lecteur $FF n'est pas remplacé dans le FCB en cas d'erreur.
+44. **FCB, octets 50-53** : pendant l'écriture, gardent l'ancien dernier secteur d'un fichier prolongé et celui qui le suivra.
+
 ## Défauts constatés dans les fichiers fournis
 
 - **asm6809** n'écrit que des images de ROM, de $F000 à $FFFF, et sa liste coupe les données à cinq octets. Il n'a pas été modifié : `asmram.c` inclut son source tel quel et range le code ailleurs.
@@ -136,6 +143,6 @@ Dans les trois modes qui imitent le moniteur d'origine, la face formatée est au
 
 Vérifié sur l'émulateur, avec des disquettes faites par `disque.c` : tous les groupes de `essai_dos.c`. La plupart des contrôles comptés sont les registres gardés, revus à chaque appel ; le nombre total ne mesure donc pas la couverture. La touche d'effacement et la flèche gauche sont essayées par la matrice du clavier, à l'invite et à la date, en comparant l'écran point par point avant et après. Vu aussi à l'écran, avec le programme `phosquale`, en 40 colonnes.
 
-Étape 2, chaque fois avec le contrôle complet de `disque.c` : 671 opérations au hasard sur deux disquettes, comparées à un modèle ; 122 coupures, une avant chaque écriture de huit opérations, puis redémarrage et remplissage de la disquette ; disquettes pleine, protégée, à une face, en simple densité, de 80 pistes, répertoire plein, place libre abîmée de six façons, changée entre deux commandes et pendant une écriture. Une disquette de FORMAT vaut celle de `disque.c` secteur par secteur, et démarre après COPY et LINK. L'affichage en 64 colonnes, avec la ROM 2026.2, avait été regardé (CAT, COPY, DELETE) ; ce mode a été retiré de SQLMON 2026.5.
+Étape 2, chaque fois avec le contrôle complet de `disque.c` : 671 opérations au hasard sur deux disquettes, comparées à un modèle ; 149 coupures, une avant chaque écriture de dix opérations, puis redémarrage et remplissage de la disquette ; disquettes pleine, protégée, à une face, en simple densité, de 80 pistes, répertoire plein, place libre abîmée de six façons, changée entre deux commandes et pendant une écriture. Une disquette de FORMAT vaut celle de `disque.c` secteur par secteur, et démarre après COPY et LINK. L'affichage en 64 colonnes, avec la ROM 2026.2, avait été regardé (CAT, COPY, DELETE) ; ce mode a été retiré de SQLMON 2026.5.
 
-Non vérifié : le moniteur d'origine lui-même, dont les essais n'imitent que les deux écarts décrits ; il démarre les quatre sortes de disquettes d'après une mesure faite hors de ces essais, mais FORMAT n'y a pas été repassé depuis la correction de B (on suppose qu'il rend le type dans A, qu'il inverse la densité si B n'est pas nul, que la fonction 17 passe à la face 1 au-delà de 16 hors de la piste 0, où seule la limite de 10 est mesurée, et qu'il signale une lecture dans la mauvaise densité comme un secteur introuvable) ; une vraie machine, donc le formatage par un vrai WD1770 et la tenue de ses intervalles ; une disquette écrite par SQLDOS et relue par FLEX ; DE09 sur une disquette protégée ; l'usage réel des adresses DDFD et D82B ; une cartouche présente ; les lecteurs 2 et 3 configurés en disquettes.
+Non vérifié : le moniteur d'origine lui-même, dont les essais n'imitent que les deux écarts décrits ; il démarre les quatre sortes de disquettes d'après une mesure faite hors de ces essais, mais FORMAT n'y a pas été repassé depuis la correction de B (on suppose qu'il rend le type dans A, qu'il inverse la densité si B n'est pas nul, que la fonction 17 passe à la face 1 au-delà de 16 hors de la piste 0, où seule la limite de 10 est mesurée, et qu'il signale une lecture dans la mauvaise densité comme un secteur introuvable) ; une vraie machine, donc le formatage par un vrai WD1770 et la tenue de ses intervalles ; DE09 sur une disquette protégée ; l'usage réel des adresses DDFD et D82B ; une cartouche présente ; les lecteurs 2 et 3 configurés en disquettes.

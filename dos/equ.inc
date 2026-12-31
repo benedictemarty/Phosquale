@@ -114,6 +114,8 @@ FGN     EQU 43          ;   nombre de secteurs,
 FDERS   EQU 44          ;   dernier secteur
 FREP    EQU 47          ; entrée courante : piste, secteur, place
 FEFF    EQU 50          ; première entrée effacée : piste, secteur, place
+FJOINT  EQU 50          ; fichier prolongé : son ancien dernier secteur, à relier à la fermeture ; 0 sinon
+FSUITE  EQU 52          ;   et le secteur qui le suit
 FNOUV   EQU 53          ; nouveau nom, pour renommer
 FCOMP   EQU 59          ; compression
 FTAMP   EQU 64          ; tampon

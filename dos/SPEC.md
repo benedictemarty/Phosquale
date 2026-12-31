@@ -96,7 +96,7 @@ numéros, en passant à la piste suivante après le dernier secteur) ; un groupe
 | 32-33 | numéro d'enregistrement |
 | 34 | place du prochain octet dans le secteur, de 4 à 255, puis 0 |
 | 35 | place demandée, accès direct |
-| 36-46 | nom, usage interne |
+| 36-46 | nom cherché : y reste après une recherche, fichier trouvé ou absent, et après un effacement [O] |
 | 47-49 | entrée de répertoire courante : piste, secteur, place |
 | 50-52 | première entrée effacée trouvée |
 | 53-63 | nouveau nom, pour renommer |
@@ -123,13 +123,13 @@ D406 garde B, X, Y et U. Z = 1 si tout va bien ; sinon Z = 0 et le numéro d'err
 | 0 | octet suivant, lu dans A ou écrit depuis A selon l'ouverture ; la fonction reste 0. Compression des espaces si l'octet 59 n'est pas $FF. Fin : erreur 8 |
 | 1 | ouvre en lecture ; octet 59 à 0, fonction à 0 au retour. Un fichier direct est placé après sa carte |
 | 2 | ouvre en écriture un fichier neuf : erreur 3 s'il existe. Fonction et octet 59 à 0 au retour. Octet 23 mis non nul par l'appelant juste après : fichier direct [é2] |
-| 3 | ouvre en mise à jour : lecture séquentielle ou directe, écriture directe, pas d'agrandissement [é2] |
+| 3 | ouvre en mise à jour : lecture séquentielle ou directe, écriture directe, pas d'agrandissement par cette voie ; voir « Prolonger » [é2] |
 | 4 | ferme. En écriture : complète le dernier secteur par des zéros, l'écrit, met à jour le répertoire et le SIR ; fichier jamais écrit : son nom disparaît |
 | 5 | revient au début (lecture seule) ; fonction à 0 |
 | 6 | ouvre le répertoire du lecteur ; pas besoin de fermer |
 | 7 | entrée suivante, effacées et vides comprises, dans 4-27 ; 47-49 la désignent ; fin : erreur 8 |
 | 8 | récrit l'entrée courante [é2] |
-| 9 | lit le secteur désigné par 30-31 |
+| 9 | lit le secteur désigné par 30-31 ; l'octet 34 n'est pas changé [O] |
 | 10 | écrit le secteur désigné par 30-31 [é2] |
 | 12 | efface le fichier nommé [é2] |
 | 13 | renomme en 53-63, nom et extension donnés [é2] |
@@ -140,7 +140,8 @@ D406 garde B, X, Y et U. Z = 1 si tout va bien ; sinon Z = 0 et le numéro d'err
 | 20 | lecteur suivant : octet 3 à $FF donne 0, 0 donne 1, C = 0 ; à partir de 1, inchangé, C = 1, erreur 16 |
 | 21 | va à l'enregistrement 32-33 d'un fichier direct ; 0 : premier secteur de la carte ; au-delà du dernier : erreur 24 |
 | 22 | recule d'un enregistrement |
-| 11, 14, 19, et au-delà de 22 | erreur 1 |
+| 11 | écrit au répertoire l'entrée d'un fichier ouvert en écriture ; sinon erreur 18 [O, pour UNDELETE ; l'erreur 18 : C] |
+| 14, 19, et au-delà de 22 | erreur 1 |
 
 Un secteur de mise à jour modifié est récrit dès qu'on le quitte ou qu'on ferme.
 
@@ -319,9 +320,23 @@ toujours donner dans B le numéro du premier secteur de la face à formater ; le
 - Fichier direct neuf : octet 23 mis non nul entre l'ouverture et le premier octet écrit ; deux secteurs de carte pris en tête, à zéro, puis les données. Suite de secteurs coupée : nouveau groupe. Carte pleine : erreur 23. [D]
 - Effacer : refusé avec l'erreur 12 si un des bits 7 ou 6 est mis ; écrire dans un fichier protégé contre l'écriture : erreur 11. Fichier ouvert ailleurs : erreur 2 [C].
 - Renommer : le nouveau nom, octets 53-63, ne doit pas exister (erreur 3) ; extension nulle : garder l'ancienne [C]. Fichier protégé contre l'écriture : erreur 11 [C].
-- Mise à jour (3) : fonctions 0 en lecture, 17, 18, 21, 22, 15, 5. Pas d'agrandissement : erreur 24.
+- Mise à jour (3) : fonctions 0 en lecture, 17, 18, 21, 22, 15, 5. Au-delà du dernier enregistrement : erreur 24.
 - Fonction 8 : récrit l'entrée 4-27 à la place 47-49. Fonction 10 : écrit les 256 octets du tampon tels quels.
 - Répertoire plein : un secteur libre de plus, mis à zéro, relié au dernier [D]. Réutiliser d'abord la première entrée effacée.
+
+### Ce que des programmes d'époque attendent en plus [O]
+
+Constaté en traçant leurs appels aux entrées documentées et les réponses de FLEX, sans lire leur code ni le sien.
+
+- **Prolonger** (XBASIC) : fichier ouvert (1 ou 3), dernier enregistrement dans le tampon, puis octet 2 mis à 2 par le programme : les fonctions 0 et 15 ajoutent à la suite, 4 ferme. Vaut pour un fichier séquentiel ou direct. Pas sur le dernier enregistrement : erreur 18 ; protégé : 11 ; ouvert ailleurs : 2 [C].
+- **Octet 2 à $83** (XBASIC) : mise à jour dont le tampon a été modifié par le programme lui-même ; il est récrit en quittant le secteur, et l'octet 2 redevient 3.
+- **Octet 23** : 2 après la fermeture d'un fichier direct neuf.
+- **Fonctions 15, 21 et 22** : l'octet 0 vaut 0 au retour, en erreur aussi. **Fonctions 1 à 3** : A contient le mode.
+- **Fonctions 16 puis 7** (TEST, VALIDATE) : la fonction 7 rend dans 4-27 les octets 16 à 39 du SIR.
+- **Retour au début sans fonction 5** (RELASMB) : premier secteur en 30-31, octets 32-33 à 0, octet 34 à 4 ; la lecture suivante relit ce secteur. Après la fonction 9, la suite se lit d'après le numéro du secteur chargé, et non d'après 32-33. À la fin du fichier, 32-33 avance quand même d'un.
+- **D409** : le premier FCB ouvert est en tête, le dernier ouvert en bout de chaîne.
+- **GETFIL** : espaces de tête sautés ; tout caractère qui ne peut pas être dans un nom le termine. **PCRLF** rend A = 0 et Z = 1 ; **GETCHR**, Z = 1 ; **SETEXT**, B = 0 et Z = 1 si l'extension vient d'être mise.
+- **DOCMND** lit la ligne là où CC14 la désigne, même hors de C080 (XBASIC). **WARMS** avec CC11 égal au séparateur : la commande suivante commence un caractère après CC14 (Introl C le laisse en C07F).
 
 ### Fichier de sortie
 

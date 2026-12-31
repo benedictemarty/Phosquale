@@ -15,4 +15,5 @@
         INCLUDE "disques.inc"
         INCLUDE "fermer.inc"
         INCLUDE "effacer.inc"
+        INCLUDE "prolonge.inc"
         INCLUDE "froid.inc"

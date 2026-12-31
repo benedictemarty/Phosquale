@@ -48,8 +48,10 @@ RECUP emploie la mémoire des programmes : enregistrer d'abord un programme en c
 ## Limites connues
 
 - Essayé dans l'émulateur seulement, avec le moniteur libre et celui d'origine ; **jamais sur un vrai Squale**.
-- Une coupure de courant pendant une écriture peut perdre un peu de place, que `RECUP` rend, ou le fichier en cours. Les autres fichiers sont restés intacts dans les 122 coupures essayées.
+- Une coupure de courant pendant une écriture peut perdre un peu de place, que `RECUP` rend, ou le fichier en cours. Les autres fichiers sont restés intacts dans les 149 coupures essayées.
 - Avec le moniteur d'origine, le démarrage prend environ quatre secondes de plus. Copier une centaine de secteurs prend une bonne minute.
+- Un fichier qu'un programme agrandissait au moment d'une coupure peut être signalé « FICHIER ABIME » par `RECUP` : son ancien contenu se lit encore, le copier.
+- Les programmes d'époque essayés, et ceux qui ne marchent pas : [liste](squale/logiciels.md#logiciels-flex-dépoque-sous-sqldos).
 - FORMAT, si la première piste après le répertoire est abîmée, peut laisser une disquette utilisable que l'outil de contrôle déclare pourtant mauvaise.
 
 Détails techniques : [`dos/SPEC.md`](../dos/SPEC.md) et [`dos/JOURNAL.md`](../dos/JOURNAL.md).

@@ -12,7 +12,7 @@ M=$B/contre
 rm -rf $M
 mkdir -p $M
 
-epreuve() # nom, groupe, fichier, commande sed
+epreuve() # nom, groupe, fichier, commande sed, et pour « coupures » le numéro de l'opération où le défaut se voit
 {
     juge "$@"
     rm -rf "${M:?}/$1/construction"      # les images prennent de la place
@@ -28,7 +28,7 @@ juge()
     touch "$d"/construction/asmram "$d"/construction/disque
     if ! make -s -C "$d" B=construction OUTILS="$T" >"$d/journal" 2>&1; then echo "MANQUÉ  $1 : ne se construit pas"; return; fi
     cp ../rom/moniteur.bin erreurs.txt lisezmoi.txt "$d/construction/"
-    "$ESSAI" "$d/construction" "$2" >"$d/resultat" 2>&1
+    env ${5:+COUPE=$5} "$ESSAI" "$d/construction" "$2" >"$d/resultat" 2>&1
     if [ $? = 1 ]; then echo "vu      $1 : $(grep -c RATÉ "$d/resultat") raté(s), $(grep -m1 RATÉ "$d/resultat" | tr -d '\r' | cut -c1-90 | sed 's/^ *//')"
     else echo "MANQUÉ  $1 : l'essai « $2 » ne le voit pas"; fi
 }
@@ -58,8 +58,8 @@ wait
 epreuve seconde-carte formats fms.inc 's/^        BCC \.grp/        BCC .trop/' &
 epreuve densite-sir formats disques.inc 's/^        LDB #\$08/        CLRB/' &
 epreuve autre-densite formats disques.inc 's/^\.autre  BSR INVERSE/.autre  NOP/' &
-epreuve numero defauts fms.inc 's/CMPD FENR,U/CMPD FTAMP+2,U/' &
-epreuve boucle-repertoire defauts fms.inc 's/CMPD FREPERE,U/CMPD #$FFFF/' &
+epreuve numero defauts fms.inc 's/^        CMPX FTAMP+2,U$/        ORCC #4/' &
+epreuve boucle-repertoire defauts prolonge.inc 's/CMPD FREPERE,U/CMPD #$FFFF/' &
 epreuve lecteur-vide defauts disques.inc '/^\.vide/,/PULS/s/ORCC #1/ANDCC #$FE/' &
 wait
 epreuve hors-disquette defauts disques.inc 's/^        BHI \.hors/        BRN .hors/;s/^        BLO \.hors/        BRN .hors/' &
@@ -111,11 +111,11 @@ epreuve rang-chaine directs fms.inc '/^METRANG/,/^LECTSUI/s/CMPB #4/CMPB #0/' &
 epreuve piste-du-groupe hasard ecriture.inc '/^SUIT /,/^ECRGRP/s/LDB #1$/LDB #2/' &
 epreuve suite-hasard hasard ecriture.inc 's/^        CMPB #2$/        CMPB #99/;s/^        CMPD EQUEUE,Y/        CMPD #0/' &
 wait
-epreuve ordre-fermeture coupures fermer.inc 's/^\.sir    JSR ECRISIR/.sir    ANDCC #$FE/;s/^        BSR MEMENT$/        JSR ECRISIR\n        JSR MEMENT/' &
-epreuve ordre-effacement coupures effacer.inc 's/^\.marque JSR MEMENT.efface/.marque ANDCC #$FE/;s/^        JMP ECRISIR/        JSR ECRISIR\n        JMP MEMENT.efface/' &
-epreuve ordre-repertoire coupures ecriture.inc '/^AGRANDI /,/^ECROCT/s/JSR ECRISIR/ANDCC #$FE/' &
-epreuve ordre-deux coupures ecriture.inc 's/^        CMPB #2$/        CMPB #99/' &
-epreuve ordre-remplacement coupures remplace.inc '/^        LDX ,S$/{n;s/BSR NOMTRAV/NOP/}' &
+epreuve ordre-fermeture coupures fermer.inc 's/^\.sir    JSR ECRISIR/.sir    ANDCC #$FE/;s/^        BSR MEMENT$/        JSR ECRISIR\n        JSR MEMENT/' 0 &
+epreuve ordre-effacement coupures effacer.inc 's/^\.marque JSR MEMENT.efface/.marque ANDCC #$FE/;s/^        JMP ECRISIR/        JSR ECRISIR\n        JMP MEMENT.efface/' 2 &
+epreuve ordre-repertoire coupures ecriture.inc '/^AGRANDI /,/^ECROCT/s/JSR ECRISIR/ANDCC #$FE/' 6 &
+epreuve ordre-deux coupures ecriture.inc 's/^        CMPB #2$/        CMPB #99/' 4 &
+epreuve ordre-remplacement coupures remplace.inc '/^        LDX ,S$/{n;s/BSR NOMTRAV/NOP/}' 7 &
 wait
 # étape 2 : commandes
 epreuve copy-date ecrire copy.asm 's/^        STD FDATE,X/        NOP/' &
@@ -146,6 +146,28 @@ epreuve recup-piste recup recup.asm 's/^        CMPB #9$/        CMPB #99/' &
 epreuve recup-ouvert recup recup.asm 's/^DEPART  LDX OUVERTS/DEPART  LDX #0/' &
 epreuve recup-changee recup recup.asm 's/^        JSR MEMESIR$/        NOP/' &
 epreuve recup-ordre recup recup.asm '/^        STD LIBRES$/{n;s/JSR ECRISIR/NOP/}' &
+wait
+# programmes d'époque
+epreuve sir-fonction-7 epoque fms.inc 's/^        LDA #16         ;.*/        LDA #4/' &
+epreuve mode-83 epoque fms.inc 's/^        STB FMODIF,U$/        NOP/' &
+epreuve fonction-21-octet-0 epoque fms.inc 's/^ALLER   CLR FFCT,U.*/ALLER   NOP/' &
+epreuve ligne-de-docmnd epoque noyau.inc 's/^        JMP REPREND     ; la ligne.*/        LDX #LIGCMD\n        STX PTR\n        JMP REPREND/' &
+epreuve commande-enchainee epoque noyau.inc '/^        LDX PTR         ; sur le/{n;s/LEAX 1,X/NOP/}' &
+epreuve fin-de-nom entrees noyau.inc 's/^\.fin    JSR FINCH.*/.fin    CMPA #CR\n        BNE .faux\n        JSR FINCH/' &
+wait
+epreuve nom-garde epoque prolonge.inc 's/^GARDNOM LEAX FNOM,U/GARDNOM RTS/' &
+epreuve ordre-de-la-chaine fichiers prolonge.inc '/^ENQUEUE/,/^\.la/s/^        BNE \.b$/        LDX #PREMIER/' &
+epreuve place-fonction-9 epoque prolonge.inc '/^LITFPS/,/RTS/s/STA FPLACE,U/NOP/' &
+epreuve debut-sans-lecture epoque prolonge.inc '/^PLACE4/,/RTS/s/^        JSR LITSEC/        ANDCC #$FE/' &
+epreuve numero-apres-fin epoque prolonge.inc '/^APRESFIN/,/RTS/s/LEAX 1,X/NOP/' &
+epreuve prolonger-au-milieu epoque prolonge.inc 's/^        CMPD FFIN,U/        CMPD FPS,U/' &
+wait
+epreuve prolonger-la-carte epoque prolonge.inc 's/^        INC FGRANG,U/        NOP/' &
+epreuve prolonger-seconde-carte epoque prolonge.inc 's/CMPA #83/CMPA #200/' &
+epreuve prolonger-protege epoque prolonge.inc 's/^        LDA FPROT,U/        CLRA/' &
+epreuve prolonger-ouvert epoque prolonge.inc 's/^        JSR AILLEURS/        ANDCC #$FE/' &
+epreuve fonction-11 epoque fms.inc 's/ECRSEC,FICHENT/ECRSEC,INCONNU/' &
+epreuve prolonger-coupe coupures prolonge.inc 's/^        CMPX FJOINT,U/        CMPX #0/' 8 &
 wait
 epreuve sans-systeme neuves amorce.asm 's/^        LBEQ DIT/        LBRN DIT/;s/^        BEQ DIT/        BRN DIT/' &
 wait

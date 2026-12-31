@@ -28,6 +28,7 @@ FTOUT   LDX PREMIER
         BEQ .r
         LEAX -FLIEN,X
         LDA FMODE,X
+        ANDA #$7F
         BEQ .coupe
         CMPA #3
         BHI .coupe
@@ -63,7 +64,7 @@ FONCT   PSHS B,X,Y,U
         BRA .err
 
 TABFONC FDB OCTET,OUVRE,OUVECR,OUVRE,FERME,REMBOB,OUVREP,ENTREE
-        FDB ECRENT,LITSEC,ECRSEC,INCONNU,EFFACE,RENOMME,INCONNU,SAUTE
+        FDB ECRENT,LITFPS,ECRSEC,FICHENT,EFFACE,RENOMME,INCONNU,SAUTE
         FDB LITSIR,RANG,METRANG,INCONNU,LECTSUI,ALLER,RECULE
 
 INCONNU LDB #1
@@ -110,14 +111,28 @@ OCTET   LDB FMODE,U
 LECTURE LDB FMODE,U
         CMPB #1
         BEQ .oui
+        BSR MODIFIE
         CMPB #3
         BNE MALOUV
 .oui    ANDCC #$FE
         RTS
 
+; Mode $83 : le programme a changé lui-même le tampon ouvert en mise à jour, et le dit par le bit 7. B = mode ; garde A, X
+MODIFIE LDB FMODE,U
+        CMPB #$83
+        BNE .r
+        LDB #3
+        STB FMODE,U
+        STB FMODIF,U
+.r      RTS
+
 BRUT    LDB FPLACE,U
-        BNE .la
+        CMPB #4
+        BHI .la
+        BEQ .quatre
         BSR SUIVANT
+        BCS .r
+.quatre JSR PLACE4
         BCS .r
         LDB #4
 .la     LEAX FTAMP,U
@@ -128,24 +143,31 @@ BRUT    LDB FPLACE,U
         ANDCC #$FE
 .r      RTS
 
-; Enregistrement suivant. Le contrôle du numéro arrête aussi une chaîne qui boucle : un secteur ne porte qu'un numéro
+; Enregistrement suivant. Le contrôle du numéro arrête aussi une chaîne qui boucle : un secteur ne porte qu'un numéro.
+; Il suit celui du tampon, et non FENR : un programme (RELASMB) change de secteur par la fonction 9 sans toucher à FENR
 SUIVANT LDD FTAMP,U
         BNE .lit
-        LDB #8
-        ORCC #1
-        RTS
+        JMP APRESFIN
 .lit    BSR VIDANGE
         BCS NUMERO.r
+        LDX FENR,U
+        BEQ .prem
+        LDX FTAMP+2,U
+.prem   LEAX 1,X
+        PSHS X
         LDD FTAMP,U
         STD FPS,U
         LDX FENR,U
         LEAX 1,X
         STX FENR,U
         BSR LITSEC
+        PULS X
         BCS NUMERO.r
+        CMPX FTAMP+2,U
+        BRA NUMERO.v
 NUMERO  LDD FTAMP+2,U
         CMPD FENR,U
-        BEQ .bon
+.v      BEQ .bon
         LDB #25
         ORCC #1
         RTS
@@ -265,17 +287,11 @@ LITSIR  JSR ECRIVAI
         JSR ECRIVAI
         BNE .dens
         LEAX FTAMP,U
-        JSR ETAT
-        JSR SOMME
-        STD ESOM,Y
-        LDD 29,X
-        STD ETETE,Y
-        LDD 31,X
-        STD EQUEUE,Y
-        LDD 33,X
-        STD ELIB,Y
+        JSR NOTESIR
 .dens   TFR U,X
         JSR DENSITE
+        LDA #16         ; la fonction 7 rendra les octets 16 à 39
+        STA FPLACE,U
         ANDCC #$FE
 .r      RTS
 .abs    LDB #16
@@ -305,7 +321,7 @@ OUVREP  LDA FLECT,U
 ; X = entrée suivante dans le tampon ; FREP la désigne
 POINTE  LDB FPLACE,U
         BNE .la
-        BSR REPSUI
+        JSR REPSUI
         BCS .r
         LDB #16
 .la     LEAX FTAMP,U
@@ -317,34 +333,6 @@ POINTE  LDB FPLACE,U
         STD FREP,U
         ANDCC #$FE
 .r      RTS
-
-; Secteur suivant du répertoire. Leur numéro est nul : une boucle se voit en gardant l'adresse du secteur
-; parcouru au rang 1, 2, 4, 8... et en la comparant aux suivantes
-REPSUI  LDD FTAMP,U
-        BNE .va
-        LDB #8
-        ORCC #1
-        RTS
-.va     LDX FENR,U
-        BEQ .pas
-        CMPD FREPERE,U
-        BEQ .boucle
-.pas    STD FPS,U
-        LEAX 1,X
-        STX FENR,U
-        TFR X,D
-        SUBD #1
-        ANDA FENR,U
-        ANDB FENR+1,U
-        PSHS A
-        ORB ,S+
-        LBNE LITSEC
-        LDD FPS,U
-        STD FREPERE,U
-        JMP LITSEC
-.boucle LDB #25
-        ORCC #1
-        RTS
 
 ENTREE  BSR POINTE
         BCS COPIE.r
@@ -383,13 +371,15 @@ CHERCHE CLR FEFF+1,U
         DECB
         BNE .c
         PULS X
-        BRA COPIE
+        BSR COPIE
+        JMP GARDNOM
 .autre  PULS X
         BRA .b
 .fin    CMPB #8
         BNE .err
         CLR FREP+1,U
-.abs    LDB #4
+.abs    JSR GARDNOM
+        LDB #4
 .err    ORCC #1
 .r      RTS
 
@@ -428,12 +418,7 @@ ENCHAIN STA FMODE,U
         COMA
         COMB
         STD FSIGNE,U
-        LDD PREMIER
-        STD FLIEN,U
-        LEAX FLIEN,U
-        STX PREMIER
-        ANDCC #$FE
-        RTS
+        JMP ENQUEUE
 
 ; Cherche le fichier nommé, sur tous les lecteurs si le sien vaut $FF
 TROUVE  LDB #21
@@ -515,9 +500,11 @@ FERME   JSR DANSCH
         BLO .lu
         JSR SIGNE
         BCS .perdu
-        LDA FMODE,U
-        CMPA #2
+        JSR MODIFIE
+        CMPB #2
         BNE .maj
+        JSR PROLONG
+        BCS .fin
         JSR FINIR
         BRA .fin
 .maj    JSR VIDANGE
@@ -555,7 +542,8 @@ DANSCH  LEAX FLIEN,U
 
 ; ---------- 15, 17, 18, 20 ----------
 
-SAUTE   LDA FMODE,U
+SAUTE   CLR FFCT,U      ; des programmes appellent ensuite la fonction 0 sans la remettre
+        LDA FMODE,U
         CMPA #2
         BNE .lu
         JSR VIDESP      ; en écriture : le tampon est déjà complété par des zéros
@@ -566,7 +554,7 @@ SAUTE   LDA FMODE,U
         BCS .r
         LDB FPLACE,U
         CMPB #5
-        BLO NETTOIE.bin
+        LBLO NETTOIE.bin
         CLR FPLACE,U
         JMP NETTOIE
 
@@ -578,7 +566,7 @@ RANG    LDB FRANG,U
         RTS
 
 ; Écrit A au rang demandé, si le tampon contient bien l'enregistrement en cours. Les rangs 0 à 3 tiennent la chaîne : refusés
-METRANG LDB FMODE,U
+METRANG JSR MODIFIE
         CMPB #3
         LBNE MALOUV
         LDB FRANG,U
@@ -619,7 +607,8 @@ LECTSUI LDA FLECT,U
 
 ; ---------- 21 et 22 : accès direct ----------
 
-ALLER   JSR LECTURE
+ALLER   CLR FFCT,U      ; de même, en erreur aussi
+        JSR LECTURE
         BCS .r0
         LDA FCARTE,U
         LBEQ MALOUV
@@ -691,7 +680,8 @@ ALLER   JSR LECTURE
         JMP NETTOIE
 
 ; Enregistrement précédent. Un fichier séquentiel n'a pas de lien arrière : on repart du début
-RECULE  JSR LECTURE
+RECULE  CLR FFCT,U
+        JSR LECTURE
         BCS ALLER.r0
         JSR VIDANGE     ; avant de changer le numéro
         BCS ALLER.r0

@@ -55,6 +55,24 @@ Aucune cassette d'époque n'est connue (p=105565). Neuf disquettes FLEX apparten
   du Goupil 3 (p=277829), et J.-F. Del Nero dit que beaucoup de logiciels du Goupil tournent ainsi sur le Squale (p=277835) ; tableau comparé des SWI : p=277839, corrigé en p=277840 et p=277849.
 - Sources du moniteur V2 et de SQTEL : J.-F. Del Nero les a, sur disquettes. D. Cugy est d'accord pour leur publication, sous une licence CC non commerciale ; rien n'était publié le 14/12/2025 (p=277836).
 
+## Logiciels FLEX d'époque sous SQLDOS
+
+✔ Essayés le 2026-12-31 dans l'émulateur : mêmes touches envoyées à SQLDOS et à FLEX, textes affichés comparés. Un essai court par logiciel, pas toutes ses fonctions. Jamais essayé sur une vraie machine.
+
+**Même résultat qu'avec FLEX**, aux messages du DOS près :
+
+| Sorte | Logiciels |
+|---|---|
+| Langages | XBASIC (fichiers séquentiels et directs, `+CAT`), BASIC, XPC, Introl C (compiler, relier, lancer), Fortran 77 |
+| Assembleurs, mise au point | ASMB, MACE, RELASMB, LLOAD, SLEUTH, DEBUG |
+| Fichiers et disquettes | CSORT, SORT, SAM, TEST, VALIDATE, FILETEST, EXAMINE, UNDELETE, redirections I et O |
+| Jeux | Adventure, Esther |
+| Forth | FORTH et FF9 : le démarrage seulement |
+
+**Ne marchent ni avec FLEX, ni avec SQLDOS, dans ces essais** : Dynastar (lit une puce en FFD0, absente du Squale), EDIT, QUICK, des jeux compilés `.BAC`, PASCALC (erreur 21), et le chargement par LLOAD du programme Fortran d'essai. Dyna-C n'a pas pu être jugé (programme d'essai incomplet), ni PL/9 (il attend des touches que l'essai n'envoie pas).
+
+**Différence restante** : sur un fichier abîmé, SQBASIC tourne sans fin avec FLEX ; SQLDOS annonce une erreur.
+
 ## Outils
 
 | Outil | Rôle |

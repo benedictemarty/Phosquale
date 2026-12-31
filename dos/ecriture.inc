@@ -16,22 +16,6 @@ ETAT    PSHS A,B
         LEAY D,Y
         PULS A,B,PC
 
-; D = somme du SIR en X, octets 16 à 39 : elle reconnaît la disquette ; garde X
-SOMME   PSHS X
-        LEAX 16,X
-        LDA #12
-        PSHS A
-        CLRA
-        CLRB
-.b      ADDD ,X++
-        ASLB
-        ROLA
-        ADCB #0
-        DEC ,S
-        BNE .b
-        LEAS 1,S
-        PULS X,PC
-
 ; B = nombre de fichiers ouverts en écriture sur le lecteur du FCB, Z selon B ; garde X, Y
 ECRIVAI PSHS X
         LDX #PREMIER
@@ -219,12 +203,14 @@ PLEINE  LDB #7
         RTS
 
 ; C = 0 si le FCB porte encore la marque de son ouverture
-SIGNE   TFR U,D
+SIGNE   CMPU FSIGNE,U
+        BEQ .oui        ; ouvert en écriture
+        TFR U,D
         COMA
         COMB
         CMPD FSIGNE,U
         BNE .non
-        ANDCC #$FE
+.oui    ANDCC #$FE
         RTS
 .non    LDB #18
         ORCC #1
@@ -286,7 +272,11 @@ OUVECR  JSR DANSCH
         STD FGRANG,U    ; et la piste du groupe
         STA FGN,U
         LDA #2
-        JMP ENCHAIN
+        JSR ENCHAIN
+        STU FSIGNE,U    ; autre marque qu'en lecture : voir PROLONG
+        CLR FJOINT,U
+        CLR FJOINT+1,U
+        RTS
 
 ; Répertoire plein : un secteur de la place libre, à zéro, relié au dernier. Le SIR d'abord : une coupure ne perd que ce secteur
 AGRANDI LDD FPS,U
@@ -355,7 +345,8 @@ VIDESP  LDB FCOMP,U
 
 ECRBRUT PSHS A
         LDB FPLACE,U
-        BNE .la
+        CMPB #4         ; 4 : tampon qu'un programme vient de lire, fichier à prolonger
+        BHI .la
         BSR AVANCE
         BCS .r
         LDB #4
@@ -374,16 +365,16 @@ AVANCE  JSR DANSCH      ; un FCB sorti de la chaîne n'a plus de droit sur la pl
         LBCS .err
         JSR SIGNE
         LBCS .r
+        JSR PROLONG
+        LBCS .r
         LDD FPS,U
         BEQ .premier
         JSR SUITOK
         BCS .r
         JSR PRISE
         BCS .r
-        STD FTAMP,U
-        JSR ECRSEC
+        JSR RELIER
         BCS .r
-        LDD FTAMP,U
         BRA NEUF
 .premier LDA FCARTE,U
         BNE .direct
@@ -421,6 +412,7 @@ AVANCE  JSR DANSCH      ; un FCB sorti de la chaîne n'a plus de droit sur la pl
         BCS .r2
         LDD #2
         STD FTAIL,U
+        STB FCARTE,U    ; valeur ordinaire, 2
         PULS A,B
         BRA NEUF
 .r2     LEAS 2,S

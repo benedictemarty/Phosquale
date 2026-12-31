@@ -95,7 +95,11 @@ AILLEURS CLR ,-S
         LDX PREMIER
 .b      BEQ .non
         PSHS X
-        LEAX FNOM-FLIEN,X
+        LEAX -FLIEN,X
+        PSHS X
+        CMPU ,S++
+        BEQ .autre      ; lui-même, quand il est déjà dans la chaîne
+        LEAX FNOM,X
         LEAY FNOM,U
         LDB #11
         LDA -1,X

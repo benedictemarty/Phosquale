@@ -60,7 +60,10 @@ TESTE   SWI
         RTS
 
 ; Touche, ou octet du fichier d'entrée. À la fin du fichier : un retour, puis le clavier.
-PRENDS  PSHS B,X
+PRENDS  BSR .lit
+        ORCC #4         ; Z = 1, comme FLEX
+        RTS
+.lit    PSHS B,X
         CLR LIGNE
         TST ENTSP
         BNE .fixe
@@ -152,7 +155,9 @@ ALALIG  PSHS A,B,X
         BRA .b
 .va     BSR CRLF
         INC LIGNE
-        PULS A,B,X,PC
+        PULS A,B,X
+        CLRA            ; A = 0, Z = 1 : RELASMB s'en sert
+        RTS
 
 ; Attend la touche d'arrêt pour continuer, ou Ret pour abandonner
 ATTEND  SWI
@@ -168,9 +173,9 @@ ATTEND  SWI
 
 CRLF    PSHS B
         LDA #CR
-        BSR EMET
+        JSR EMET
         LDA #LF
-        BSR EMET
+        JSR EMET
         LDX FCBSOR
         BNE .r
         LDB NULS
@@ -183,7 +188,7 @@ CRLF    PSHS B
         PULS B,PC
 
 TEXTE   PSHS B
-        BSR ALALIG
+        JSR ALALIG
 .b      LDA ,X+
         CMPA #FIN
         BEQ .r
@@ -319,9 +324,12 @@ LISNOM2 PSHS X,Y
         DECB
         BNE .z
         LEAY FNOM,X
-        JSR SUIVCAR
-        BCS .faux
-        BSR LECT        ; lecteur en tête ?
+.tete   JSR SUIVCAR
+        BCC .debut
+        CMPA #$20       ; espaces en tête
+        BEQ .tete
+        BRA .faux
+.debut  BSR LECT        ; lecteur en tête ?
         BCS .nom
         CMPA #'.
         BNE .faux
@@ -335,7 +343,7 @@ LISNOM2 PSHS X,Y
         JSR SUIVCAR
         BCS .faux
         BSR LECT
-        BCC .fin
+        BCC .apres
         LEAY FEXT,X
         LDB #3
         BSR MOT
@@ -346,15 +354,11 @@ LISNOM2 PSHS X,Y
         BCS .faux
         BSR LECT
         BCS .faux
-.fin    CMPA #$20       ; ce qui suit le nom doit séparer
-        BEQ .bon
-        CMPA #',
-        BEQ .bon
-        CMPA #CR
-        BEQ .bon
-        CMPA SEPAR
-        BNE .faux
-.bon    JSR FINCH
+.apres  JSR CLASSE
+        BCC .faux
+        CMPA #'.
+        BEQ .faux
+.fin    JSR FINCH       ; tout ce qui n'est ni lettre ni chiffre finit le nom
         ANDCC #$FE
         PULS X,Y,PC
 .faux   LDB #21
@@ -458,6 +462,7 @@ EXTENS  TST FEXT,X
         STD FEXT,X
         LDA 2,Y
         STA FEXT+2,X
+        CLRB            ; B = 0 et Z = 1 si l'extension vient d'être mise
         PULS Y
 .r      RTS
 
@@ -675,7 +680,10 @@ CHAUD   LDS #PILE
         BRA .ferme
 .fini   LDA DERNSEP
         CMPA SEPAR
-        BEQ REPREND
+        BNE NOUV
+        LDX PTR         ; sur le séparateur. Introl C écrit sa ligne en C080 et met C07F ici : ne pas lire cet octet
+        LEAX 1,X
+        BRA REPREND.s
 NOUV    TST ENCMD
         BNE RETCMD
         LDX #INVITE
@@ -736,9 +744,7 @@ EXECUTE PSHS Y,U
         LDA #$FF
         STA ENCMD
         CLR ERREUR
-        LDX #LIGCMD
-        STX PTR
-        JMP REPREND
+        JMP REPREND     ; la ligne est là où CC14 la désigne : XBASIC donne la sienne
 
 SANSLAN LDX #MLIEN
         LDB #26
