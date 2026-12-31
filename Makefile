@@ -308,7 +308,8 @@ $(WEB)/coeur.js: web/web.c $(CORE) $(wildcard include/*.h src/*/*.h src/*/*/*.h)
 	  -sDYNAMIC_EXECUTION=0 -sFORCE_FILESYSTEM -sEXPORTED_RUNTIME_METHODS=ccall,FS,HEAPU8,HEAP16
 web: $(WEB)/coeur.js cartouches/invasion.rom dos
 	rm -rf $(WEB)/supports && mkdir -p $(WEB)/supports
-	cp web/index.html web/page.css web/page.js web/son.js web/icone.svg LICENSE $(WEB)/
+	cp web/index.html web/page.css web/page.js web/son.js web/icone.svg $(WEB)/
+	cp LICENSE $(WEB)/LICENSE.txt
 	cp cartouches/invasion.rom $(WEB)/supports/
 	cp build/dos/systeme.imd $(WEB)/supports/sqldos.imd
 	build/dos/disque creer $(WEB)/supports/vierge.imd -n TRAVAIL -v 1 -d $$(date +%d/%m/%y)
