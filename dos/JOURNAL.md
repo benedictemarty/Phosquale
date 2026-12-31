@@ -7,7 +7,7 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 
 ## Construire et essayer
 
-`make` construit `systeme.imd` ; `make essai` lance les essais ; `make contre` introduit 112 défauts, un par un, et vérifie que chacun est vu (plusieurs minutes). Le titre n'est écrit que dans `titre.inc`.
+`make` construit `systeme.imd` ; `make essai` lance les essais ; `make contre` introduit 116 défauts, un par un, et vérifie que chacun est vu (plusieurs minutes). Le titre n'est écrit que dans `titre.inc`.
 
 | Fichier | Contenu |
 |---|---|

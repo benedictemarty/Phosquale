@@ -1,0 +1,41 @@
+Atelier for the Apollo 7 Squale - Phosquale @VERSION@ (beta)
+
+  atelier.imd  bootable floppy disk to write, program and print: SQLDOS with
+               the DynaStar 2.2 text editor, Dynasoft Pascal 1.5 and the
+               DynaForm text formatter, three programs of 1982 for FLEX
+
+The program files are the original ones, unchanged. New for the Squale: the
+screen module GOTOXY.SYS, 25 lines of 40 columns, and the printer driver
+PRINT.SYS.
+
+Emulator (Phosquale, package "phosquale" of this repository):
+  ./phosquale --rom libre --disk atelier.imd --printer paper.txt
+
+Press Return at the date question. At the "+++" prompt:
+  LIST ATELIER                  summary, in French
+  DS LETTER.TXT                 text editor. Wait about twenty seconds for the
+                                ruler line "!----!" before typing. Ctrl+N then
+                                X saves and quits, Ctrl+N then E goes back
+  PASCAL BONJOUR.TXT BONJOUR    compiles the example
+  RUN BONJOUR                   runs it; RUN BONJOUR >P prints its output
+  DF LETTRE.TXT                 lays out and prints the example letter
+
+Printing needs a printer: without one, the program waits forever.
+DynaForm shows nothing on the screen, and cut a line of 138 characters in our
+test. If DynaStar says "Can't open scratch file", a draft remains from an
+interrupted session: press Esc, quit, then DELETE SCRATCH.TXT.
+
+Tested in the emulator only, never on a real Squale.
+
+Licences
+- DynaStar, DynaForm, Dynasoft Pascal: by Allan G. Jost, (c) 1982 Dynasoft
+  Systems Ltd. Released by the author, on
+  http://www.flexusergroup.com/flexusergroup/fug7.htm
+  "Any 6800/6809 software that I wrote prior to 1990 that you have in your
+  possession may be freely distributed without restriction. I hereby place it
+  in the public domain. This includes both the FLEX and OS-9 versions of
+  Dynasoft Pascal, Dyna-C, DynaForm, and DynaStar. No warranties are expressed
+  or implied, and no support will be available from the author."
+  The 1982 manuals are not included.
+- SQLDOS, the screen module, the printer driver and the examples: EUPL 1.2
+  (LICENSE.txt). Sources: https://github.com/benedictemarty/Phosquale

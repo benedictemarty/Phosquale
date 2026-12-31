@@ -1,0 +1,13 @@
+title: Atelier, editor, Pascal and text formatter (Squale)
+author: Allan G. Jost; SQLDOS, screen and printer modules by Bénédicte Marty
+platform: squale
+date: @DATE@
+version-number: @VERSION@
+description: >
+  Bootable disk image (.imd) to write, program and print on the Apollo 7
+  Squale: DynaStar 2.2 text editor, Dynasoft Pascal 1.5 compiler and DynaForm
+  text formatter, 1982 FLEX programs placed in the public domain by Allan G.
+  Jost, with SQLDOS, a free FLEX-compatible DOS, and new screen and printer
+  modules. Programs in English, summary in French. Tested in the Phosquale
+  emulator only, never on a real Squale.
+tags: [editeur, pascal, langage, texte, flex, squale, 6809, beta]

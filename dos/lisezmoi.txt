@@ -42,6 +42,10 @@ GET FICHIER charge sans lancer
 MON         retour au moniteur ;
             GCD03 en revient
 
+PRINT.SYS   pilote de l'imprimante,
+            pour les programmes qui
+            impriment
+
 Disquette système neuve :
 FORMAT 1 puis COPY 0,1
 puis LINK 1.SQLDOS

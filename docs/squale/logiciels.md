@@ -1,7 +1,7 @@
 # Logiciels
 
 Aucun fichier n'est fourni. « Joint à p=N » : pièce jointe du message N, voir [liens.md](liens.md). Droits : seule la diffusion de SQMON V2R1 est
-explicitement autorisée par son auteur (p=107500) ; pour le reste, rien de clair n'a été trouvé.
+explicitement autorisée par son auteur (p=107500) ; pour le reste, rien de clair n'a été trouvé, sauf pour des logiciels FLEX libérés par leurs auteurs, comme Dynastar, voir plus bas.
 
 ## D'époque
 
@@ -65,7 +65,8 @@ Aucune cassette d'époque n'est connue (p=105565). Neuf disquettes FLEX apparten
 |---|---|
 | Langages | XBASIC (fichiers séquentiels et directs, `+CAT`), BASIC, XPC, Introl C (compiler, relier, lancer), Fortran 77 |
 | Assembleurs, mise au point | ASMB, MACE, RELASMB, LLOAD, SLEUTH, DEBUG |
-| Texte | Dynastar 2.2, avec une copie saine et un module d'écran pour le Squale, voir plus bas |
+| Pascal | Dynasoft Pascal 1.3 et 1.5 (compiler, lancer, `RUN ESSAI >P` pour imprimer) ; le 1.5 demande `PRINT.SYS`, donc SQLDOS de la 0.43.0 |
+| Texte | DynaForm (`DF LETTRE.TXT`, tout va à l'imprimante ; essayé sous SQLDOS seulement ; une ligne de 138 caractères a été coupée) ; Dynastar 2.2, avec une copie saine et un module d'écran pour le Squale, voir plus bas |
 | Fichiers et disquettes | CSORT, SORT, SAM, TEST, VALIDATE, FILETEST, EXAMINE, UNDELETE, redirections I et O |
 | Jeux | Adventure, Esther |
 | Forth | FORTH et FF9 : le démarrage seulement |
@@ -75,6 +76,8 @@ Aucune cassette d'époque n'est connue (p=105565). Neuf disquettes FLEX apparten
 **Dynastar**, éditeur de 1982, © Dynasoft Systems Ltd. Son auteur, Allan G. Jost, a mis dans le domaine public ses programmes 6800 et 6809 d'avant 1990, DynaStar et Dynasoft Pascal nommés, à distribuer librement et sans garantie ([texte](http://www.flexusergroup.com/flexusergroup/fug7.htm)). Le manuel n'y est pas cité, et interdit la copie dans son texte de 1982 : ne pas le distribuer sans y réfléchir.
 La disquette `dynstar.dsk` d'Evenson Consulting, datée de 1999, est **abîmée** : `DYNASTAR.SYS` a perdu ses 51 octets `$0A`, sans doute dans une copie en mode texte, et ne marche
 sur aucun système. Quatre disquettes de 1982 de [l'archive de Simon Wynn](https://www.simonwynn.com/flex) l'ont intact, dont `DS_DF_FX.DSK` ; `DYNASTAR23.DSK` contient le manuel. Emploi : [mode d'emploi de SQLDOS](../sqldos.md#écrire-avec-dynastar).
+
+**Dynasoft Pascal** et **DynaForm** sont couverts par la même autorisation. Dans l'archive de Simon Wynn : `DYNASOFT_PASCAL.DSK` (1.3), `PASCAL15.DSK` (1.5, avec la source de l'interpréteur), `DS_DF_FX.DSK` (DynaForm). Essai court : un petit programme compilé et lancé, un texte de quatre lignes imprimé. `make dist-atelier` réunit Dynastar, Pascal 1.5 et DynaForm sur une disquette qui démarre (fichiers à mettre dans `roms/dynastar` et `roms/pascal`, sommes dans `dos/atelier/sommes`) ; elle est dans le catalogue Prophet sous le nom `atelier-squale`.
 
 **Différence restante** : sur un fichier abîmé, SQBASIC tourne sans fin avec FLEX ; SQLDOS annonce une erreur.
 

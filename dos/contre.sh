@@ -34,6 +34,11 @@ juge()
 }
 
 {
+epreuve pilote-registre-B imprimante print.asm 's/PSHS A,B,X/CLRB\n        PSHS A,B,X/' &
+epreuve pilote-amorce imprimante print.asm 's/STA IMPRC/STA $0100/' &
+epreuve pilote-prete imprimante print.asm 's/ORCC #\$08/ANDCC #$F7/' &
+epreuve pilote-muet imprimante print.asm 's/FCB MIMPRIM/FCB MIMPR/' &
+wait
 epreuve titre demarrage titre.inc 's/SQLDOS 2026/SQLDOS 2025/' &
 epreuve bissextile demarrage date.inc 's/BITB #3/BITB #0/' &
 epreuve amorce-boucle demarrage amorce.asm 's/^        CMPY 2,X/        CMPY 2,X\n        ORCC #4/' &

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: EUPL-1.2
 # SQLDOS avec le moniteur d'origine et avec FLEX (non versionnés) : démarrage de chaque sorte de disquette, disquette neuve
 # faite par FORMAT, COPY et LINK, puis échanges de fichiers dans les deux sens avec FLEX.
-P=$1; D=$2; K=$D/disque; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; F=0
+P=$1; D=$2; E=$3; K=$D/disque; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; F=0
 M=roms/sqmon_2r1.bin; X=roms/os_forth.imd
 [ -f $M ] || { echo "SQLDOS et moniteur d'origine : $M absent, essai sauté"; exit 0; }
 rate() { echo "ÉCHEC : $1"; F=1; }
@@ -41,5 +41,8 @@ if [ "$(cksum < $X 2>/dev/null)" = "81359296 327402" ]; then
     "$K" lister "$T/s.imd" | grep -q FLEXNOM && rate "fichier renommé par FLEX, non effacé par SQLDOS"
     "$K" controler "$T/s.imd" >/dev/null || rate "disquette abîmée après les échanges avec FLEX"
 else echo "SQLDOS et FLEX : $X absente ou différente, échanges sautés"; fi
+# pilote d'imprimante, avec ce moniteur
+mkdir -p "$T/imp" && cp "$D"/*.imd "$D"/*.CMD "$D"/*.SYS "$D"/amorce.bin "$D"/dos.sym "$D"/disque dos/erreurs.txt dos/lisezmoi.txt "$T/imp/" && cp $M "$T/imp/moniteur.bin"
+"$E" "$T/imp" imprimante > "$T/imp.log" 2>&1 || { rate "imprimante"; grep RATÉ "$T/imp.log"; }
 [ $F = 0 ] && echo "SQLDOS, moniteur d'origine et FLEX : OK"
 exit $F

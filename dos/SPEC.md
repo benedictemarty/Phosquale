@@ -184,7 +184,7 @@ l'effacement, 13 FCB étranger à la chaîne, 16 lecteur absent, 18 fichier mal 
 | CC2B-CC2C | MEMEND | $BFFF |
 | CC2D-CC2E | nom du fichier des messages d'erreur, 11 octets, 0 : ERRORS.SYS | 0 |
 | CC2F | non nul : montrer ce qui est lu d'un fichier d'entrée | $FF |
-| CCC0-CCD7 | imprimante : initialiser | RTS |
+| CCC0-CCD7 | imprimante : initialiser. `PRINT.SYS` y envoie un octet nul : le SQMON V2R1 n'imprime rien tant qu'aucun octet n'a été acquitté depuis l'allumage [O] | RTS |
 | CCD8-CCE3 | imprimante : N = 1 si prête, tous registres gardés | |
 | CCE4-CCF7 | imprimante : envoyer A ; garde B, X, Y, U. Premier octet $39 tant qu'aucun pilote n'est chargé | $39 |
 | CCFC | non nul pendant une impression de fond | 0 |

@@ -43,6 +43,14 @@ make dynastar     # SQLDOS et Dynastar, avec disquettes/travail.imd dans le lect
 2. **Ctrl+N** ouvre le menu : `X` enregistre et quitte, `E` revient au texte, `H` montre ou cache l'aide, faite pour 64 colonnes et mal coupée à 40.
 3. « Can't open scratch file » : un brouillon reste d'une séance interrompue. Échap, quitter, puis garder ce texte par `RENAME 1.SCRATCH.TXT,REPRISE`, ou l'effacer par `DELETE 1.SCRATCH.TXT`.
 
+## La disquette « atelier »
+
+Le catalogue Prophet a aussi `atelier.imd` (`make dist-atelier`) : Dynastar, le compilateur Dynasoft Pascal 1.5 et DynaForm, qui met en page et imprime. `LIST ATELIER` y donne le résumé des commandes.
+
+## Imprimer
+
+`PRINT.SYS`, sur la disquette système, est le pilote de l'imprimante. Les programmes FLEX qui impriment le chargent seuls ; les commandes de SQLDOS n'impriment pas. Avec Phosquale, choisir l'imprimante dans le menu F1 ou par `--printer FICHIER` ; sans imprimante, un programme qui imprime attend.
+
 ## Préparer une disquette neuve
 
 **FORMAT efface tout ce que contient la disquette.** Il refuse celle d'où vient la commande.

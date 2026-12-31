@@ -692,7 +692,7 @@ static void commandes(void)
     montre("LECTEUR 0 SQLDOS  NUMERO 1"); montre("SQLDOS.SYS "); montre("PETIT.BIN      5 WD"); montre("VIDE.TXT       0"); tait("CACHE"); tait("EFFACE"); tait("SIMPLE");
     commande("CAT 1", 60); montre("LECTEUR 1 SIMPLE  NUMERO 2"); tait("PETIT");
     commande("CAT 0,1", 60); montre("LECTEUR 0"); montre("LECTEUR 1");
-    commande("cat p,.TXT", 60); montre("PETIT.BIN"); montre("PROG.CMD"); montre("LONG.TXT"); tait("SQLDOS.SYS"); montre("7 FICHIER(S)");
+    commande("cat p,.TXT", 60); montre("PETIT.BIN"); montre("PROG.CMD"); montre("LONG.TXT"); tait("SQLDOS.SYS"); montre("8 FICHIER(S)");
     commande("CAT 1 D.DA", 60); montre("DIRECT.DAT   102"); montre("1 FICHIER(S)");
     commande("CAT 5", 60); montre("INCORRECT"); commande("CAT 0A", 60); montre("INCORRECT"); commande("CAT ABCDEFGHI", 60); montre("INCORRECT");
     commande("LIST LONG,2-4", 60); montre("\r\nligne 2 "); montre("\r\nligne 4 "); tait("ligne 1 "); tait("ligne 5");
@@ -785,7 +785,7 @@ static void fichiers(void)
         int c = lit8(FCB1 + 4); if (!c) libres++; else if (c & 0x80) effaces++; else noms++;
         if (!memcmp(m->ram + FCB1 + 4, "PETIT\0\0\0BIN", 11)) verifie(!lit8(FCB1 + 47) && lit8(FCB1 + 48) == 5 + (noms + effaces - 1) / 10 && lit8(FCB1 + 49) == 16 + 24 * ((noms + effaces - 1) % 10) && lit16(FCB1 + 21) == 5 && lit8(FCB1 + 15) == 0xC0, "place de l'entrée %d,%d,%d", lit8(FCB1 + 47), lit8(FCB1 + 48), lit8(FCB1 + 49));
     }
-    verifie(e == 8 && noms == 32 && effaces == 1 && noms + effaces + libres == 160, "répertoire : %d, %d, %d, erreur %d", noms, effaces, libres, e);
+    verifie(e == 8 && noms == 33 && effaces == 1 && noms + effaces + libres == 160, "répertoire : %d, %d, %d, erreur %d", noms, effaces, libres, e);
     verifie(!lit16(0xD409), "le répertoire entre dans la chaîne");
     verifie(!fms(FCB1, 16, 0) && !memcmp(m->ram + FCB1 + 80, "SQLDOS\0", 7) && lit8(FCB1 + 64 + 39) == 32, "SIR");
     nomme(FCB1, 0, ""); met16(FCB1 + 30, 3); verifie(!fms(FCB1, 9, 0) && lit8(FCB1 + 64 + 38) == 39, "secteur désigné");
@@ -1099,6 +1099,37 @@ static void epoque(void)
     verifie(prolonge(0, "PETIT.BIN", 5, d, 300) == 11, "prolonger un fichier protégé : %d", lit8(FCB1 + 1));
     ouvre(FCB2, 0, "SUITE.BIN"); verifie(prolonge(0, "SUITE.BIN", 12, d, 300) == 2, "prolonger un fichier ouvert ailleurs : %d", lit8(FCB1 + 1)); fms(FCB2, 4, 0);
     verifie(ecritures == ec, "un refus a écrit %d secteur(s)", ecritures - ec); verifie(!lit16(0xD409), "FCB resté ouvert"); controle(0, "refus", false);
+}
+
+static void imprimante(void)                                  /* PRINT.SYS, chargé comme le font les programmes d'époque */
+{
+    char p[600], papier[64] = "";
+    if (!demarre("cas.imd", NULL)) return;
+    verifie(lit8(0xCCE4) == 0x39, "pilote déjà là : %02X", lit8(0xCCE4));
+    commande("GET PRINT.SYS", 20); verifie(lit8(0xCCE4) != 0x39, "pilote non chargé");
+    snprintf(p, sizeof p, "%s/essais/papier.txt", dossier); remove(p);
+    /* sans imprimante, l'octet nul part, et rien n'accuse réception */
+    vaut(0xCCC0, 0x41, 0x42, 0x4344, "ABX"); vaut(0xCCD8, 0, 0, 0, ""); if (m->cpu.cc & CC_N) vaut(0xCCE4, 'X', 0x42, 0x4344, "ABX");   /* le moniteur libre laisse partir un caractère */
+    vaut(0xCCD8, 0x41, 0x42, 0x4344, "ABX"); verifie(!(m->cpu.cc & CC_N), "prête sans imprimante");
+    if (!demarre("cas.imd", NULL)) return;
+    commande("GET PRINT.SYS", 20);
+    printer_t *i = printer_open(PRN_TEXT, p);
+    squale_plug_printer(m, i); m->ack = 0;                    /* allumée avant le Squale : pas d'acquittement au branchement */
+    vaut(0xCCC0, 0x41, 0x42, 0x4344, "ABX");
+    verifie(m->ack || m->cart_pia.p[1].ctl & 0x80, "imprimante non amorcée : le moniteur d'origine attendrait sans fin");
+    for (const char *s = "SQUALE\r\n123\r\n"; *s; s++) {
+        int n = 0;
+        do { vaut(0xCCD8, 0x41, 0x42, 0x4344, "ABX"); } while (!(m->cpu.cc & CC_N) && ++n < 1000);
+        verifie(n < 1000, "jamais prête"); vaut(0xCCE4, *s, 0x42, 0x4344, "ABX");
+    }
+    for (int k = 0; k < 100; k++) { squale_frame(m); m->audio_len = 0; }
+    squale_plug_printer(m, NULL);
+    FILE *f = fopen(p, "rb");
+    if (f) { papier[fread(papier, 1, sizeof papier - 1, f)] = 0; fclose(f); }
+    verifie(!strncmp(papier, "SQUALE", 6) && strstr(papier, "\n123"), "papier : %s", papier);
+    /* le pilote reste en place d'une commande à l'autre */
+    if (!demarre("cas.imd", NULL)) return;
+    commande("GET PRINT.SYS", 20); commande("CAT", 60); montre("PRINT.SYS"); verifie(lit8(0xCCE4) != 0x39, "pilote perdu après CAT");
 }
 
 /* ---------- suite au hasard, comparée à un modèle ---------- */
@@ -1651,7 +1682,7 @@ int main(int argc, char **argv)
 {
     static const struct { const char *nom; void (*f)(void); } groupes[] = {
         {"demarrage", demarrage}, {"interprete", interprete}, {"saisie", saisie}, {"entrees", entrees}, {"pages", pages}, {"commandes", commandes},
-        {"fichiers", fichiers}, {"formats", formats}, {"defauts", defauts}, {"deux", deux}, {"densite", densite}, {"clavier", clavier}, {"ecriture", ecriture}, {"directs", directs}, {"epoque", epoque}, {"ecrire", ecrire}, {"neuves", neuves}, {"limites", limites}, {"recup", recup}, {"coupures", coupures}, {"hasard", au_hasard}};
+        {"fichiers", fichiers}, {"formats", formats}, {"defauts", defauts}, {"deux", deux}, {"densite", densite}, {"clavier", clavier}, {"ecriture", ecriture}, {"directs", directs}, {"epoque", epoque}, {"imprimante", imprimante}, {"ecrire", ecrire}, {"neuves", neuves}, {"limites", limites}, {"recup", recup}, {"coupures", coupures}, {"hasard", au_hasard}};
     if (argc < 2) { fprintf(stderr, "essai_dos DOSSIER [groupe | rapide]\n"); return 2; }
     setvbuf(stdout, NULL, _IOLBF, 0);
     dossier = argv[1];

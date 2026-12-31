@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_wifi test_rom_libre
 
-.PHONY: dist-dynastar dynastar test-dynastar exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
+.PHONY: dist-atelier dist-dynastar dynastar test-dynastar exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -216,8 +216,8 @@ test_sqldos test-sqldos-long: $(B)/test_sqldos dos
 	@mkdir -p $(B)/dos
 	cp build/dos/systeme.imd build/dos/disque build/dos/*.CMD build/dos/*.SYS build/dos/amorce.bin build/dos/dos.sym rom/moniteur.bin dos/erreurs.txt dos/lisezmoi.txt $(B)/dos/
 	$(B)/test_sqldos $(B)/dos $(if $(filter test_sqldos,$@),rapide)
-test-sqldos-origine: phosquale dos
-	sh tests/test_sqldos_origine.sh ./phosquale build/dos
+test-sqldos-origine: phosquale dos $(B)/test_sqldos
+	sh tests/test_sqldos_origine.sh ./phosquale build/dos $(B)/test_sqldos
 contre-dos: test_sqldos
 	sh dos/contre.sh $(B)/test_sqldos
 test-cli: $(B)/phosquale
@@ -299,6 +299,24 @@ dist-dynastar: $(B)/test_paquet_dynastar dos build/dos/GOTOXY.GXY
 	sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/squale/dynastar-squale.yaml > $D/squale/dynastar-squale/desc.yaml
 	sh tests/test_paquet_dynastar.sh $< $D/squale/dynastar-squale
 	python3 paquet/couverture.py $D/couvertures/dynastar-squale.png DYNASTAR "1982 text editor for the Squale" paquet/images/dynastar.png paquet/images/squale.png 212 150
+# disquette atelier : Dynastar, Dynasoft Pascal 1.5 et DynaForm, pour le catalogue ; il faut roms/dynastar et roms/pascal
+A := $D/squale/atelier-squale
+$(B)/seance: $(B)/tests/seance.o $(COREO)
+	$(CC) $(LDFLAGS) -o $@ $^ -lm -lpthread
+dist-atelier: $(B)/seance dos build/dos/GOTOXY.GXY
+	cksum roms/dynastar/DS.CMD roms/dynastar/DYNASTAR.SYS roms/dynastar/DF.CMD roms/dynastar/DYNAFORM.SYS roms/pascal/PASCAL.CMD roms/pascal/RUN.CMD roms/pascal/PASCAL15.SYS roms/pascal/INTERP15.SYS | cmp - dos/atelier/sommes
+	rm -rf $A && mkdir -p $A $D/couvertures
+	cp build/dos/systeme.imd $A/atelier.imd
+	for f in $$(cut -d' ' -f3 dos/atelier/sommes); do build/dos/disque ajouter $A/atelier.imd -b $$f $${f##*/} || exit 1; done
+	build/dos/disque ajouter $A/atelier.imd -b build/dos/GOTOXY.GXY GOTOXY.SYS
+	build/dos/disque ajouter $A/atelier.imd -t dos/atelier/atelier.txt ATELIER.TXT
+	build/dos/disque ajouter $A/atelier.imd -t dos/atelier/bonjour.txt BONJOUR.TXT
+	build/dos/disque ajouter $A/atelier.imd -t dos/atelier/lettre.txt LETTRE.TXT
+	cp LICENSE $A/LICENSE.txt
+	sed 's/@VERSION@/$(VERSION)/g' paquet/squale/atelier-squale.txt > $A/README.txt
+	sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/squale/atelier-squale.yaml > $A/desc.yaml
+	sh tests/test_paquet_atelier.sh $< $A
+	python3 paquet/couverture.py $D/couvertures/atelier-squale.png ATELIER "Write, code, print on the Squale" paquet/images/atelier.jpg paquet/images/squale.png 220 206
 clean:
 	rm -rf build phosquale rom/moniteur.bin rom/charset_libre.rom
 -include $(shell find build -name '*.d' 2>/dev/null)

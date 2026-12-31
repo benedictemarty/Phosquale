@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.42.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.43.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -52,7 +52,7 @@ make rom/moniteur.bin      # 8 Kio, assemblé depuis rom/moniteur.asm par tools/
 **SQLDOS 2026.1** (nommé SQDOS jusqu'à la version 0.39.0), DOS libre compatible FLEX : `make sqldos` le construit et le démarre (`build/dos/systeme.imd`). Il lit et écrit les disquettes FLEX et lance leurs programmes.
 `make travail` l'ouvre avec une disquette à soi : [mode d'emploi](docs/sqldos.md). Commandes : CAT, LIST, COPY, DELETE, RENAME, BUILD, APPEND, SAVE, FORMAT, LINK, PROT, VERIFY, TTYSET, RECUP, DATE, ASN, VERSION, JUMP, GET, MON. Retour arrière, Suppr et la flèche gauche effacent. Spécification dans `dos/SPEC.md`, essais par `make test_sqldos`, `make test-sqldos-long`, `make test-sqldos-origine` et `make contre-dos`.
 
-**Dynastar** : `make dynastar` lance cet éditeur de texte de 1982 sous SQLDOS, avec un module d'écran écrit pour le Squale ; ses fichiers, du domaine public, ne sont pas dans le dépôt ; `make dist-dynastar` en fait une disquette pour le catalogue ([mode d'emploi](docs/sqldos.md#écrire-avec-dynastar)).
+**Dynastar** : `make dynastar` lance cet éditeur de texte de 1982 sous SQLDOS, avec un module d'écran écrit pour le Squale ; ses fichiers, du domaine public, ne sont pas dans le dépôt ; `make dist-dynastar` en fait une disquette pour le catalogue, `make dist-atelier` une autre avec Dynasoft Pascal et DynaForm ([mode d'emploi](docs/sqldos.md#écrire-avec-dynastar)).
 
 **Invasion** : `make invasion` construit et lance un jeu de tir spatial original, en cartouche ; `make invasion-cassette` et `make invasion-disquette` le chargent autrement ([règles](jeux/invasion/LISEZMOI.md)).
 
@@ -110,7 +110,7 @@ Avec la fenêtre, une imprimante est branchée d'office. La ligne « Imprimante 
 | Epson FX-80, MT-80 | `page-001.png`..., une image par feuille de 11 pouces, codes ESC compris ; la MT-80 était l'imprimante d'origine |
 | aucune | rien : un programme qui imprime attend, comme sur la vraie machine |
 
-Rien n'est créé avant la première impression. Pour imprimer : `PLIST` en SBASIC, `P,` devant une commande FLEX (`P,CAT`), `PRINTER` en Forth.
+Rien n'est créé avant la première impression. Pour imprimer : `PLIST` en SBASIC, `P,` devant une commande FLEX (`P,CAT`), `PRINTER` en Forth. La disquette de SQLDOS a `PRINT.SYS`, le pilote que cherchent les programmes FLEX qui impriment.
 En ligne de commande : `--printer FICHIER`, en `.png` pour l'Epson, sinon en texte ; sans fenêtre, il n'y a pas d'imprimante sans cette option.
 
 ## Crayon optique
