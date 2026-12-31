@@ -1,5 +1,7 @@
 # Version pour navigateur
 
+En ligne : https://prophet.3617.fr/squale
+
 `make web` construit `build/web`, un dossier de fichiers statiques. `make run-web` le sert sur http://127.0.0.1:8090/ ; ouvrir `index.html` directement ne marche pas, le navigateur refuse alors de charger le programme.
 
 | Fichier | Rôle |
