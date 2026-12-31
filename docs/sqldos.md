@@ -1,15 +1,15 @@
-# SQDOS, mode d'emploi
+# SQLDOS, mode d'emploi
 
-SQDOS range des fichiers sur des disquettes : des textes, des programmes, des jeux. Il est compatible avec FLEX, le système d'époque.
+SQLDOS range des fichiers sur des disquettes : des textes, des programmes, des jeux. Il est compatible avec FLEX, le système d'époque.
 
 ## Commencer
 
 ```sh
-make travail      # SQDOS, avec une disquette à soi dans le lecteur 1 (disquettes/travail.imd, créée la première fois)
+make travail      # SQLDOS, avec une disquette à soi dans le lecteur 1 (disquettes/travail.imd, créée la première fois)
 ```
 
-À la question de la date, taper par exemple `28/12/26`, ou seulement Ret. SQDOS attend un ordre après `+++` ; chaque ordre se termine par Ret.
-Le lecteur **0** contient SQDOS et les programmes, le lecteur **1** la disquette à soi. Un nom de fichier s'écrit `1.LETTRE.TXT` : lecteur, nom de 8 lettres au plus, sorte de fichier.
+À la question de la date, taper par exemple `28/12/26`, ou seulement Ret. SQLDOS attend un ordre après `+++` ; chaque ordre se termine par Ret.
+Le lecteur **0** contient SQLDOS et les programmes, le lecteur **1** la disquette à soi. Un nom de fichier s'écrit `1.LETTRE.TXT` : lecteur, nom de 8 lettres au plus, sorte de fichier.
 Les disquettes sont enregistrées sur le PC quand on **quitte Phosquale** (F10). Dans le menu F1, « Protéger les disquettes » doit être sur non.
 
 ## Ordres courants
@@ -29,7 +29,7 @@ Les disquettes sont enregistrées sur le PC quand on **quitte Phosquale** (F10).
 
 À une question (O/N), appuyer sur **O seulement, sans Ret**.
 
-Dans XBASIC : `SAVE "1.PROG"` enregistre le programme sur sa disquette, `LOAD "1.PROG"` le reprend, `FLEX` revient à SQDOS.
+Dans XBASIC : `SAVE "1.PROG"` enregistre le programme sur sa disquette, `LOAD "1.PROG"` le reprend, `FLEX` revient à SQLDOS.
 
 ## Préparer une disquette neuve
 
@@ -37,7 +37,7 @@ Dans XBASIC : `SAVE "1.PROG"` enregistre le programme sur sa disquette, `LOAD "1
 
 1. `FORMAT 1,NOM`, puis O, sans Ret.
 2. Taper `FORMAT` en entier, puis Ret. Toute autre réponse abandonne. Compter deux minutes.
-3. Pour qu'elle démarre seule : `COPY 0,1`, puis `LINK 1.SQDOS`.
+3. Pour qu'elle démarre seule : `COPY 0,1`, puis `LINK 1.SQLDOS`.
 
 ## Après une coupure
 
@@ -53,3 +53,7 @@ RECUP emploie la mémoire des programmes : enregistrer d'abord un programme en c
 - FORMAT, si la première piste après le répertoire est abîmée, peut laisser une disquette utilisable que l'outil de contrôle déclare pourtant mauvaise.
 
 Détails techniques : [`dos/SPEC.md`](../dos/SPEC.md) et [`dos/JOURNAL.md`](../dos/JOURNAL.md).
+
+## Disquettes faites avec SQDOS
+
+SQDOS est l'ancien nom de SQLDOS. Ses disquettes marchent toujours et n'ont pas à être refaites. Le fichier du système s'y appelle encore `SQDOS.SYS` : taper `LINK 1.SQDOS` pour elles.

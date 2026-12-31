@@ -57,3 +57,4 @@
 0.37.0  2026-12-30  Caractères libres pour l'EF9365, option --charset libre
 0.38.0  2026-12-30  Poker sorti vers son propre dépôt, SqPoker
 0.39.0  2026-12-30  Carte Wi-Fi dans le menu F1
+0.40.0  2026-12-31  SQDOS renommé SQLDOS ; brochage des prises du Squale

@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_wifi test_rom_libre
 
-.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqdos travail test_sqdos test-sqdos-long test-sqdos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
+.PHONY: exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -85,9 +85,9 @@ cartouches/invasion.rom: build/invasion.jeu
 	cat build/invasion.jeu build/titre.bin > $@
 test_invasion: $(B)/test_invasion $(B)/test_supports cartouches/invasion.rom supports
 	$(B)/test_invasion cartouches/invasion.rom build/invasion.sym jeux/invasion/titre.txt jeux/invasion/credits.txt
-	$(B)/test_supports build/invasion.jeu build/invasion.sym build/titre.bin cassettes/invasion.wav disquettes/invasion.imd build/invasion-sqdos.imd
+	$(B)/test_supports build/invasion.jeu build/invasion.sym build/titre.bin cassettes/invasion.wav disquettes/invasion.imd build/invasion-sqldos.imd
 # les mêmes octets en cassette, et en disquette : elle démarre seule, et INVASION.CMD se lance aussi depuis un DOS
-supports: cassettes/invasion.wav disquettes/invasion.imd build/invasion-sqdos.imd
+supports: cassettes/invasion.wav disquettes/invasion.imd build/invasion-sqldos.imd
 build/cassette: tools/cassette.c src/storage/tape.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $^ -lm
@@ -105,7 +105,7 @@ disquettes/invasion.imd: build/INVASION.CMD | dos
 	build/dos/disque ajouter $@ -b $< INVASION.CMD
 	build/dos/disque amorce $@ build/dos/amorce.bin INVASION.CMD
 	build/dos/disque controler $@
-build/invasion-sqdos.imd: build/INVASION.CMD | dos
+build/invasion-sqldos.imd: build/INVASION.CMD | dos
 	cp build/dos/systeme.imd $@
 	build/dos/disque ajouter $@ -b $< INVASION.CMD
 # make invasion (cartouche), make invasion-cassette, make invasion-disquette ; l'ancien nom, invader, marche encore
@@ -134,7 +134,7 @@ ifeq ($(filter intro technique,$(DEMO)),)
 ARGS += --type-at 400 --type-keys '25/12/25\n                                        vccc2025\n'
 endif
 endif
-# make jeu : disquette de jeux sous SQDOS (roms/jeux.imd, non fournie) ; la date est passée toute seule
+# make jeu : disquette de jeux sous SQLDOS (roms/jeux.imd, non fournie) ; la date est passée toute seule
 ifneq ($(filter jeu,$(MAKECMDGOALS)),)
 ROM := libre
 ARGS += --disk roms/jeux.imd --protect --type-at 1000 --type-keys '\n'
@@ -187,25 +187,27 @@ test_exemples: $(B)/test_exemples exemples
 	$(B)/test_exemples build/exemples
 	@for s in 'fond G' 'chat' 'sprite a 2' 'sprite a 40 2' 'sprite a 2 2\n0' 'sprite a 2 1\n000' 'sprite a 2 1\n0x' 'sprite a 2 1\nglisse 0 0\n00' 'sprite a 2 1\nglisse 17 0\n00' 'sprite a 2 1\n..' 'police p\nlettre a' 'police p\nlettre A\n##' 'police p\nlettre A\n...\n...\n...\n...\n...' ''; do \
 		printf "$$s\n" > build/faute.txt; if build/sprites build/faute.txt build/faute.inc 2>/dev/null; then echo "sprites : faute acceptée : $$s"; exit 1; fi; done; rm -f build/faute.txt; echo "outil sprites : OK"
-# SQDOS, le DOS libre : make dos fait build/dos/systeme.imd, make sqdos le démarre
+# SQLDOS, le DOS libre (SQDOS jusqu'à la 0.39.0) : make dos fait build/dos/systeme.imd, make sqldos le démarre
 dos:
 	@$(MAKE) --no-print-directory -C dos B=../build/dos
-sqdos: phosquale dos
+sqldos: phosquale dos
 	./phosquale --rom libre --disk build/dos/systeme.imd $(ARGS)
-# test_sqdos : tout sauf les coupures et la suite au hasard, que test-sqdos-long ajoute (six minutes en tout)
-# SQDOS et une disquette à soi, disquettes/travail.imd, créée la première fois et jamais refaite
+# ancien nom, jusqu'à la 0.39.0
+sqdos: sqldos
+# test_sqldos : tout sauf les coupures et la suite au hasard, que test-sqldos-long ajoute (six minutes en tout)
+# SQLDOS et une disquette à soi, disquettes/travail.imd, créée la première fois et jamais refaite
 travail: phosquale dos
 	@mkdir -p disquettes
 	@[ -f disquettes/travail.imd ] || build/dos/disque creer disquettes/travail.imd -n TRAVAIL -v 1 -d $$(date +%d/%m/%y)
 	./phosquale --rom libre --disk $(firstword $(wildcard roms/jeux.imd) build/dos/systeme.imd) --disk2 disquettes/travail.imd $(ARGS)
-test_sqdos test-sqdos-long: $(B)/test_sqdos dos
+test_sqldos test-sqldos-long: $(B)/test_sqldos dos
 	@mkdir -p $(B)/dos
 	cp build/dos/systeme.imd build/dos/disque build/dos/*.CMD build/dos/*.SYS build/dos/amorce.bin build/dos/dos.sym rom/moniteur.bin dos/erreurs.txt dos/lisezmoi.txt $(B)/dos/
-	$(B)/test_sqdos $(B)/dos $(if $(filter test_sqdos,$@),rapide)
-test-sqdos-origine: phosquale dos
-	sh tests/test_sqdos_origine.sh ./phosquale build/dos
-contre-dos: test_sqdos
-	sh dos/contre.sh $(B)/test_sqdos
+	$(B)/test_sqldos $(B)/dos $(if $(filter test_sqldos,$@),rapide)
+test-sqldos-origine: phosquale dos
+	sh tests/test_sqldos_origine.sh ./phosquale build/dos
+contre-dos: test_sqldos
+	sh dos/contre.sh $(B)/test_sqldos
 test-cli: $(B)/phosquale
 	sh tests/test_cli.sh $<
 # relevé des écarts entre le moniteur d'origine et SQLMON, appels au hasard : make comparaison [GROUPE=texte]
@@ -221,14 +223,14 @@ test-sbasic: $(B)/phosquale
 	sh tests/test_sbasic.sh $<
 test-libre: $(B)/phosquale
 	sh tests/test_libre.sh $<
-tests: $(TESTS) $(PADS) test_exemples test_cassette test_invasion test_sqdos test-sqdos-origine test-cli test-rom test-flex test-sbasic test-libre
-# paquet Linux x86-64 dans build/paquet/phosquale : programme pour glibc 2.34 au moins, jeu, SQDOS, notices en anglais, image du catalogue
+tests: $(TESTS) $(PADS) test_exemples test_cassette test_invasion test_sqldos test-sqldos-origine test-cli test-rom test-flex test-sbasic test-libre
+# paquet Linux x86-64 dans build/paquet/phosquale : programme pour glibc 2.34 au moins, jeu, SQLDOS, notices en anglais, image du catalogue
 VERSION := $(shell sed -n 's/.*PHOSQUALE_VERSION "\(.*\)"/\1/p' include/squale.h)
 D := build/paquet
 dist: phosquale dos cartouches/invasion.rom
 	rm -rf $D && mkdir -p $D/phosquale
 	$(CC) -O2 -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Iinclude $(SDLF) -include paquet/anciens.h -s -o $D/phosquale/phosquale $(CORE) $(APP) $(SDLL) -lm -lpthread
-	cp cartouches/invasion.rom $D/phosquale/ && cp build/dos/systeme.imd $D/phosquale/sqdos.imd && cp LICENSE $D/phosquale/LICENSE.txt
+	cp cartouches/invasion.rom $D/phosquale/ && cp build/dos/systeme.imd $D/phosquale/sqldos.imd && cp LICENSE $D/phosquale/LICENSE.txt
 	for f in INSTALL.txt NOTICE.txt desc.yaml; do sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/$$f > $D/phosquale/$$f; done
 	sh tests/test_paquet.sh $D/phosquale
 	mkdir -p $D/couvertures && python3 paquet/couverture.py $D/couvertures/phosquale.png PHOSQUALE "Apollo 7 Squale emulator" paquet/images/phosquale.jpg paquet/images/squale.png 10 74
@@ -247,7 +249,7 @@ test-windows: phosquale windows cartouches/invasion.rom supports
 W := $D/phosquale-$(VERSION)-windows-x64
 dist-windows: windows dos cartouches/invasion.rom
 	rm -rf $W $W.zip && mkdir -p $W/licences $D/couvertures
-	cp build/windows/phosquale.exe cartouches/invasion.rom $W/ && cp build/dos/systeme.imd $W/sqdos.imd
+	cp build/windows/phosquale.exe cartouches/invasion.rom $W/ && cp build/dos/systeme.imd $W/sqldos.imd
 	sed 's/@VERSION@/$(VERSION)/g;s/$$/\r/' paquet/windows/INSTALL.txt > $W/INSTALL.txt
 	sed 's/phosquale binary/phosquale.exe program/;s/^- SDL2 is not included.*/- SDL2 2.28.5, mingw-w64 and the GCC runtime are built in: see "licences".\n  libgcc: GPL 3 with the GCC Runtime Library Exception 3.1./;/^  *library of the system/d;/the binary uses the library/d' paquet/NOTICE.txt | sed 's/$$/\r/' > $W/NOTICE.txt
 	sed 's/$$/\r/' LICENSE > $W/LICENSE.txt
@@ -260,15 +262,15 @@ dist-windows: windows dos cartouches/invasion.rom
 	python3 paquet/couverture.py $D/couvertures/phosquale-windows.png PHOSQUALE "Squale emulator for Windows" paquet/images/phosquale.jpg paquet/images/squale.png 10 74
 # les programmes du Squale lui-même, un dossier chacun dans build/paquet/squale
 dist-squale: phosquale dos supports cartouches/invasion.rom rom/moniteur.bin
-	rm -rf $D/squale && mkdir -p $D/squale/invasion-squale $D/squale/sqdos $D/squale/sqlmon
+	rm -rf $D/squale && mkdir -p $D/squale/invasion-squale $D/squale/sqldos $D/squale/sqlmon
 	cp cartouches/invasion.rom cassettes/invasion.wav disquettes/invasion.imd $D/squale/invasion-squale/
-	cp build/dos/systeme.imd $D/squale/sqdos/sqdos.imd && cp rom/moniteur.bin $D/squale/sqlmon/sqlmon.bin
-	for p in invasion-squale sqdos sqlmon; do cp LICENSE $D/squale/$$p/LICENSE.txt; \
+	cp build/dos/systeme.imd $D/squale/sqldos/sqldos.imd && cp rom/moniteur.bin $D/squale/sqlmon/sqlmon.bin
+	for p in invasion-squale sqldos sqlmon; do cp LICENSE $D/squale/$$p/LICENSE.txt; \
 	  sed 's/@VERSION@/$(VERSION)/g' paquet/squale/$$p.txt > $D/squale/$$p/README.txt; \
 	  sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/squale/$$p.yaml > $D/squale/$$p/desc.yaml; done
 	sh tests/test_paquet_squale.sh ./phosquale $D/squale
 	mkdir -p $D/couvertures && python3 paquet/couverture.py $D/couvertures/invasion-squale.png INVASION "Space shooter for the Squale" paquet/images/invasion.jpg paquet/images/squale.png 218 204
-	python3 paquet/couverture.py $D/couvertures/sqdos.png SQDOS "Free FLEX-compatible DOS" paquet/images/sqdos.jpg paquet/images/squale.png 8 204
+	python3 paquet/couverture.py $D/couvertures/sqldos.png SQLDOS "Free FLEX-compatible DOS" paquet/images/sqldos.jpg paquet/images/squale.png 8 204
 	python3 paquet/couverture.py $D/couvertures/sqlmon.png SQLMON "Free monitor ROM" paquet/images/sqlmon.jpg paquet/images/squale.png 14 80
 clean:
 	rm -rf build phosquale rom/moniteur.bin rom/charset_libre.rom

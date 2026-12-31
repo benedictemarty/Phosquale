@@ -12,8 +12,8 @@ strings "$P/phosquale" | grep -n '/home/' && rate "chemin personnel dans le prog
 cp -r "$P" "$T/p" && cd "$T/p" || exit 1
 ./phosquale --no-config -n -f 900 -c invasion.rom --screenshot ../titre.ppm >/dev/null 2>&1 || rate "invasion.rom"
 printf 'f 900\nk 1\nf 500\np ../jeu.ppm\nq\n' | ./phosquale --no-config -n -d -c invasion.rom >/dev/null 2>&1 || rate "partie"
-printf 'f 1500\nk \\n\nf 600\nk CAT 0\\n\nf 1500\np ../sqdos.ppm\nk BUILD NOTE\\n\nf 700\nk BONJOUR\\n\nf 400\nk #\\n\nf 900\nq\n' | ./phosquale --no-config -n -d --rom libre --disk sqdos.imd >/dev/null 2>&1 || rate "sqdos.imd"
-cmp -s sqdos.imd "$P/sqdos.imd" && rate "SQDOS n'a rien écrit"
+printf 'f 1500\nk \\n\nf 600\nk CAT 0\\n\nf 1500\np ../sqldos.ppm\nk BUILD NOTE\\n\nf 700\nk BONJOUR\\n\nf 400\nk #\\n\nf 900\nq\n' | ./phosquale --no-config -n -d --rom libre --disk sqldos.imd >/dev/null 2>&1 || rate "sqldos.imd"
+cmp -s sqldos.imd "$P/sqldos.imd" && rate "SQLDOS n'a rien écrit"
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 4 ./phosquale --no-config -c invasion.rom >/dev/null 2>&1; [ $? = 124 ] || rate "la fenêtre ne reste pas ouverte"
 [ $F = 0 ] && cp ../*.ppm "$P/.." && echo "paquet Linux $V : OK ($G)"
 exit $F

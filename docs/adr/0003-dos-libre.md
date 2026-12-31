@@ -1,4 +1,6 @@
-# ADR 0003 : SQDOS, DOS libre, compatible FLEX
+# ADR 0003 : SQLDOS, DOS libre, compatible FLEX
+
+Nommé SQDOS jusqu'à la version 0.39.0 ; renommé le 2026-12-31, à la demande de l'utilisateur.
 
 - **Statut** : accepté, 2026-12-28
 - **Contexte** : le Squale emploie FLEX 9. Ses sources ne sont pas publiées sous une licence libre. Le FLEX User Group rapporte sur son site (page « Copyright Clearances », lue le 2026-12-28) que Dave Shirk,

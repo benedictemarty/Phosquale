@@ -299,7 +299,7 @@ doit donc être recopié en mémoire avant de tourner, ce que fait `depart.inc`.
 | 0000-BEFF | libre ; garder quelques centaines d'octets sous BF00 |
 | sous BF00 | la pile, qui descend |
 | C100-DFFF | le programme et ses variables `RMB`, 7936 octets au plus |
-| E000-E5FF | libre ; ne pas y écrire si le programme se sert encore de SQDOS, qui y range de quoi écrire et effacer |
+| E000-E5FF | libre ; ne pas y écrire si le programme se sert encore de SQLDOS, qui y range de quoi écrire et effacer |
 
 **Le jeu Invasion** (version 0.24)
 
@@ -331,7 +331,7 @@ Une cassette est un fichier de son `.wav`, rangé dans `cassettes/`. L'outil rel
 | `make cassette NOM=bouge` | met `exemples/bouge.asm` en cassette |
 | `make essai-cassette NOM=bouge` | la même chose, puis la charge et la lance dans l'émulateur |
 | `make lire-cassette BANDE=cassettes/bouge.wav` | dit ce que contient une bande, même enregistrée par un vrai Squale |
-| `make cassette FICHIER=INVASION.CMD` | un programme FLEX ou SQDOS : ses adresses sont dans le fichier. Il se charge, mais ne marche sans disquette que s'il n'appelle pas le DOS |
+| `make cassette FICHIER=INVASION.CMD` | un programme FLEX ou SQLDOS : ses adresses sont dans le fichier. Il se charge, mais ne marche sans disquette que s'il n'appelle pas le DOS |
 | `make cassette FICHIER=jeu.bin ADRESSE=C100 LANCEMENT=C12E` | un autre programme ; sans `LANCEMENT`, il commence à `ADRESSE` |
 
 Ajouter `VOLUME=80`, de 1 à 100, si le magnétophone reçoit un son trop faible ou trop fort ; 60 sans indication. Une bande dure environ 9 secondes par Ko, plus 3 secondes et demie.

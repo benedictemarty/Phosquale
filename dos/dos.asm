@@ -1,6 +1,6 @@
 ; SPDX-License-Identifier: EUPL-1.2
 ; Auteur : bmarty
-; SQDOS, système de disquettes du Squale, compatible avec les disquettes et les programmes FLEX 9.
+; SQLDOS, système de disquettes du Squale, compatible avec les disquettes et les programmes FLEX 9.
 ;
 ; Carte :  C200 démarrage à froid, recouvert ensuite par les commandes
 ;          CC00 variables et tables, CD00 DOS

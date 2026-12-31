@@ -1,7 +1,7 @@
 Third-party parts built into the phosquale binary
 =================================================
 
-Phosquale, SQLMON, SQDOS and Invasion: EUPL 1.2 (LICENSE.txt),
+Phosquale, SQLMON, SQLDOS and Invasion: EUPL 1.2 (LICENSE.txt),
 Copyright (c) 2026 bmarty.
 
 - 8x8 font of the F1 menu: text from unscii-8 by Viznut, public domain

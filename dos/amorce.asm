@@ -8,7 +8,7 @@ TAMPON  EQU $BE00       ; secteur en cours, dans la mémoire des programmes
         ORG $C100
         BRA DEPART
         FCB 1           ; version
-        FCC "SQ"        ; octets 3 et 4 : amorçage de SQDOS, pour LINK
+        FCC "SQ"        ; octets 3 et 4 : amorçage de SQLDOS, pour LINK
 PREMSEC FCB 0,0         ; octets 5 et 6 : piste, secteur ; nuls : pas de système
 
 ; La densité en cours n'est pas connue, et tous les moniteurs ne la disent pas : si le système ne se lit pas, prend l'autre

@@ -27,7 +27,7 @@
   Par défaut, 10 secteurs par face en simple densité et 16 en double ; un numéro plus grand désigne la face 1.
 - Essayé avec les fonctions du moniteur : formatage, écriture, vérification et lecture, en simple et en double densité, puis démarrage.
 - FLEX et Forth-83 (`OS_FORTH.imd`) : démarrage, calcul, `CAT`, et `O,ESSAI,CAT` dont les sept secteurs, leur chaînage et l'entrée du catalogue ont été
-  relus dans l'image. Une seule disquette essayée ; `COPY`, `RENAME`, `LIST` et `CAT` sur le second lecteur l'ont été avec une disquette de SQDOS (`make test-sqdos-origine`), pas `FORMAT`.
+  relus dans l'image. Une seule disquette essayée ; `COPY`, `RENAME`, `LIST` et `CAT` sur le second lecteur l'ont été avec une disquette de SQLDOS (`make test-sqldos-origine`), pas `FORMAT`.
 - Débit réel : un octet toutes les 28 ou 56 cycles, octets perdus compris. Secteurs répartis également sur le tour, dans l'ordre du fichier.
 - Sans disquette dans le lecteur, une lecture ne se termine jamais, faute d'impulsion d'index ; l'auteur du schéma de la carte
   arrive à la même conclusion pour la vraie machine.

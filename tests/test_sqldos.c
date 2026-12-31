@@ -364,13 +364,13 @@ static void prepare(void)
         {"simple.imd", "-s -n SIMPLE -v 2"}, {"uneface.imd", "-f 1 -n UNEFACE"}, {"simple1.imd", "-s -f 1 -n PETITE"}, {"morceaux.imd", "-m 37 -n MORCEAUX"}, {"p80.imd", "-p 80 -n GRANDE"}};
     for (int i = 0; i < 5; i++) {
         disque("creer %s -d 01/02/85 %s", formats[i].nom, formats[i].options);
-        disque("ajouter %s -b ../SQDOS.SYS SQDOS.SYS", formats[i].nom);
+        disque("ajouter %s -b ../SQLDOS.SYS SQLDOS.SYS", formats[i].nom);
         disque("ajouter %s -e ../erreurs.txt ERRORS.SYS", formats[i].nom);
         disque("ajouter %s -b ../CAT.CMD CAT.CMD", formats[i].nom);
         disque("ajouter %s -b ../LIST.CMD LIST.CMD", formats[i].nom);
         disque("ajouter %s -t long.txt LONG.TXT", formats[i].nom);
         disque("ajouter %s -d donnees DIRECT.DAT", formats[i].nom);
-        disque("amorce %s ../amorce.bin SQDOS.SYS", formats[i].nom);
+        disque("amorce %s ../amorce.bin SQLDOS.SYS", formats[i].nom);
         disque("controler %s", formats[i].nom);
     }
     snprintf(c, sizeof c, "cd %s && for i in startup.imd boucle.imd repertoire.imd numero.imd abime.imd; do cp cas.imd $i; done", p);
@@ -385,7 +385,7 @@ static void prepare(void)
     snprintf(c, sizeof c, "cd %s && for i in $(seq 45); do ../disque ajouter plein.imd -b vide F$i || exit 1; done", p);
     if (system(c)) exit(2);
     disque("defaut plein.imd boucle-rep");
-    disque("defaut abime.imd boucle SQDOS.SYS");
+    disque("defaut abime.imd boucle SQLDOS.SYS");
 }
 
 /* ---------- groupes d'essais ---------- */
@@ -396,7 +396,7 @@ static void demarrage(void)
 {
     allume("cas.imd", NULL);
     verifie(cours(30) == ATTENTE, "pas de question sur la date");
-    verifie(compte(sortie, "SQDOS 2026.1 PAR BMARTY - EUPL 1.2") == 1, "titre : %.80s", sortie);
+    verifie(compte(sortie, "SQLDOS 2026.1 PAR BMARTY - EUPL 1.2") == 1, "titre : %.80s", sortie);
     montre("JJ/MM/AA");
     bool nul = true;
     for (int a = 0xC700; a < 0xC840; a++) nul &= !lit8(a);
@@ -689,10 +689,10 @@ static void commandes(void)
 {
     if (!demarre("cas.imd", "simple.imd")) return;
     commande("CAT", 60);
-    montre("LECTEUR 0 SQDOS  NUMERO 1"); montre("SQDOS.SYS "); montre("PETIT.BIN      5 WD"); montre("VIDE.TXT       0"); tait("CACHE"); tait("EFFACE"); tait("SIMPLE");
+    montre("LECTEUR 0 SQLDOS  NUMERO 1"); montre("SQLDOS.SYS "); montre("PETIT.BIN      5 WD"); montre("VIDE.TXT       0"); tait("CACHE"); tait("EFFACE"); tait("SIMPLE");
     commande("CAT 1", 60); montre("LECTEUR 1 SIMPLE  NUMERO 2"); tait("PETIT");
     commande("CAT 0,1", 60); montre("LECTEUR 0"); montre("LECTEUR 1");
-    commande("cat p,.TXT", 60); montre("PETIT.BIN"); montre("PROG.CMD"); montre("LONG.TXT"); tait("SQDOS.SYS"); montre("7 FICHIER(S)");
+    commande("cat p,.TXT", 60); montre("PETIT.BIN"); montre("PROG.CMD"); montre("LONG.TXT"); tait("SQLDOS.SYS"); montre("7 FICHIER(S)");
     commande("CAT 1 D.DA", 60); montre("DIRECT.DAT   102"); montre("1 FICHIER(S)");
     commande("CAT 5", 60); montre("INCORRECT"); commande("CAT 0A", 60); montre("INCORRECT"); commande("CAT ABCDEFGHI", 60); montre("INCORRECT");
     commande("LIST LONG,2-4", 60); montre("\r\nligne 2 "); montre("\r\nligne 4 "); tait("ligne 1 "); tait("ligne 5");
@@ -787,7 +787,7 @@ static void fichiers(void)
     }
     verifie(e == 8 && noms == 32 && effaces == 1 && noms + effaces + libres == 160, "répertoire : %d, %d, %d, erreur %d", noms, effaces, libres, e);
     verifie(!lit16(0xD409), "le répertoire entre dans la chaîne");
-    verifie(!fms(FCB1, 16, 0) && !memcmp(m->ram + FCB1 + 80, "SQDOS\0", 6) && lit8(FCB1 + 64 + 39) == 32, "SIR");
+    verifie(!fms(FCB1, 16, 0) && !memcmp(m->ram + FCB1 + 80, "SQLDOS\0", 7) && lit8(FCB1 + 64 + 39) == 32, "SIR");
     nomme(FCB1, 0, ""); met16(FCB1 + 30, 3); verifie(!fms(FCB1, 9, 0) && lit8(FCB1 + 64 + 38) == 39, "secteur désigné");
     met8(FCB1 + 3, 0xFF); verifie(!fms(FCB1, 20, 0) && !lit8(FCB1 + 3) && !c1(), "lecteur suivant : 0"); verifie(!fms(FCB1, 20, 0) && lit8(FCB1 + 3) == 1, "lecteur suivant : 1"); verifie(fms(FCB1, 20, 0) == 16 && c1() && lit8(FCB1 + 3) == 1, "lecteur suivant : fini");
     vaut(0xD400, 0, 0, 0, ""); verifie(!lit16(0xD409) && !lit16(0xD40B) && lit8(0xD435), "D400");
@@ -873,7 +873,7 @@ static void deux(void)
     vaut(0xD403, 0, 0, 0, ""); verifie(z1() && !lit16(0xD409), "fermeture des deux");
 }
 
-static int tasse(const uint8_t *t, int n, uint8_t *d)         /* espaces serrés, comme SQDOS doit les écrire */
+static int tasse(const uint8_t *t, int n, uint8_t *d)         /* espaces serrés, comme SQLDOS doit les écrire */
 {
     int k = 0;
     for (int i = 0; i < n;) {
@@ -1323,7 +1323,7 @@ static void ecrire(void)
     static const char *const faux[] = {"SAVE", "SAVE A", "SAVE A,1000", "SAVE A,1000,XYZ", "SAVE A,2000,1000", "SAVE A,1000,2000,3000,4000", "SAVE 5.A,1000,2000", "SAVE A,10000,2000", "BUILD", "BUILD A,B", "BUILD 1A",
         "DELETE", "DELETE LONG", "DELETE LONG.TXT,PETIT", "DELETE LONG.TXT,5A.TXT", "RENAME", "RENAME LONG.TXT", "RENAME LONG.TXT,1.AUTRE", "RENAME LONG.TXT,A,B", "RENAME LONG.TXT,A.BCDE", "COPY", "COPY LONG.TXT", "COPY 0", "COPY 0,0", "COPY 0,LONG.TXT", "COPY 0,5",
         "COPY LONG.TXT,1,X", "COPY LONG.TXT,5", "COPY 0,1,ABCDEFGHI", "COPY 0,1,A*B", "APPEND", "APPEND LONG", "APPEND LONG,BRUT", "APPEND LONG,BRUT,1A", "PROT", "PROT LONG.TXT", "PROT LONG.TXT,Z", "PROT LONG.TXT,DWA", "VERIFY OUI", "VERIFY ONE", "VERIFY O", "VERIFY ON,1",
-        "LINK", "LINK SQDOS,1", "FORMAT", "FORMAT 5", "FORMAT A", "FORMAT 1,ABCDEFGHIJKL", "FORMAT 1,A.B", "FORMAT 1,A,B", "FORMAT 1,A,1,2", "FORMAT 1A", "TTYSET BS", "TTYSET XX=1", "TTYSET BS=100", "TTYSET DP=256", "TTYSET PS=Z", "TTYSET DL=5 BS=G", "TTYSET BS 8", "RECUP", "RECUP 4", "RECUP A", "RECUP 1,2"};
+        "LINK", "LINK SQLDOS,1", "FORMAT", "FORMAT 5", "FORMAT A", "FORMAT 1,ABCDEFGHIJKL", "FORMAT 1,A.B", "FORMAT 1,A,B", "FORMAT 1,A,1,2", "FORMAT 1A", "TTYSET BS", "TTYSET XX=1", "TTYSET BS=100", "TTYSET DP=256", "TTYSET PS=Z", "TTYSET DL=5 BS=G", "TTYSET BS 8", "RECUP", "RECUP 4", "RECUP A", "RECUP 1,2"};
     for (int i = 0; i < (int)(sizeof faux / sizeof *faux); i++) { intacte(0, faux[i]); if (!strstr(sortie, "Commande mal")) verifie(false, "« %s » accepté : %.150s", faux[i], sortie); }
     verifie(lit8(0xCC00) == 8 && lit8(0xCC01) == 0x18, "TTYSET change avant la faute");
     m->fdc.disk[0]->dirty = false;
@@ -1395,12 +1395,12 @@ static void neuves(void)                                      /* FORMAT, LINK */
     /* elle ne démarre pas, puis si */
     sauve(1, "neuve.imd"); sauve(0, "source.imd"); allume("neuve.imd", NULL); verifie(cours(60) == MONITEUR && strstr(sortie, "PAS DE SYSTEME"), "sans système : %.80s", sortie);
     if (!demarre("source.imd", "neuve.imd")) return;
-    commande("CAT 1", 60); montre("NEUVE  NUMERO 1234"); montre("0 FICHIER(S), 1248"); intacte(1, "LINK 1.SQDOS"); montre("introuvable"); commande("COPY 0,1,SQDOS,ERRORS,CAT,LIST", 400); montre("4 FICHIER(S)"); intacte(1, "LINK 1.ERRORS"); montre("PAS UN SYSTEME"); commande("LINK 1.SQDOS", 60); montre("1.SQDOS.SYS DEMARRERA"); controle(1, "LINK", false);
-    sauve(1, "neuve.imd"); if (demarre("neuve.imd", NULL)) { montre("SQDOS 2026.1"); commande("CAT", 60); montre("4 FICHIER(S)"); commande("LIST RIEN", 60); montre("Fichier introuvable"); }
+    commande("CAT 1", 60); montre("NEUVE  NUMERO 1234"); montre("0 FICHIER(S), 1248"); intacte(1, "LINK 1.SQLDOS"); montre("introuvable"); commande("COPY 0,1,SQLDOS,ERRORS,CAT,LIST", 400); montre("4 FICHIER(S)"); intacte(1, "LINK 1.ERRORS"); montre("PAS UN SYSTEME"); commande("LINK 1.SQLDOS", 60); montre("1.SQLDOS.SYS DEMARRERA"); controle(1, "LINK", false);
+    sauve(1, "neuve.imd"); if (demarre("neuve.imd", NULL)) { montre("SQLDOS 2026.1"); commande("CAT", 60); montre("4 FICHIER(S)"); commande("LIST RIEN", 60); montre("Fichier introuvable"); }
     /* amorçage étranger : LINK n'y touche pas */
     if (!demarre("source.imd", "simple.imd")) return;
     for (int i = 0; i < 10; i++) if (m->fdc.disk[1]->t[0][0]->s[i].r == 1) m->fdc.disk[1]->t[0][0]->s[i].data[3] = 0;
-    intacte(1, "LINK 1.SQDOS"); montre("ETRANGER");
+    intacte(1, "LINK 1.SQLDOS"); montre("ETRANGER");
     /* une disquette à une face et en simple densité devient ordinaire ; son nom est montré */
     insere(1, "simple1.imd"); commande("FORMAT 1\nOFORMAT", 900); montre("VOLUME ACTUEL : PETITE"); montre("1248"); controle(1, "FORMAT sur une disquette simple", false); commande("CAT 1", 60); montre("SANSNOM  NUMERO 1");
     commande("COPY LONG.TXT,1", 200); montre("COPIE"); controle(1, "COPY après FORMAT", false);
@@ -1458,7 +1458,7 @@ static void clavier(void)                                     /* de bout en bout
     vide(); squale_type(m, "mon\n"); images(100); verifie(!strstr(sortie, "+++") && m->cpu.pc >= 0xF000, "MON ne mène pas au moniteur");
     squale_type(m, "gcd03"); images(120); montre("+++");
     vide(); squale_type(m, "mon\n"); images(100); 
-    vide(); squale_type(m, "d"); images(400); montre("SQDOS 2026.1"); squale_type(m, "\n"); images(100); montre("+++");
+    vide(); squale_type(m, "d"); images(400); montre("SQLDOS 2026.1"); squale_type(m, "\n"); images(100); montre("+++");
     verifie(lit8(0xCC0E) == 7 && lit8(0xCC0F) == 14 && lit8(0xCC10) == 89, "date perdue au redémarrage");
     /* effacement à l'invite puis à la date, et entrée du moniteur par D3F3 */
     efface_ecran("invite", "abc", 3, 0); efface_ecran("invite", "abc", 3, 4);
@@ -1483,7 +1483,7 @@ static bool redemarre(const char *image)                      /* MON, autre disq
     squale_type(m, "d"); images(20);
     vrai_clavier = false; tape("\n");
     int r = cours(60);
-    return verifie(r == ATTENTE && ns > 3 && !strcmp(sortie + ns - 3, "+++") && strstr(sortie, "SQDOS 2026.1"), "%s ne redémarre pas par D (%d) : %.60s", image, r, sortie);
+    return verifie(r == ATTENTE && ns > 3 && !strcmp(sortie + ns - 3, "+++") && strstr(sortie, "SQLDOS 2026.1"), "%s ne redémarre pas par D (%d) : %.60s", image, r, sortie);
 }
 static void change(int n, const char *ou) { verifie(inversions == n, "moniteur %d, %s : %d changements de densité au lieu de %d", muet, ou, inversions, n); inversions = 0; }
 
@@ -1520,8 +1520,8 @@ static void densite(void)
             if (!demarre("cas.imd", i ? "uneface.imd" : "simple1.imd")) continue;
             commande("LIST 1.LONG,1-2", 60); montre("ligne 2"); inversions = 0;
             commande("FORMAT 1\nOFORMAT", 900); montre("FORMATE, 1248"); tait("MAUVAISE"); change(!i, "FORMAT"); controle(1, "FORMAT", false);
-            commande("COPY 0,1,SQDOS,ERRORS,CAT,LIST", 400); montre("4 FICHIER(S)");
-            commande("LINK 1.SQDOS", 60); montre("DEMARRERA"); controle(1, "LINK", false);
+            commande("COPY 0,1,SQLDOS,ERRORS,CAT,LIST", 400); montre("4 FICHIER(S)");
+            commande("LINK 1.SQLDOS", 60); montre("DEMARRERA"); controle(1, "LINK", false);
             sauve(1, "neuve.imd");
             if (demarre("neuve.imd", NULL) && redemarre("neuve.imd")) { commande("CAT", 60); montre("4 FICHIER(S)"); }
             /* piste 1 mauvaise : elle n'apprend rien sur la densité */

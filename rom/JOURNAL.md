@@ -48,7 +48,7 @@ Banque 0 : 253. Banque 1 : 104. Le mode 64 colonnes (2026.2 à 2026.4), absent d
 
 `make comparaison [GROUPE=texte]` fait exécuter les mêmes suites d'appels tirées au hasard aux deux moniteurs, vus de l'extérieur : registres, écran, puces. `tests/comparaison.c`, douze groupes ; un sixième argument réduit chaque suite fautive au plus court. Il faut `roms/sqmon_2r1.bin`, non fourni.
 
-Corrigé d'après elle : les codes 12 et 1F, jusque-là ignorés ; 01, 06, 0A, 0C, 0F, 10 et 1E ; la couleur et le point courant partagés entre texte et tracés ; SWI 10, 11, 13, 16, 1F, 20, 22, 24, 2F, 35, 36, 43 et 47. SWI 11 avec B nul change la densité : la documentation et les versions précédentes disaient l'inverse, et FORMAT de SQDOS s'y trompait.
+Corrigé d'après elle : les codes 12 et 1F, jusque-là ignorés ; 01, 06, 0A, 0C, 0F, 10 et 1E ; la couleur et le point courant partagés entre texte et tracés ; SWI 10, 11, 13, 16, 1F, 20, 22, 24, 2F, 35, 36, 43 et 47. SWI 11 avec B nul change la densité : la documentation et les versions précédentes disaient l'inverse, et FORMAT de SQLDOS s'y trompait.
 
 Écarts gardés :
 

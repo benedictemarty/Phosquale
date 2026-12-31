@@ -1,6 +1,6 @@
 ; SPDX-License-Identifier: EUPL-1.2
 ; Auteur : bmarty
-; LINK fichier : la disquette démarrera avec ce système. Son premier secteur doit être un amorçage de SQDOS.
+; LINK fichier : la disquette démarrera avec ce système. Son premier secteur doit être un amorçage de SQLDOS.
         INCLUDE "equ.inc"
 
         ORG $C100
@@ -59,6 +59,6 @@ DEPART  LDX #FCBSYS
 
 MFAIT   FCC " DEMARRERA",FIN
 MPAS    FCC "CE FICHIER N'EST PAS UN SYSTEME",FIN
-METR    FCC "AMORCAGE ETRANGER A SQDOS, LAISSE",FIN
+METR    FCC "AMORCAGE ETRANGER A SQLDOS, LAISSE",FIN
         INCLUDE "commun.inc"
         INCLUDE "nomme.inc"

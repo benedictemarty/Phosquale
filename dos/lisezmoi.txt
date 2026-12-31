@@ -27,9 +27,9 @@ FORMAT 1,NOM,5
             disquette neuve
 RECUP 1     rend la place perdue
             après une coupure
-LINK 1.SQDOS
+LINK 1.SQLDOS
             pour qu'elle démarre,
-            SQDOS.SYS copié dessus
+            SQLDOS.SYS copié dessus
 VERIFY OFF  sans vérification
 TTYSET WD=40,DP=24,PS=Y
             largeur, page, attente
@@ -44,9 +44,9 @@ MON         retour au moniteur ;
 
 Disquette système neuve :
 FORMAT 1 puis COPY 0,1
-puis LINK 1.SQDOS
+puis LINK 1.SQLDOS
 Après une nouvelle copie de
-SQDOS.SYS, refaire LINK.
+SQLDOS.SYS, refaire LINK.
 
 SQTEMP.TMP est un nom réservé :
 c'est la copie en cours quand un

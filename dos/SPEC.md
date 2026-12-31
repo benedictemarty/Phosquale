@@ -1,4 +1,4 @@
-# SQDOS, DOS libre du Squale, compatible FLEX 9 : spécification
+# SQLDOS, DOS libre du Squale, compatible FLEX 9 : spécification
 
 Sert à écrire, **sans avoir vu FLEX ni aucun de ses programmes**, un système de disquettes qui lit et écrit les disquettes FLEX et rend les mêmes services aux programmes. Elle décrit
 ce qu'un programme ou une disquette laisse constater, jamais comment l'original s'y prend. Origine de chaque point :
@@ -234,7 +234,7 @@ Minuscules mises en majuscules [C]. Séparateurs entre les champs d'une commande
 
 ## 7. DOS : invite et commandes
 
-- Démarrage : titre `SQDOS 2026.1 PAR BMARTY - EUPL 1.2` [C], date demandée au format JJ/MM/AA, Ret pour passer (reprendre celle du moniteur si son drapeau le permet) ; puis, s'il existe, le fichier STARTUP.TXT dont la première
+- Démarrage : titre `SQLDOS 2026.1 PAR BMARTY - EUPL 1.2` [C], date demandée au format JJ/MM/AA, Ret pour passer (reprendre celle du moniteur si son drapeau le permet) ; puis, s'il existe, le fichier STARTUP.TXT dont la première
   ligne est exécutée comme si elle avait été tapée. [D pour STARTUP]
 - Invite « +++ », ligne annulée « ??? ». Commande : le premier nom ; extension CMD par défaut, lecteur des commandes ; chargée dans C840 par LOAD, lancée par JMP, CC14 sur le premier paramètre. [D]
 - Ordre de recherche : commandes résidentes, table du programmeur (nom, 0, adresse ; 0 à la fin), disquette. [D]
@@ -341,8 +341,8 @@ Même cadre qu'à la section 7. Extension par défaut et questions en français.
 | APPEND fichier,fichier[,fichier...],résultat | bout à bout, textes ou binaires ; le résultat ne doit pas exister |
 | PROT fichier,lettres | D effacement, W écriture, C catalogue, X lève tout ; plusieurs lettres possibles |
 | VERIFY [ON ou OFF] | règle ou montre D435 |
-| LINK fichier | rend la disquette amorçable avec ce système : octets 5 et 6 du secteur 1 ; refuser si le secteur 1 n'est pas un amorçage de SQDOS |
-| FORMAT lecteur[,nom][,numéro] | disquette neuve, format de la section 2 ; deux confirmations, la seconde en tapant FORMAT ; montre le nom du volume qui va disparaître s'il y en a un. Refuser le lecteur dont la commande a été chargée. Vérifier chaque secteur ; piste mauvaise : retirer ses secteurs de la place libre ; piste 0 mauvaise : abandon. Écrit un amorçage de SQDOS sans système, qui dit « PAS DE SYSTEME » |
+| LINK fichier | rend la disquette amorçable avec ce système : octets 5 et 6 du secteur 1 ; refuser si le secteur 1 n'est pas un amorçage de SQLDOS |
+| FORMAT lecteur[,nom][,numéro] | disquette neuve, format de la section 2 ; deux confirmations, la seconde en tapant FORMAT ; montre le nom du volume qui va disparaître s'il y en a un. Refuser le lecteur dont la commande a été chargée. Vérifier chaque secteur ; piste mauvaise : retirer ses secteurs de la place libre ; piste 0 mauvaise : abandon. Écrit un amorçage de SQLDOS sans système, qui dit « PAS DE SYSTEME » |
 | RECUP lecteur | rend libres les secteurs qui ne sont ni libres, ni dans un fichier [C]. Lit d'abord toute la disquette ; un fichier ou le répertoire abîmé : rien n'est touché. Place libre abîmée : refaite. Demande avant d'écrire. Une piste où un secteur perdu est illisible est laissée. Refuse, erreur 2, si un fichier est ouvert. Emploie la mémoire des programmes de 0100 à 043F |
 | TTYSET [XX=valeur...] | BS, DL, EL, DP, WD, NL, TB, BE, EJ, PS, ES pour CC00 à CC0A dans cet ordre ; sans paramètre : montre tout. PS=Y ou N ; DP et WD en décimal ; caractères en hexadécimal |
 
@@ -352,7 +352,7 @@ Place : si D400-DDFF ne suffit pas, E000-E5FF est permis pour du code du systèm
 
 ### Essais demandés
 
-- Ce qui est écrit par SQDOS est relu et contrôlé par `disque.c` (contrôle complet : chaînes, place libre, tailles, numéros, secteurs perdus ou en double), jamais seulement par SQDOS.
+- Ce qui est écrit par SQLDOS est relu et contrôlé par `disque.c` (contrôle complet : chaînes, place libre, tailles, numéros, secteurs perdus ou en double), jamais seulement par SQLDOS.
 - Une suite au hasard, reproductible, d'au moins 500 opérations (créer, agrandir, effacer, renommer, copier) sur deux disquettes, comparée à un modèle tenu par le programme d'essai ; contrôle complet à chaque pas.
 - Coupure : arrêter la machine à chaque écriture de secteur d'une création, d'un effacement et d'un remplacement ; la disquette doit rester lisible et ses autres fichiers intacts.
 - Disquettes pleine, protégée, à une face, en simple densité, répertoire plein, place libre abîmée, disquette changée entre deux commandes.

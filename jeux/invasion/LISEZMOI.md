@@ -7,9 +7,9 @@ Jeu de tir spatial pour le Squale : défendez la Terre. `make invasion` le const
 | Cartouche | `make invasion` | `cartouches/invasion.rom` | démarre seule |
 | Cassette | `make invasion-cassette` | `cassettes/invasion.wav`, 270 s | `E` à l'invite `*`, puis lecture |
 | Disquette | `make invasion-disquette` | `disquettes/invasion.imd`, simple densité | démarre seule, ou `D` |
-| SQDOS | `make jeu`, puis `INVASION` | `build/INVASION.CMD` | |
+| SQLDOS | `make jeu`, puis `INVASION` | `build/INVASION.CMD` | |
 
-Depuis SQDOS, le jeu prend la place du système : en le quittant on revient au moniteur, et `D` relance la disquette.
+Depuis SQLDOS, le jeu prend la place du système : en le quittant on revient au moniteur, et `D` relance la disquette.
 
 - Flèches gauche et droite, espace pour tirer ; ou la manette 1. Échap : retour au titre, puis au moniteur.
 - **1** ou le tir au titre lance une partie seul.

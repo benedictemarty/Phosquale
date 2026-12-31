@@ -3,7 +3,7 @@
 Émulateur du Squale d'Apollo 7, ordinateur 8 bits français de 1984-1985, écrit en C11, sur le modèle de Phosphoric (Oric) et
 Phosphector (Hector) du même auteur.
 
-**Version 0.39.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
+**Version 0.40.0** : prototype. Le moniteur d'origine SQMON V2R1 démarre et se pilote au clavier ; cartouches, cassettes et disquettes fonctionnent.
 FLEX et le Forth-83 de 1985 démarrent depuis leur disquette, SBASIC depuis sa cartouche. Le modem appelle une adresse du réseau.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
@@ -21,7 +21,7 @@ make run TAPE=demo.wav ARGS="--turbo-tape --type-keys e"     # cassette, chargé
 ./phosquale -n -f 400 --type-keys mf100 --screenshot page.ppm
 ```
 
-Des paquets prêts à l'emploi pour Linux x86-64 et Windows 64 bits sont sur https://prophet.3617.fr/ (chercher « Phosquale » dans la liste) et sur https://github.com/benedictemarty/Phosquale/releases (`make dist` et `make dist-windows` les construisent et les essaient). Les programmes pour le Squale lui-même, Invasion, SQDOS et SQLMON, y ont leur plateforme « squale » (`make dist-squale`). Les illustrations des couvertures (`paquet/images`) sont faites avec Gemini (Google) ; le logo Squale, repris d'un prospectus d'époque, est celui d'Apollo 7.
+Des paquets prêts à l'emploi pour Linux x86-64 et Windows 64 bits sont sur https://prophet.3617.fr/ (chercher « Phosquale » dans la liste) et sur https://github.com/benedictemarty/Phosquale/releases (`make dist` et `make dist-windows` les construisent et les essaient). Les programmes pour le Squale lui-même, Invasion, SQLDOS et SQLMON, y ont leur plateforme « squale » (`make dist-squale`). Les illustrations des couvertures (`paquet/images`) sont faites avec Gemini (Google) ; le logo Squale, repris d'un prospectus d'époque, est celui d'Apollo 7.
 
 **Windows** 64 bits (Windows 10 version 1903 ou plus récent) : `make windows WINSDL=dossier` construit `build/windows/phosquale.exe`, un seul fichier, avec `gcc-mingw-w64-x86-64` et le dossier `x86_64-w64-mingw32` de SDL2-devel (mingw).
 `make test-windows` le compare à la version Linux sous Wine ; `make dist-windows` fait l'archive à distribuer, avec les licences. **Il n'a jamais été essayé sur un vrai Windows** ; le son dans la fenêtre, les manettes et le glisser-déposer n'y ont pas été essayés du tout.
@@ -49,14 +49,14 @@ make run ROM=libre         # ou ./phosquale --rom libre : même si l'original es
 make rom/moniteur.bin      # 8 Kio, assemblé depuis rom/moniteur.asm par tools/asm6809.c
 ```
 
-**SQDOS 2026.1**, DOS libre compatible FLEX : `make sqdos` le construit et le démarre (`build/dos/systeme.imd`). Il lit et écrit les disquettes FLEX et lance leurs programmes.
-`make travail` l'ouvre avec une disquette à soi : [mode d'emploi](docs/sqdos.md). Commandes : CAT, LIST, COPY, DELETE, RENAME, BUILD, APPEND, SAVE, FORMAT, LINK, PROT, VERIFY, TTYSET, RECUP, DATE, ASN, VERSION, JUMP, GET, MON. Retour arrière, Suppr et la flèche gauche effacent. Spécification dans `dos/SPEC.md`, essais par `make test_sqdos`, `make test-sqdos-long`, `make test-sqdos-origine` et `make contre-dos`.
+**SQLDOS 2026.1** (nommé SQDOS jusqu'à la version 0.39.0), DOS libre compatible FLEX : `make sqldos` le construit et le démarre (`build/dos/systeme.imd`). Il lit et écrit les disquettes FLEX et lance leurs programmes.
+`make travail` l'ouvre avec une disquette à soi : [mode d'emploi](docs/sqldos.md). Commandes : CAT, LIST, COPY, DELETE, RENAME, BUILD, APPEND, SAVE, FORMAT, LINK, PROT, VERIFY, TTYSET, RECUP, DATE, ASN, VERSION, JUMP, GET, MON. Retour arrière, Suppr et la flèche gauche effacent. Spécification dans `dos/SPEC.md`, essais par `make test_sqldos`, `make test-sqldos-long`, `make test-sqldos-origine` et `make contre-dos`.
 
 **Invasion** : `make invasion` construit et lance un jeu de tir spatial original, en cartouche ; `make invasion-cassette` et `make invasion-disquette` le chargent autrement ([règles](jeux/invasion/LISEZMOI.md)).
 
 **Poker** : ce vidéo-poker a son propre dépôt, [SqPoker](https://github.com/benedictemarty/SqPoker) ; mis à côté de Phosquale, il se lance par `make run` depuis son dossier.
 
-**Jeux** : `make jeu` démarre SQDOS sur la disquette `roms/jeux.imd` (non fournie) et affiche son menu ; taper le nom du jeu, puis Ret.
+**Jeux** : `make jeu` démarre SQLDOS sur la disquette `roms/jeux.imd` (non fournie) et affiche son menu ; taper le nom du jeu, puis Ret.
 
 Pour essayer une ROM modifiée : changer les sources dans `rom/`, lancer `make`, puis choisir `moniteur.bin` dans le menu F1.
 

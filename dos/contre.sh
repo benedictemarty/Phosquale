@@ -34,7 +34,7 @@ juge()
 }
 
 {
-epreuve titre demarrage titre.inc 's/SQDOS 2026/SQDOS 2025/' &
+epreuve titre demarrage titre.inc 's/SQLDOS 2026/SQLDOS 2025/' &
 epreuve bissextile demarrage date.inc 's/BITB #3/BITB #0/' &
 epreuve amorce-boucle demarrage amorce.asm 's/^        CMPY 2,X/        CMPY 2,X\n        ORCC #4/' &
 epreuve decalage interprete noyau.inc 's/^        STX DECAL/        NOP/' &
