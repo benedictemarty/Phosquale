@@ -11,6 +11,7 @@ En ligne : https://prophet.3617.fr/squale
 | `web/son.js` | file d'attente du son, dans le fil audio du navigateur |
 | `web/index.html`, `web/page.css` | la page |
 
+- **Allure** : celle des pages de Phosphoric et de Phosphoneo (`play.css` de Prophet) : barre d'icônes, clavier posé sur l'écran, filtre CRT. Toute nouvelle fonction va dans la barre ou dans un volet.
 - **Adresse** : `?p=invasion`, `sqldos`, `atelier` ou `moniteur` choisit le programme ; `?media=/chemin/fichier.imd` ouvre un fichier du même site.
 - **Vitesse** : celle du Squale, une image toutes les 20 ms environ ; la lecture d'une cassette est accélérée. Page cachée : la machine s'arrête.
 - **Clavier** : on tape un caractère, la page enfonce la touche du Squale qui le donne, quelle que soit la disposition du clavier. Elle déverrouille le clavier du Squale à la première touche.
@@ -21,4 +22,4 @@ En ligne : https://prophet.3617.fr/squale
 - **Droits** : moniteur et caractères libres seulement, aucune ROM d'origine.
 - **Hébergement** : tous les scripts sont dans des fichiers ; la règle `script-src 'self' 'wasm-unsafe-eval'` suffit. Servir `.wasm` en `application/wasm`. Le son demande HTTPS, ou 127.0.0.1.
 
-`make test-web` (Chrome et Playwright) : écrans identiques à ceux de la version PC pour le moniteur, Invasion et SQLDOS ; vitesse ; pause ; texte tapé et relu sur la disquette ; atelier entier, de Dynastar à l'imprimante ; page de 390 points de large. Le son n'est pas écouté par l'essai. Firefox, Safari et un vrai téléphone n'ont pas été essayés.
+`make test-web` (Chrome et Playwright) : écrans identiques à ceux de la version PC pour le moniteur, Invasion et SQLDOS ; vitesse ; pause ; texte tapé et relu sur la disquette ; atelier entier, de Dynastar à l'imprimante ; allure et volets ; page de 390 points de large. Le son n'est pas écouté par l'essai. Firefox, Safari et un vrai téléphone n'ont pas été essayés.

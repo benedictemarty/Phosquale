@@ -10,56 +10,70 @@
 <link rel="stylesheet" href="page.css">
 </head>
 <body>
-<header>
-  <h1>Phosquale</h1>
-  <p>Le Squale d'Apollo 7 dans le navigateur</p>
-</header>
-<main>
-  <nav id="programmes" aria-label="Programmes"></nav>
-  <section id="poste" aria-label="Machine">
-    <div id="cadre">
-      <canvas id="ecran" width="256" height="256" tabindex="0" aria-label="Écran du Squale"></canvas>
-      <button id="depart" type="button" disabled>Chargement…</button>
-    </div>
-    <p id="message" role="status"></p>
-    <div id="commandes">
-      <button id="relance" type="button">Redémarrer</button>
-      <button id="pause" type="button" aria-pressed="false">Pause</button>
-      <button id="plein" type="button">Plein écran</button>
-      <button id="montre-clavier" type="button" aria-pressed="false">Clavier à l'écran</button>
-      <label>Son <input id="volume" type="range" min="0" max="100" value="60"></label>
-    </div>
-    <div id="clavier" hidden></div>
+<!-- Même mise en page que Phosphoric et Phosphoneo : barre d'icônes, écran encadré, clavier posé dessus, filtre CRT -->
+<nav id="rail" aria-label="Commandes">
+  <a class="rbtn" id="retour" href="/" title="Retour au catalogue" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="cap">RETOUR</span></a>
+  <button class="rbtn" id="b-programmes" type="button" data-volet="programmes" aria-pressed="false" title="Choisir un programme"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span class="cap">PROGS</span></button>
+  <button class="rbtn" id="ouvre" type="button" title="Ouvrir un fichier : .imd, .dsk, .rom ou .wav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 17v-5m0 0-2.2 2.2M12 12l2.2 2.2"/></svg><span class="cap">OUVRIR</span></button>
+  <button class="rbtn" id="b-disques" type="button" data-volet="disques" aria-pressed="false" title="Disquettes : ouvrir, enregistrer, éjecter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v5h7M8 21v-6h8v6"/></svg><span class="cap">DISQUES</span></button>
+  <button class="rbtn" id="b-papier" type="button" data-volet="imprimante" aria-pressed="false" title="Feuille de l'imprimante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/></svg><span class="cap">PAPIER</span></button>
+  <button class="rbtn" id="relance" type="button" title="Redémarrer le Squale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3.5V8h-4.5"/></svg><span class="cap">RESET</span></button>
+  <button class="rbtn" id="pause" type="button" aria-pressed="false" title="Arrêter ou reprendre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span class="cap">PAUSE</span></button>
+  <button class="rbtn" id="montre-clavier" type="button" aria-pressed="false" title="Montrer ou cacher le clavier à l'écran"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 9.5h.01M9 9.5h.01M12 9.5h.01M15 9.5h.01M18 9.5h.01M6.5 14h11"/></svg><span class="cap">CLAVIER</span></button>
+  <button class="rbtn" id="crt" type="button" aria-pressed="false" title="Filtre écran cathodique"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 8h18M3 11h18M3 14h18M9 22h6"/></svg><span class="cap">CRT</span></button>
+  <button class="rbtn" id="b-son" type="button" data-volet="son" aria-pressed="false" title="Volume du son"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span class="cap">SON</span></button>
+  <button class="rbtn" id="b-aide" type="button" data-volet="touches" aria-pressed="false" title="Touches, manettes et licences"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.8h.01"/></svg><span class="cap">AIDE</span></button>
+  <div class="rspacer"></div>
+  <button class="rbtn" id="plein" type="button" title="Plein écran"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/></svg><span class="cap">PLEIN</span></button>
+</nav>
+<aside id="volet" hidden>
+  <button id="ferme" type="button" title="Fermer" aria-label="Fermer">×</button>
+  <section data-nom="programmes" hidden>
+    <h2>Programmes</h2>
+    <div id="programmes"></div>
   </section>
-  <aside>
-    <section id="aide" aria-live="polite"></section>
-    <section>
-      <h2>Disquettes et fichiers</h2>
-      <div class="lecteur" data-lecteur="0"></div>
-      <div class="lecteur" data-lecteur="1"></div>
-      <p><button id="ouvre" type="button">Ouvrir une cartouche ou une cassette</button></p>
-      <p class="note">Ou déposer un fichier sur la page : <b>.imd</b>, <b>.dsk</b>, <b>.rom</b>, <b>.wav</b>. Vos fichiers restent dans votre navigateur. Une disquette modifiée se perd si on ferme la page sans l'enregistrer.</p>
-    </section>
-    <section>
-      <h2>Imprimante</h2>
-      <pre id="papier" tabindex="0" aria-label="Papier de l'imprimante"></pre>
-      <p id="papier-vide" class="note">Rien d'imprimé pour l'instant.</p>
-      <p id="papier-boutons" hidden><button id="papier-enregistre" type="button">Enregistrer</button> <button id="papier-efface" type="button">Jeter la feuille</button></p>
-    </section>
-    <section>
-      <h2>Touches</h2>
-      <dl>
-        <dt>Lettres, chiffres, signes</dt><dd>comme sur votre clavier</dd>
-        <dt>Alt + lettre</dt><dd>Ctrl du Squale. Ctrl marche aussi, sauf Ctrl+N, Ctrl+T et Ctrl+W, que le navigateur garde pour lui</dd>
-        <dt>Pavé numérique, manette</dt><dd>manette 1 ; une seconde manette de jeu sert de manette 2</dd>
-        <dt>Clic sur l'écran</dt><dd>crayon optique</dd>
-      </dl>
-    </section>
-  </aside>
+  <section data-nom="disques" hidden>
+    <h2>Disquettes</h2>
+    <div class="lecteur" data-lecteur="0"></div>
+    <div class="lecteur" data-lecteur="1"></div>
+    <p>Vos fichiers restent dans votre navigateur. Une disquette modifiée se perd si on ferme la page sans l'enregistrer.</p>
+  </section>
+  <section data-nom="imprimante" hidden>
+    <h2>Imprimante</h2>
+    <pre id="papier" tabindex="0" aria-label="Papier de l'imprimante"></pre>
+    <p id="papier-vide">Rien d'imprimé pour l'instant.</p>
+    <p id="papier-boutons" hidden><button id="papier-enregistre" type="button">Enregistrer</button> <button id="papier-efface" type="button">Jeter la feuille</button></p>
+  </section>
+  <section data-nom="son" hidden>
+    <h2>Son</h2>
+    <label>Volume <input id="volume" type="range" min="0" max="100" value="60"></label>
+  </section>
+  <section data-nom="touches" hidden>
+    <h2>Touches</h2>
+    <dl>
+      <dt>Lettres, chiffres, signes</dt><dd>comme sur votre clavier</dd>
+      <dt>Alt + lettre</dt><dd>Ctrl du Squale. Ctrl marche aussi, sauf Ctrl+N, Ctrl+T et Ctrl+W, que le navigateur garde pour lui</dd>
+      <dt>Pavé numérique, manette</dt><dd>manette 1 ; une seconde manette de jeu sert de manette 2</dd>
+      <dt>Clic sur l'écran</dt><dd>crayon optique</dd>
+      <dt>Fichier déposé sur la page</dt><dd>.imd, .dsk, .rom ou .wav</dd>
+    </dl>
+    <h2>Licences</h2>
+    <p>Phosquale, SQLMON, SQLDOS et Invasion : EUPL 1.2, <a href="https://github.com/benedictemarty/Phosquale">sources et versions PC</a>. Dynastar, Dynasoft Pascal et DynaForm : Allan G. Jost, 1982, <a href="http://www.flexusergroup.com/flexusergroup/fug7.htm">domaine public</a>. Moniteur et caractères libres : aucune ROM d'origine n'est utilisée. Le modem et la carte Wi-Fi ne sont que dans les versions PC.</p>
+  </section>
+</aside>
+<main id="scene">
+  <h1>Phosquale <small>— Squale d'Apollo 7 · WebAssembly</small></h1>
+  <div id="cadre">
+    <canvas id="ecran" width="256" height="256" tabindex="0" aria-label="Écran du Squale"></canvas>
+    <div class="trames" aria-hidden="true"></div>
+    <div class="depose" aria-hidden="true">Déposer un fichier .imd, .dsk, .rom ou .wav</div>
+    <button id="depart" type="button" disabled>Chargement…</button>
+    <div id="clavier" role="group" aria-label="Clavier à l'écran" hidden></div>
+  </div>
+  <p id="message" role="status"></p>
+  <div id="voyants"><span id="voyant0"><i></i>LECTEUR 0</span><span id="voyant1"><i></i>LECTEUR 1</span></div>
+  <section id="aide" aria-live="polite"></section>
 </main>
-<footer>
-  <p>Phosquale, SQLMON, SQLDOS et Invasion : licence EUPL 1.2, <a href="https://github.com/benedictemarty/Phosquale">sources et versions PC</a>. Dynastar, Dynasoft Pascal et DynaForm : Allan G. Jost, 1982, <a href="http://www.flexusergroup.com/flexusergroup/fug7.htm">domaine public</a>. Moniteur et caractères libres : aucune ROM d'origine n'est utilisée. Le modem et la carte Wi-Fi ne sont que dans les versions PC.</p>
-</footer>
 <input id="fichier" type="file" hidden>
 <script src="coeur.js"></script>
 <script src="page.js"></script>

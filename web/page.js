@@ -11,7 +11,7 @@ let M, F, duree = 20, marche = false, pause = false, retard = 0, avant = 0, imag
 const PROGRAMMES = {
   invasion: { nom: 'Invasion', cartouche: 'invasion.rom', aide: ['<b>←</b> <b>→</b> déplacent, <b>espace</b> tire.', '<b>1</b> ou <b>2</b> : nombre de joueurs. <b>R</b> : réglages. <b>Échap</b> : retour.', 'La manette et le pavé numérique marchent aussi.'] },
   sqldos: { nom: 'SQLDOS', disques: ['sqldos.imd', 'vierge.imd'], aide: ['À la date, taper <b>Entrée</b>.', '<code>CAT</code> liste la disquette, <code>LIST LISEZMOI</code> montre l\'aide.', 'Le lecteur 1 a une disquette vide, prête à servir : <code>CAT 1</code>.'] },
-  atelier: { nom: 'Atelier', disques: ['atelier.imd'], aide: ['À la date, taper <b>Entrée</b>, puis <code>LIST ATELIER</code>.', 'Écrire : <code>DS ESSAI.TXT</code>, attendre la règle <code>!----!</code>. <b>Alt+N</b> puis <b>X</b> enregistre et quitte.', 'Programmer : <code>PASCAL BONJOUR.TXT BONJOUR</code>, puis <code>RUN BONJOUR</code>.', 'Imprimer : <code>DF LETTRE.TXT</code>. La feuille sort plus bas.'] },
+  atelier: { nom: 'Atelier', disques: ['atelier.imd'], aide: ['À la date, taper <b>Entrée</b>, puis <code>LIST ATELIER</code>.', 'Écrire : <code>DS ESSAI.TXT</code>, attendre la règle <code>!----!</code>. <b>Alt+N</b> puis <b>X</b> enregistre et quitte.', 'Programmer : <code>PASCAL BONJOUR.TXT BONJOUR</code>, puis <code>RUN BONJOUR</code>.', 'Imprimer : <code>DF LETTRE.TXT</code>. La feuille est dans <b>PAPIER</b>, à gauche.'] },
   dynastar: { fiche: 'dynastar.imd', nom: 'Dynastar', aide: ['À la date, taper <b>Entrée</b>, puis <code>LIST DYNASTAR</code> pour l\'aide.', '<code>DS LETTRE.TXT</code> ouvre un texte ; attendre la règle <code>!----!</code>.', '<b>Alt+N</b> puis <b>X</b> enregistre et quitte.'] },
   moniteur: { nom: 'Moniteur', aide: ['SQLMON, le moniteur libre, attend une lettre : <b>M</b>C000 montre la mémoire (Échap en sort), <b>D</b> démarre la disquette, <b>E</b> charge et lance une cassette, <b>R</b> redémarre.', 'Pour vos propres cartouches, disquettes et cassettes.'] }
 };
@@ -55,15 +55,28 @@ function choisi(cle) {
   actuel = cle;
   for (const b of $('programmes').children) b.setAttribute('aria-pressed', b.dataset.cle === cle);
   const p = PROGRAMMES[cle] || { nom: 'Votre fichier', aide: ['Une disquette dans le lecteur 0 ou une cartouche démarre seule.', 'Cassette : <b>E</b> à l\'invite <code>*</code> du moniteur.'] };
-  $('aide').innerHTML = '<h2>' + p.nom + '</h2><ul>' + p.aide.map(l => '<li>' + l + '</li>').join('') + '</ul>';     /* textes d'ici seulement */
+  $('aide').innerHTML = '<h2>' + p.nom + '</h2>' + p.aide.map(l => '<p>' + l + '</p>').join('');     /* textes d'ici seulement */
+  if (!choixClavier) montreClavier(cle !== 'invasion' || petit());          /* le vaisseau est en bas de l'écran */
   lecteurs();
+}
+
+/* ---------- volet et clavier : boutons de la barre ---------- */
+let choixClavier = false;
+const petit = () => matchMedia('(max-width: 720px)').matches;
+function montreClavier(v) { $('clavier').hidden = !v; $('montre-clavier').setAttribute('aria-pressed', v); }
+function volet(nom) {
+  $('volet').hidden = !nom;
+  for (const s of document.querySelectorAll('#volet section')) s.hidden = s.dataset.nom !== nom;
+  for (const b of document.querySelectorAll('[data-volet]')) b.setAttribute('aria-pressed', b.dataset.volet === nom);
+  if (nom === 'imprimante') $('b-papier').classList.remove('badge');
+  if (!nom) ecran.focus();
 }
 
 function relance() { file.length = 0; tenues.clear(); essais = 0; attente = 0; M._web_mods(0); for (let t = 0; t < 128; t++) M._web_touche(t, 0); M._web_relance(); }
 
 /* ---------- fichiers de l'utilisateur ---------- */
 let vers = -1;
-function demande(lecteur) { vers = lecteur; const f = $('fichier'); f.accept = lecteur < 0 ? '.rom,.bin,.wav' : '.imd,.dsk'; f.value = ''; f.click(); }
+function demande(lecteur) { vers = lecteur; const f = $('fichier'); f.accept = lecteur < 0 ? '.imd,.dsk,.rom,.bin,.wav' : '.imd,.dsk'; f.value = ''; f.click(); }
 
 function ouvre(nom, octets, lecteur) {
   const disque = /\.(imd|dsk)$/i.test(nom);
@@ -111,6 +124,8 @@ function lecteurs(suivi) {
       enregistre(noms[l].replace(/\.\w+$/, '') + '.imd', F.readFile(p)); F.unlink(p); lecteurs();
     }), bouton('Éjecter', () => { if (!perte('ejecte' + l, [l])) { appel('web_disquette', 'number', ['number', 'string'], [l, '']); lecteurs(); ecran.focus(); } }));
     boite.replaceChildren(titre, rang);
+    $('voyant' + l).className = ['', 'plein', 'modifie'][etat]; $('voyant' + l).title = titre.textContent;
+    $('b-disques').classList.toggle('badge', [0, 1].some(i => M._web_etat(i) === 2));
   }
 }
 
@@ -119,6 +134,7 @@ function papier() {
   try { n = F.stat('/papier.txt').size; } catch { return; }
   if (n === feuille) return;
   feuille = n;
+  $('b-papier').classList.toggle('badge', !!n && $('b-papier').getAttribute('aria-pressed') !== 'true');
   const p = $('papier'), t = F.readFile('/papier.txt', { encoding: 'binary' });
   p.textContent = Array.from(t.subarray(Math.max(0, t.length - 100000)), c => c === 12 ? '\n' : String.fromCharCode(c)).join('').replace(/\n{4,}/g, '\n\n\n');
   p.scrollTop = p.scrollHeight;
@@ -187,6 +203,7 @@ document.addEventListener('keydown', e => {
   if (!k) return;
   e.preventDefault();
   if (e.repeat) return;
+  if (!choixClavier && !petit()) montreClavier(false);      /* un vrai clavier sert : ne pas cacher la ligne tapée */
   enfonce(e.code, k.t, k.m); decolle();
 });
 document.addEventListener('keyup', e => {
@@ -305,7 +322,13 @@ $('plein').onclick = async () => {
   try { await $('cadre').requestFullscreen(); if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(); } catch { dit('Plein écran refusé par le navigateur.', true); }
   ecran.focus();
 };
-$('montre-clavier').onclick = e => { const v = $('clavier').hidden; $('clavier').hidden = !v; e.currentTarget.setAttribute('aria-pressed', v); };
+$('montre-clavier').onclick = () => { choixClavier = true; montreClavier($('clavier').hidden); ecran.focus(); };
+for (const b of document.querySelectorAll('[data-volet]')) b.onclick = () => volet(b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.volet);
+$('ferme').onclick = () => volet('');
+function crt(v) { $('cadre').classList.toggle('crt', v); $('crt').setAttribute('aria-pressed', v); }
+$('crt').onclick = () => { const v = !$('cadre').classList.contains('crt'); crt(v); try { localStorage.setItem('phosquale_crt', v ? '1' : '0'); } catch { /* stockage refusé */ } ecran.focus(); };
+try { crt(localStorage.getItem('phosquale_crt') === '1'); } catch { /* stockage refusé */ }
+$('retour').hidden = !location.pathname.startsWith('/squale/');            /* sur Prophet : retour au catalogue */
 $('ouvre').onclick = () => demande(-1);
 $('fichier').onchange = async e => { const f = e.target.files[0]; if (f && M) ouvre(f.name, new Uint8Array(await f.arrayBuffer()), vers); };
 $('papier-enregistre').onclick = () => enregistre('impression.txt', F.readFile('/papier.txt'), 'text/plain');
@@ -327,7 +350,7 @@ document.addEventListener('visibilitychange', () => { if (son && !pause) documen
     const presents = await (await fetch('supports/liste.json')).json();
     for (const [cle, p] of Object.entries(PROGRAMMES)) {
       if (p.fiche || ![p.cartouche, ...(p.disques || [])].every(n => !n || presents.includes(n))) continue;
-      const b = bouton(p.nom, async () => { await lance(cle); if (actuel === cle) demarre(); });
+      const b = bouton(p.nom, async () => { await lance(cle); if (actuel === cle) { volet(''); demarre(); } });
       b.dataset.cle = cle; $('programmes').append(b);
     }
     faitClavier();

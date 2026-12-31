@@ -53,7 +53,9 @@ const serveur = http.createServer((q, r) => {
 
   /* SQLDOS : chiffres et signes, disquette du lecteur 1 enregistrée */
   const tape = async (p, texte, n) => { await p.keyboard.type(texte); await avance(p, texte.length * 8 + 40); await avance(p, n); };
+  const volet = async (p, b) => { if (await p.getAttribute(b, 'aria-pressed') !== 'true') await p.click(b); };
   const recupere = async (p, l, nom) => {
+    await volet(p, '#b-disques');
     const [d] = await Promise.all([p.waitForEvent('download'), p.click('.lecteur[data-lecteur="' + l + '"] button:nth-child(2)')]);
     await d.saveAs(path.join(T, nom)); return path.join(T, nom);
   };
@@ -65,7 +67,7 @@ const serveur = http.createServer((q, r) => {
   verifie((await p.textContent('.lecteur[data-lecteur="1"]')).includes('modifiée'), 'disquette modifiée non signalée');
   verifie(extrait(await recupere(p, 1, 'note.imd'), 'NOTE.TXT') === 'Chiffres 12345 (a+b)*c="ok" ; <fin>?', 'texte tapé : ' + extrait(path.join(T, 'note.imd'), 'NOTE.TXT'));
   /* clavier à l'écran : CAT, puis une disquette déposée par l'utilisateur */
-  await p.click('#montre-clavier');
+  verifie(!await p.isVisible('#clavier'), 'le clavier à l\'écran cache ce qu\'on tape'); await p.click('#montre-clavier');
   for (const t of ['C', 'A', 'T', 'Espace', '1', 'Ret']) { await p.locator('#clavier button', { hasText: new RegExp(t.length > 1 ? t : '^\\S?\\s*' + t + '$') }).first().click(); await avance(p, 12); }
   await avance(p, 500);
   await p.screenshot({ path: path.join(T, 'sqldos.png'), fullPage: true });
@@ -92,9 +94,31 @@ const serveur = http.createServer((q, r) => {
   const p = await ouvre('?media=/supports/sqldos.imd', { viewport: { width: 390, height: 800 } }); await avance(p, 900);
   verifie((await p.textContent('.lecteur[data-lecteur="0"]')).includes('sqldos.imd'), '?media= : disquette absente');
   verifie(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'la page déborde sur un téléphone');
-  await p.click('#montre-clavier'); await p.screenshot({ path: path.join(T, 'telephone.png'), fullPage: true });
+  verifie(await p.isVisible('#clavier'), 'clavier absent sur un téléphone');
+  const d = await p.locator('#depart').boundingBox(), l = await p.locator('#clavier').boundingBox(); verifie(d.y + d.height < l.y, 'Démarrer sur le clavier');
+  verifie(await p.evaluate(() => document.getElementById('clavier').getBoundingClientRect().top >= document.getElementById('ecran').getBoundingClientRect().bottom), 'clavier sur l\'écran d\'un téléphone');
+  await p.screenshot({ path: path.join(T, 'telephone.png'), fullPage: true });
   };
-  await Promise.all([seanceSqldos(), seanceAtelier(), telephone()]);
+  /* même allure que Phosphoric et Phosphoneo : barre à gauche, clavier posé sur l'écran, volet, filtre CRT */
+  const allure = async () => {
+  const p = await ouvre('?p=invasion', { viewport: { width: 1280, height: 720 } }); await avance(p, 700);
+  const boite = q => p.locator(q).boundingBox();
+  const r = await boite('#rail'), e = await boite('#ecran');
+  verifie(r.x === 0 && r.width === 72 && e.x > 72 && e.y + e.height < 720 && Math.abs(e.width / e.height - 4 / 3) < 0.01, 'barre ou écran mal placés');
+  verifie(!await p.isVisible('#clavier') && !await p.isVisible('#volet') && !await p.isVisible('#retour'), 'Invasion : clavier, volet ou retour montré');
+  await p.click('#montre-clavier'); const c = await boite('#clavier');
+  verifie(c.y > e.y && c.y + c.height <= e.y + e.height + 1, 'clavier pas posé sur l\'écran');
+  await p.click('#crt'); verifie(await p.evaluate(() => document.getElementById('cadre').classList.contains('crt')), 'filtre CRT');
+  for (const n of ['programmes', 'disques', 'papier', 'son', 'aide']) { await p.click('#b-' + n); verifie(await p.locator('#volet section:visible').count() === 1, 'volet ' + n); }
+  const v = await boite('#volet'), k = await boite('#cadre'); verifie(v.x + v.width <= k.x, 'le volet couvre l\'écran');
+  await p.click('#b-programmes'); await p.screenshot({ path: path.join(T, 'allure.png') });
+  await p.click('#programmes [data-cle="sqldos"]'); await p.waitForFunction(() => window.phosquale.etat().actuel === 'sqldos');
+  verifie(!await p.isVisible('#volet') && !await p.isVisible('#depart'), 'choisir un programme doit fermer le volet et démarrer');
+  await avance(p, 900); await p.screenshot({ path: path.join(T, 'allure2.png') });
+  await p.click('#montre-clavier'); await p.click('#montre-clavier'); await p.keyboard.press('A'); verifie(await p.isVisible('#clavier'), 'clavier demandé, puis caché en tapant');
+  await p.close();
+  };
+  await Promise.all([seanceSqldos(), seanceAtelier(), telephone(), allure()]);
   await nav.close(); serveur.close();
   console.log(rates ? 'web : ' + rates + ' échec(s)' : 'web : OK');
   process.exit(rates ? 1 : 0);
