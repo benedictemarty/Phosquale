@@ -271,6 +271,7 @@ for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) ec
 let son = null, noeud = null, gain = null;
 async function ouvreSon() {
   if (son) { son.resume(); return; }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* iPhone : sans cela, l'interrupteur silencieux coupe le son */ }
   try {
     son = new AudioContext({ sampleRate: 44100 });
     await son.audioWorklet.addModule('son.js');
@@ -278,6 +279,8 @@ async function ouvreSon() {
     gain = son.createGain(); volume(); noeud.connect(gain).connect(son.destination);
   } catch { noeud = null; dit('Son indisponible dans ce navigateur.', true); }
 }
+/* Safari coupe le son après un appel ou un passage par une autre application : le geste suivant le relance */
+for (const t of ['pointerup', 'keydown']) addEventListener(t, () => { if (son && !pause && son.state !== 'running') son.resume().catch(() => {}); });
 function volume() { if (gain) gain.gain.value = ($('volume').value / 100) ** 1.5; }
 
 /* ---------- marche ---------- */
@@ -318,7 +321,10 @@ $('relance').onclick = () => { if (!M) return; relance(); if (pause) enPause(fal
 $('pause').onclick = () => { if (marche) enPause(!pause); };
 $('volume').oninput = volume;
 $('volume').onchange = () => ecran.focus();
+function grand(v) { $('cadre').classList.toggle('grand', v); $('reduit').hidden = !v; ecran.focus(); }
+$('reduit').onclick = () => grand(false);
 $('plein').onclick = async () => {
+  if (!$('cadre').requestFullscreen) { grand(true); return; }
   try { await $('cadre').requestFullscreen(); if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(); } catch { dit('Plein écran refusé par le navigateur.', true); }
   ecran.focus();
 };
@@ -364,6 +370,6 @@ document.addEventListener('visibilitychange', () => { if (son && !pause) documen
     $('depart').textContent = 'Démarrer'; $('depart').disabled = false; $('depart').focus();
     requestAnimationFrame(t => { avant = t; boucle(t); });
   } catch (e) { $('depart').textContent = 'Démarrage impossible'; dit(e.message, true); }
-  window.phosquale = { M, avance(n) { while (n-- > 0) image(); montre(); papier(); lecteurs(true); }, pause: enPause, etat: () => ({ images, actuel, duree }) };     /* pour les essais */
+  window.phosquale = { M, avance(n) { while (n-- > 0) image(); montre(); papier(); lecteurs(true); }, pause: enPause, etat: () => ({ images, actuel, duree, son: son && son.state }) };     /* pour les essais */
 })();
 })();

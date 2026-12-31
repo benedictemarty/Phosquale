@@ -319,6 +319,7 @@ run-web: web
 	python3 -m http.server 8090 --bind 127.0.0.1 --directory $(WEB)
 test-web: web phosquale
 	NODE_PATH=$${NODE_PATH:-$$(npm root -g)} node tests/test_web.js $(WEB) ./phosquale build/dos/disque $(B)/essai_web
+	@if command -v xvfb-run >/dev/null; then GDK_BACKEND=x11 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a -s '-screen 0 1400x900x24' python3 tests/test_web_webkit.py $(WEB) $(B)/essai_web; else echo 'webkit : non essayé, il manque xvfb-run'; fi
 # disquette atelier : Dynastar, Dynasoft Pascal 1.5 et DynaForm, pour le catalogue ; il faut roms/dynastar et roms/pascal
 A := $D/squale/atelier-squale
 $(B)/seance: $(B)/tests/seance.o $(COREO)

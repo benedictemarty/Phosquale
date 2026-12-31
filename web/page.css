@@ -7,7 +7,7 @@ html, body { height: 100%; }
 body {
   margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #16162a 0%, var(--bg) 60%);
   color: var(--ink); font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
-  display: flex; min-height: 100vh;
+  display: flex; min-height: 100vh; min-height: 100dvh;
 }
 a { color: var(--accent); }
 
@@ -17,12 +17,12 @@ a { color: var(--accent); }
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   border-right: 1px solid var(--line);
   display: flex; flex-direction: column; align-items: center; gap: 10px;
-  padding: 14px 0; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  padding: 14px 0; position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto;
 }
 .rbtn { width: 48px; height: 48px; flex: 0 0 48px; border-radius: 12px; border: 1px solid var(--line);
   background: var(--panel); color: var(--ink); cursor: pointer; position: relative; text-decoration: none;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0;
-  font: inherit; transition: background .12s, border-color .12s, transform .05s; }
+  touch-action: manipulation; font: inherit; transition: background .12s, border-color .12s, transform .05s; }
 .rbtn:hover { border-color: #44446a; background: #1b1b2a; }
 .rbtn:active { transform: scale(.94); }
 .rbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -36,7 +36,7 @@ a { color: var(--accent); }
 .badge::after { content: ""; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--hot); }
 
 /* volet : programmes, disquettes, papier, son, aide */
-#volet { flex: 0 0 320px; width: 320px; height: 100vh; position: sticky; top: 0; overflow-y: auto; padding: 16px; z-index: 20;
+#volet { flex: 0 0 320px; width: 320px; height: 100vh; height: 100dvh; position: sticky; top: 0; overflow-y: auto; padding: 16px; z-index: 20;
   background: rgba(18,18,28,.94); border-right: 1px solid var(--line); font-size: 12.5px; line-height: 1.55; }
 #volet h2 { margin: 0 0 12px; font-size: 13px; letter-spacing: .05em; color: #c9c9d6; }
 #volet dl + h2 { margin-top: 18px; }
@@ -68,6 +68,11 @@ h1 small { color: var(--dim); font-weight: 400; font-size: inherit; }
 #ecran { display: block; width: min(760px, 100vw - 122px, (100vh - 200px) * 4 / 3); min-width: 200px; aspect-ratio: 4/3; image-rendering: pixelated; background: #000; border-radius: 5px; outline: none; touch-action: none; }
 #cadre:fullscreen { width: 100vw; height: 100vh; padding: 0; border: 0; border-radius: 0; display: flex; align-items: center; justify-content: center; }
 #cadre:fullscreen #ecran { width: min(100vw, 133.333vh); border-radius: 0; }
+/* iPhone : pas de plein écran pour une page ; le cadre couvre la fenêtre */
+#cadre.grand { position: fixed; inset: 0; z-index: 30; padding: 0; border: 0; border-radius: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#cadre.grand #ecran { width: min(100vw, 133.333vh); width: min(100vw, 133.333dvh); border-radius: 0; }
+#cadre.grand .trames { inset: 0; }
+#reduit { position: absolute; top: 10px; right: 10px; z-index: 31; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: rgba(18,18,28,.8); color: var(--ink); font: inherit; font-size: 20px; }
 #depart { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; z-index: 9; font: inherit; font-size: 14px; letter-spacing: .05em;
   padding: 14px 26px; border-radius: 12px; border: 1px solid var(--accent); background: rgba(10,10,18,.88); color: var(--accent); cursor: pointer; }
 #depart:hover { background: var(--accent); color: #06060a; }
