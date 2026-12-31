@@ -53,6 +53,20 @@ Disque ✔ : Z = 1 si l'opération réussit. Quatre unités logiques, décrites 
 la face 1. Après un démarrage manqué ou sur disquette, les unités 0 et 1 sont les deux premiers lecteurs et l'unité 2 la cartouche ; après un démarrage sur cartouche, l'unité 0 est la cartouche, 1 et 2 les lecteurs.
 La cartouche se lit par blocs de 256 octets : en piste 0, bloc = secteur / 2 ; ensuite, bloc = 10 x piste + secteur - 8. ✔ mesuré. La sélection renvoie C = 1 si la carte est absente.
 
+## Où la documentation et le 2R1 diffèrent
+
+La documentation technique décrit la V2R0. Le 2R1, observé dans Phosquale pour écrire `rom/SPEC.md`, fait autrement :
+
+| Sujet | Documentation | 2R1 observé |
+|---|---|---|
+| `$30` | non implantée | crayon optique |
+| `$36`, motif | après la lettre : delta X, puis delta Y | delta Y, puis delta X |
+| `$38`, boutons | 0 au repos, 128 enfoncé | 128 au repos, 0 enfoncé |
+| `$39`, durées N0 à N9 | dix durées, de la double croche à la ronde pointée | deux seulement : longue (N2, N4, N6, N8) et courte (N3, N5, N7, N9) ; N0 et N1 inutilisables |
+| cassette, octet qui suit les données | 0 : un autre enregistrement suit | 0 : fin ; toute autre valeur : un autre suit |
+
+On ne sait pas si la V2R0 se comportait comme sa documentation : elle n'a pas été essayée.
+
 ## Modem par le moniteur 2R1 ✔
 
 | Appel | Effet |

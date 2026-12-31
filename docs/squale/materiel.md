@@ -56,6 +56,48 @@ PIA y répondent ensemble (p=277075, p=277618).
   l'octet suivant attend le bit 7 de `$F04B`, effacé en lisant `$F04A`. SBASIC ajoute un octet nul après chaque fin de ligne.
 - Imprimante d'origine : Mannesmann Tally MT-80, compatible Epson FX-80 (p=276063, p=276384).
 
+## Connecteurs
+
+D'après la [documentation technique](https://www.vieuxordis.com/musee/squale/Documentation_technique_du_Squale.html) de Didier Cugy, comparée au schéma `Squale.net` du dépôt Apollo_7_Squale :
+mêmes signaux partout, sauf la prise d'extension (voir plus bas). Rien n'a été mesuré sur une vraie machine. `*` : actif à 0 ; « -- » : non relié. Prises vues côté Squale.
+
+| Broche | Péritel, DB15 femelle | Imprimante, DB15 mâle | Manettes, 2 x DB9 mâle | Modem, DB9 femelle |
+|---|---|---|---|---|
+| 1 | bleu Péritel | -- | avant* | prise de ligne, sortie TTL |
+| 2 | vert Péritel | masse | arrière* | sonnerie, entrée TTL |
+| 3 | synchro TTL* | masse | gauche* | +5 V, 100 mA |
+| 4 | vert TTL | D8 | droite* | signal analogique, vers le transformateur de ligne |
+| 5 | intensité TTL | acquittement* | -- | masse analogique |
+| 6 | +12 V, 100 mA | validation* | bouton | -- |
+| 7 | commutation Péritel | -- | +5 V, 50 mA | -- |
+| 8 | son | -- | masse | masse |
+| 9 | synchro Péritel | D7 | -- | -- |
+| 10 | rouge Péritel | D6 | | |
+| 11 | bleu TTL | D5 | | |
+| 12 | rouge TTL | D4 | | |
+| 13 | +5 V, 100 mA | D3 | | |
+| 14 | masse | D2 | | |
+| 15 | masse | D1 | | |
+
+La documentation nomme la broche 2 du modem « indicateur de sortie » ; sur le schéma, c'est la sonnerie, vers IOA6 de l'AY.
+
+| Broche | Cassette, DIN 5 femelle | Crayon, DIN 5 femelle |
+|---|---|---|
+| 1 | sortie 50 mV crête à crête | +5 V, 50 mA |
+| 2 | masse | masse |
+| 3 | entrée | interrupteur |
+| 4 | sortie 1 V crête à crête | -- |
+| 5 | seconde entrée, d'après le schéma seul | signal du crayon |
+
+Extension SS30, DB25 mâle :
+
+| Broches | Signaux |
+|---|---|
+| 1 à 13 | +5 V, NMI*, A6, A4, A2, A0, **R/W**, CSS30*, D1, D3, D5, D7, masse |
+| 14 à 25 | +5 V, IRQ*, A5, A3, A1, **E**, RESET*, D0, D2, D4, D6, masse |
+
+**Désaccord non tranché** : la documentation met R/W en 7 et E en 19 ; le schéma, l'inverse. À mesurer avant de brancher une carte.
+
 ## Extensions annoncées par Apollo 7
 
 Fiches commerciales reproduites par Vieux Ordis (pages 6 à 8). Des annonces : seule la carte disquettes est attestée par un schéma.
@@ -65,7 +107,7 @@ Fiches commerciales reproduites par Vieux Ordis (pages 6 à 8). Des annonces : s
 | Boîtier d'extension | jusqu'à huit cartes (page 6) ou six (page 7), et l'alimentation de deux lecteurs de disquettes |
 | Carte disquettes | deux lecteurs de 13 cm, simple ou double densité ; livrée avec le système de disque et un BASIC compatible avec celui sur cassette |
 | Lecteur 13 cm double face | 320 Ko ; le simple face de 160 Ko est rayé |
-| Carte horloge | date et heure, sur batterie ; prévue par la fonction `$3A` du moniteur, adresse inconnue |
+| Carte horloge | date et heure, sur batterie ; prévue par la fonction `$3A` du moniteur, qui rend alors `JJ/MM/AA HH:MM:SS` au lieu de `JJ/MM/AA` ; adresse inconnue |
 | Carte RS 232 C | imprimante ou modem |
 | Carte entrée analogique | seize tensions ; ce sont les canaux 4 à 19 de la fonction `$38`, en `$F090` |
 | Carte IEEE 488 | appareils de mesure, table traçante |
