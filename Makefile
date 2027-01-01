@@ -9,7 +9,7 @@ ifdef SANITIZE
 override CFLAGS += -fsanitize=address,undefined -fno-sanitize-recover=all
 LDFLAGS += -fsanitize=address,undefined
 endif
-CORE := src/systeme.c src/machine.c src/bootrom.c src/cpu/m6809.c src/video/ef9365.c src/audio/ay8910.c src/io/pia6821.c src/io/keyboard.c src/io/acia6850.c src/storage/tape.c src/storage/disk.c src/storage/state.c src/io/net.c src/io/telecharge.c src/io/modem.c src/io/wifi.c src/io/picowifi/pont.c src/io/picowifi/at_modem.c src/io/printer.c src/io/png.c src/io/wd1770.c src/debug/disasm.c src/debug/debug.c src/config.c src/ui/menu.c build/moniteur.c build/charset.c
+CORE := src/systeme.c src/machine.c src/bootrom.c src/cpu/m6809.c src/video/ef9365.c src/audio/ay8910.c src/io/pia6821.c src/io/keyboard.c src/io/acia6850.c src/storage/tape.c src/storage/disk.c src/storage/state.c src/io/net.c src/io/telecharge.c src/io/modem.c src/io/wifi.c src/io/picowifi/pont.c src/io/picowifi/at_modem.c src/io/nano.c src/io/printer.c src/io/png.c src/io/wd1770.c src/debug/disasm.c src/debug/debug.c src/config.c src/ui/menu.c build/moniteur.c build/charset.c
 APP := src/main.c
 ifeq ($(SDL2),1)
 APP += src/frontend_sdl.c src/pads_sdl.c
@@ -19,7 +19,7 @@ SDLL := $(shell pkg-config --libs sdl2)
 endif
 COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
-TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_wifi test_telecharge test_rom_libre
+TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_wifi test_nano test_telecharge test_rom_libre
 
 .PHONY: serveur test-serveur dist-n web run-web test-web dist-atelier dist-dynastar dynastar test-dynastar exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom cartouches/serveur.rom supports

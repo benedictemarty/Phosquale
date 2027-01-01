@@ -38,6 +38,7 @@ bool config_load(config_t *c, const char *path)
         else if (!strcmp(l, "disquettes_protegees")) c->protect = yes;
         else if (!strcmp(l, "plein_ecran")) c->full = yes;
         else if (!strcmp(l, "wifi")) c->wifi = yes;
+        else if (!strcmp(l, "nano")) c->nano = yes;
         else if (!strcmp(l, "modem")) { if (strlen(v) < LINE_CAP && modem_address(v)) strcpy(c->modem, v); }
         else if (!strcmp(l, "imprimante")) { int n = printer_find(v); if (n >= 0) c->printer = n; }
         else if (!strcmp(l, "taille")) { int n = atoi(v); if (n >= 1 && n <= 6) c->scale = n; }
@@ -55,7 +56,7 @@ bool config_save(const config_t *c, const char *path)
     fprintf(f, "moniteur=%s\ncartouche=%s\ncassette=%s\ncassette_rapide=%s\n", c->rom, c->cart, c->tape, c->turbo ? "oui" : "non");
     fprintf(f, "disquette_1=%s\ndisquette_2=%s\ndisquettes_protegees=%s\n", c->disk[0], c->disk[1], c->protect ? "oui" : "non");
     fprintf(f, "volume=%d\ntaille=%d\nplein_ecran=%s\n", c->volume, c->scale, c->full ? "oui" : "non");
-    fprintf(f, "imprimante=%s\nmodem=%s\nwifi=%s\n", printer_ids[c->printer], c->modem, c->wifi ? "oui" : "non");
+    fprintf(f, "imprimante=%s\nmodem=%s\nwifi=%s\nnano=%s\n", printer_ids[c->printer], c->modem, c->wifi ? "oui" : "non", c->nano ? "oui" : "non");
     bool ok = !ferror(f);
     return !fclose(f) && ok;
 }

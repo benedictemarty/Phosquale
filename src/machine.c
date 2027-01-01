@@ -58,6 +58,12 @@ void squale_plug_wifi(squale_t *m, wifi_t *card)
     m->wifi = card;
 }
 
+void squale_plug_nano(squale_t *m, nano_t *card)
+{
+    nano_close(m->nano);
+    m->nano = card;
+}
+
 static void kbd_c2(void *ud, int port, bool level)           /* U75, CB2 : remise à zéro des compteurs */
 {
     squale_t *m = ud;
@@ -119,6 +125,7 @@ uint8_t squale_peek(const squale_t *m, uint16_t a)
     case 6: return ay_read(&m->ay);
     case 8: return !m->fdc_on ? 0xFF : a & 8 ? pia_peek(&m->fdc_pia, a & 3) : fdc_peek(&m->fdc, a & 3);
     case 10: return m->wifi ? wifi_peek(m->wifi, a & 3) : 0xFF;
+    case 11: return m->nano ? nano_peek(m->nano, a & 3) : 0xFF;
     default: return 0xFF;
     }
 }
@@ -132,6 +139,7 @@ static uint8_t bus_read(void *ud, uint16_t a)
     if ((a & 0xFFF0) == 0xF050) { m->polled = m->frames; return acia_read(&m->acia, a & 1); }
     if ((a & 0xFFF8) == 0xF080 && m->fdc_on) return fdc_read(&m->fdc, a & 3);
     if ((a & 0xFFF0) == 0xF0A0 && m->wifi) return wifi_read(m->wifi, a & 3);
+    if ((a & 0xFFF0) == 0xF0B0 && m->nano) return nano_read(m->nano, a & 3);
     return squale_peek(m, a);
 }
 
@@ -168,6 +176,9 @@ static void bus_write(void *ud, uint16_t a, uint8_t v)
     case 10:
         if (m->wifi) wifi_write(m->wifi, a & 3, v);
         break;
+    case 11:
+        if (m->nano) nano_write(m->nano, a & 3, v);
+        break;
     default: break;
     }
 }
@@ -197,6 +208,7 @@ void squale_free(squale_t *m)
     squale_plug_printer(m, NULL);
     squale_plug_modem(m, NULL);
     squale_plug_wifi(m, NULL);
+    squale_plug_nano(m, NULL);
     m->rec = (tape_rec_t){0};
 }
 
@@ -218,6 +230,7 @@ void squale_reset(squale_t *m)
     m->acia.dcd = true;
     acia_reset(&m->acia);
     if (m->wifi) wifi_reset(m->wifi);
+    if (m->nano) nano_reset(m->nano);
     squale_inputs(m);
     m->frame_pos = 0;
     m6809_reset(&m->cpu);
@@ -349,6 +362,7 @@ int squale_step(squale_t *m)
     if (m->ack && (m->ack -= m->ack < (uint32_t)n ? m->ack : (uint32_t)n) == 0) pia_c1(&m->cart_pia, 1);
     tape(m, (uint32_t)n);
     if (m->wifi) wifi_run(m->wifi, (uint32_t)n);
+    if (m->nano) nano_run(m->nano, (uint32_t)n);
     sound(m, (uint32_t)n);
     m->frame_pos += (uint32_t)n;
     return n;

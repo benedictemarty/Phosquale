@@ -7,6 +7,7 @@
 #include "ef9365.h"
 #include "m6809.h"
 #include "modem.h"
+#include "nano.h"
 #include "pia6821.h"
 #include "printer.h"
 #include "tape.h"
@@ -14,7 +15,7 @@
 #include "wifi.h"
 #include <stddef.h>
 
-#define PHOSQUALE_VERSION "0.48.0"
+#define PHOSQUALE_VERSION "0.49.0"
 #define CPU_HZ 875000u                     /* quartz de 14 MHz / 4 sur EXTAL, divisé par 4 dans le 6809 */
 #define FRAME_CYCLES (EF_LINE * EF_LINES / 2)
 #define AUDIO_RATE 44100
@@ -44,6 +45,7 @@ typedef struct {
     uint16_t cart_addr;                    /* compteurs U73 et U74 */
     modem_t *modem;                        /* NULL : prise téléphonique vide */
     wifi_t *wifi;                          /* carte Wi-Fi en F0A0 ; NULL : absente */
+    nano_t *nano;                          /* coupleur Nano-Réseau en F0B0 ; NULL : absent */
     printer_t *printer;                    /* NULL : rien sur la prise ; un programme qui imprime attend alors sans fin */
     uint32_t ack;                          /* cycles avant l'acquittement de l'octet en cours */
     uint8_t key[8];                        /* colonnes PB, bits PA ; 1 = touche enfoncée */
@@ -72,6 +74,7 @@ bool squale_eject(squale_t *m, int drive);                 /* écrit la disquett
 void squale_plug_printer(squale_t *m, printer_t *p);       /* remplace la précédente ; NULL : débranche */
 void squale_plug_modem(squale_t *m, modem_t *line);        /* de même */
 void squale_plug_wifi(squale_t *m, wifi_t *card);
+void squale_plug_nano(squale_t *m, nano_t *card);
 void squale_remove_cart(squale_t *m);
 void squale_remove_tape(squale_t *m);
 void squale_rewind(squale_t *m);
