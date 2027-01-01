@@ -64,18 +64,6 @@ void squale_plug_nano(squale_t *m, nano_t *card)
     m->nano = card;
 }
 
-void squale_plug_nano_poste(squale_t *m, poste_t *p)
-{
-    poste_ferme(m->nano_poste);
-    m->nano_poste = p;
-}
-
-void squale_plug_nanofid(squale_t *m, nanofid_t *card)
-{
-    nanofid_close(m->nanofid);
-    m->nanofid = card;
-}
-
 static void kbd_c2(void *ud, int port, bool level)           /* U75, CB2 : remise à zéro des compteurs */
 {
     squale_t *m = ud;
@@ -138,8 +126,7 @@ uint8_t squale_peek(const squale_t *m, uint16_t a)
     case 8: return !m->fdc_on ? 0xFF : a & 8 ? pia_peek(&m->fdc_pia, a & 3) : fdc_peek(&m->fdc, a & 3);
     case 10: return m->wifi ? wifi_peek(m->wifi, a & 3) : 0xFF;
     case 11:
-        if (m->nanofid) return nanofid_peek(m->nanofid, a & 7);
-        return m->nano ? nano_peek(m->nano, a & 3) : 0xFF;
+        return m->nano ? nano_peek(m->nano, a & 7) : 0xFF;
     default: return 0xFF;
     }
 }
@@ -153,8 +140,7 @@ static uint8_t bus_read(void *ud, uint16_t a)
     if ((a & 0xFFF0) == 0xF050) { m->polled = m->frames; return acia_read(&m->acia, a & 1); }
     if ((a & 0xFFF8) == 0xF080 && m->fdc_on) return fdc_read(&m->fdc, a & 3);
     if ((a & 0xFFF0) == 0xF0A0 && m->wifi) return wifi_read(m->wifi, a & 3);
-    if ((a & 0xFFF0) == 0xF0B0 && m->nanofid) return nanofid_read(m->nanofid, a & 7);
-    if ((a & 0xFFF0) == 0xF0B0 && m->nano) return nano_read(m->nano, a & 3);
+    if ((a & 0xFFF0) == 0xF0B0 && m->nano) return nano_read(m->nano, a & 7);
     return squale_peek(m, a);
 }
 
@@ -192,8 +178,7 @@ static void bus_write(void *ud, uint16_t a, uint8_t v)
         if (m->wifi) wifi_write(m->wifi, a & 3, v);
         break;
     case 11:
-        if (m->nanofid) nanofid_write(m->nanofid, a & 7, v);
-        else if (m->nano) nano_write(m->nano, a & 3, v);
+        if (m->nano) nano_write(m->nano, a & 7, v);
         break;
     default: break;
     }
@@ -224,9 +209,7 @@ void squale_free(squale_t *m)
     squale_plug_printer(m, NULL);
     squale_plug_modem(m, NULL);
     squale_plug_wifi(m, NULL);
-    squale_plug_nano_poste(m, NULL);
     squale_plug_nano(m, NULL);
-    squale_plug_nanofid(m, NULL);
     m->rec = (tape_rec_t){0};
 }
 
@@ -249,7 +232,6 @@ void squale_reset(squale_t *m)
     acia_reset(&m->acia);
     if (m->wifi) wifi_reset(m->wifi);
     if (m->nano) nano_reset(m->nano);
-    if (m->nanofid) nanofid_reset(m->nanofid);
     squale_inputs(m);
     m->frame_pos = 0;
     m6809_reset(&m->cpu);
@@ -382,8 +364,6 @@ int squale_step(squale_t *m)
     tape(m, (uint32_t)n);
     if (m->wifi) wifi_run(m->wifi, (uint32_t)n);
     if (m->nano) nano_run(m->nano, (uint32_t)n);
-    if (m->nano_poste) poste_tourne(m->nano_poste);
-    if (m->nanofid) nanofid_run(m->nanofid, (uint32_t)n);
     sound(m, (uint32_t)n);
     m->frame_pos += (uint32_t)n;
     return n;

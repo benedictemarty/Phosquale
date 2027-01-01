@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Coupleur fidèle relié à un bus distant (mode fidèle, F7) : le Squale, via son
- * coupleur nanofid relié par TCP à un répéteur (busmaitre), émet une trame qui
+/* Coupleur Nano-Réseau relié à un bus distant : le Squale, via son
+ * coupleur relié par TCP à un répéteur (busmaitre), émet une trame qui
  * atteint une autre station sur le même bus. E/S du Squale par le décodage $F0B0. */
 #include "squale.h"
 #include "check.h"
@@ -18,16 +18,16 @@ int main(void)
 {
     busmaitre_t *bus = busmaitre_ouvre(0);
     CHECK(bus != NULL);
-    if (!bus) { printf("coupleur fidèle sur bus TCP : ÉCHEC\n"); return 1; }
+    if (!bus) { printf("coupleur Nano-Réseau sur bus TCP : ÉCHEC\n"); return 1; }
     uint16_t port = busmaitre_port(bus);
 
-    /* Le Squale : coupleur fidèle station 3, relié au répéteur distant. */
+    /* Le Squale : coupleur station 3, relié au répéteur distant. */
     m = calloc(1, sizeof *m);
     if (!m) return 1;
     squale_init(m);
-    squale_plug_nanofid(m, nanofid_open(3));
-    CHECK(m->nanofid != NULL);
-    CHECK(nanofid_relie(m->nanofid, "127.0.0.1", port));
+    squale_plug_nano(m, nano_open(3));
+    CHECK(m->nano != NULL);
+    CHECK(nano_relie(m->nano, "127.0.0.1", port));
 
     /* Une autre station (poste 5) sur le même bus. */
     mc6854_t *B = mc6854_cree();
@@ -35,7 +35,7 @@ int main(void)
     busposte_t *pb = busposte_ouvre(B, "127.0.0.1", port);
     CHECK(pb != NULL);
 
-    for (int i = 0; i < 20; i++) { busmaitre_tourne(bus); nanofid_run(m->nanofid, 0); busposte_tourne(pb); usleep(1000); }
+    for (int i = 0; i < 20; i++) { busmaitre_tourne(bus); nano_run(m->nano, 0); busposte_tourne(pb); usleep(1000); }
 
     /* Le 6809 (simulé) écrit une trame dst=5 dans les registres Tx du coupleur. */
     uint8_t buf[NRP_TRAME_MAX];
@@ -45,7 +45,7 @@ int main(void)
     ecrit(0xF0B3, buf[f - 1]);
 
     for (int i = 0; i < 2000 && !(mc6854_lit(B, 0) & SR1_RDA); i++) {
-        busmaitre_tourne(bus); nanofid_run(m->nanofid, 0); busposte_tourne(pb); usleep(1000);
+        busmaitre_tourne(bus); nano_run(m->nano, 0); busposte_tourne(pb); usleep(1000);
     }
 
     CHECK(mc6854_lit(B, 0) & SR1_RDA);
@@ -60,5 +60,5 @@ int main(void)
     mc6854_libere(B);
     squale_free(m); free(m);         /* squale_free ferme le coupleur (et sa liaison) */
     busmaitre_ferme(bus);
-    return done("coupleur Nano-Réseau fidèle sur bus TCP");
+    return done("coupleur Nano-Réseau sur bus TCP");
 }

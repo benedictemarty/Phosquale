@@ -1,92 +1,98 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Coupleur Nano-Réseau vu du bus du Squale. Voir nano.h et README.md.
- * Code autonome et portable : aucune dépendance hors C11. Deux files d'octets entre le poste et le maître :
- *   rx  maître -> poste, lue par le Squale dans NR_DONNEE ;
- *   tx  poste -> maître, écrite par le Squale dans NR_DONNEE.
- * Les indices montent sans fin ; la différence tête - queue donne le nombre d'octets en attente, tant
- * qu'il ne dépasse pas la capacité. */
 #include "nano.h"
+#include "bus.h"
+#include "busnet.h"
+#include "mc6854.h"
+#include "tete.h"
 #include <stdlib.h>
 
-enum { VERS_POSTE = 4096, DU_POSTE = 1024 };     /* tailles des deux files (puissances de deux) */
-
 struct nano {
-    uint8_t rx[VERS_POSTE];                /* maître -> poste */
-    uint8_t tx[DU_POSTE];                  /* poste -> maître */
-    size_t rx_h, rx_t, tx_h, tx_t;         /* tête (écriture) et queue (lecture) de chaque file */
-    bool connecte, maitre;
-    uint8_t station;                       /* 0 = maître, 1 à 31 = postes */
+    uint8_t station;
+    mc6854_t *adlc;       /* contrôleur vu du bus du Squale */
+    bus_t *bus;           /* médium RS-485 partagé (interne à cet émulateur) */
+    tete_t *tete;         /* tête de réseau locale optionnelle */
+    busposte_t *poste;    /* lien vers un bus distant (nanobus) ; NULL : bus interne */
 };
 
-static size_t rx_count(const nano_t *n) { return n->rx_h - n->rx_t; }
-static size_t tx_count(const nano_t *n) { return n->tx_h - n->tx_t; }
-
-static uint8_t etat(const nano_t *n)
+nano_t *nano_open(uint8_t station)
 {
-    uint8_t e = 0;
-    if (rx_count(n)) e |= N_RECU;
-    if (tx_count(n) < DU_POSTE) e |= N_LIBRE;
-    if (n->connecte) e |= N_CONNECTE;
-    if (n->maitre) e |= N_MAITRE;
-    return e;
+    nano_t *c = calloc(1, sizeof *c);
+    if (!c) return NULL;
+    c->station = station;
+    c->bus = bus_cree(1u);
+    c->adlc = mc6854_cree();
+    if (!c->bus || !c->adlc) { nano_close(c); return NULL; }
+    mc6854_adresse(c->adlc, station);
+    bus_attache(c->bus, c->adlc);
+    return c;
 }
 
-nano_t *nano_open(void) { return calloc(1, sizeof(nano_t)); }
-
-void nano_close(nano_t *n) { free(n); }
-
-void nano_reset(nano_t *n)
+void nano_close(nano_t *c)
 {
-    if (!n) return;
-    n->rx_h = n->rx_t = n->tx_h = n->tx_t = 0;
+    if (!c) return;
+    busposte_ferme(c->poste);
+    tete_libere(c->tete);     /* libère aussi le MC6854 de la tête */
+    mc6854_libere(c->adlc);
+    bus_libere(c->bus);
+    free(c);
 }
 
-void nano_run(nano_t *n, uint32_t cycles) { (void)n; (void)cycles; }   /* transport : version suivante */
-
-uint8_t nano_peek(const nano_t *n, int a)
+void nano_reset(nano_t *c)
 {
-    switch (a & 3) {
-    case NR_ETAT: return etat(n);
-    case NR_DONNEE: return rx_count(n) ? n->rx[n->rx_t % VERS_POSTE] : 0xFF;
-    case NR_SIGNATURE: return NR_SIGNATURE_VAL;
-    default: return NR_VERSION_VAL;
+    if (c) mc6854_reset(c->adlc);
+}
+
+void nano_run(nano_t *c, uint32_t cycles)
+{
+    (void)cycles;             /* le modèle de bus n'est pas au cycle près : on draine */
+    if (!c) return;
+    if (c->poste) { busposte_tourne(c->poste); return; }   /* bus distant */
+    for (int g = 0; g < 200000 && bus_actif(c->bus); g++) {
+        bus_tourne(c->bus);
+        if (c->tete) tete_tourne(c->tete);
     }
 }
 
-uint8_t nano_read(nano_t *n, int a)
+uint8_t nano_peek(nano_t *c, unsigned reg)
 {
-    if ((a & 3) == NR_DONNEE && rx_count(n)) return n->rx[n->rx_t++ % VERS_POSTE];
-    return nano_peek(n, a);
+    if (!c) return 0xFF;
+    reg &= 7u;
+    if (reg == 0 || reg == 1) return mc6854_lit(c->adlc, reg);   /* SR1/SR2 : sans effet */
+    if (reg == 4) return c->station;
+    return 0xFF;              /* FIFO : pas de lecture sans effet de bord */
 }
 
-void nano_write(nano_t *n, int a, uint8_t v)
+uint8_t nano_read(nano_t *c, unsigned reg)
 {
-    switch (a & 3) {
-    case NR_ETAT:                                            /* commande */
-        if (v == N_CMD_RAZ) nano_reset(n);
-        break;
-    case NR_DONNEE:
-        if (tx_count(n) < DU_POSTE) n->tx[n->tx_h++ % DU_POSTE] = v;
-        break;
-    default: break;                                          /* signature, version : lecture seule */
+    if (!c) return 0xFF;
+    reg &= 7u;
+    if (reg < 4) return mc6854_lit(c->adlc, reg);
+    if (reg == 4) return c->station;
+    return 0xFF;
+}
+
+void nano_write(nano_t *c, unsigned reg, uint8_t valeur)
+{
+    if (!c) return;
+    reg &= 7u;
+    if (reg < 4) mc6854_ecrit(c->adlc, reg, valeur);
+}
+
+uint8_t nano_station(const nano_t *c) { return c ? c->station : 0; }
+
+int nano_tete(nano_t *c, const char *nom, const uint8_t *data, size_t n)
+{
+    if (!c) return 0;
+    if (!c->tete) {
+        c->tete = tete_cree();
+        if (!c->tete || !tete_attache(c->tete, c->bus)) return 0;
     }
+    return tete_ajoute(c->tete, nom, data, n);
 }
 
-size_t nano_deliver(nano_t *n, const uint8_t *d, size_t len)
+int nano_relie(nano_t *c, const char *hote, uint16_t port)
 {
-    size_t i = 0;
-    for (; i < len && rx_count(n) < VERS_POSTE; i++) n->rx[n->rx_h++ % VERS_POSTE] = d[i];
-    return i;
+    if (!c || c->poste) return 0;
+    c->poste = busposte_ouvre(c->adlc, hote, port);   /* s'empare du rappel d'émission du MC6854 */
+    return c->poste != NULL;
 }
-
-size_t nano_take(nano_t *n, uint8_t *d, size_t len)
-{
-    size_t i = 0;
-    for (; i < len && tx_count(n); i++) d[i] = n->tx[n->tx_t++ % DU_POSTE];
-    return i;
-}
-
-void nano_set_link(nano_t *n, bool up) { n->connecte = up; }
-void nano_set_master(nano_t *n, bool master) { n->maitre = master; }
-void nano_set_station(nano_t *n, uint8_t station) { n->station = station; }
-uint8_t nano_station(const nano_t *n) { return n->station; }

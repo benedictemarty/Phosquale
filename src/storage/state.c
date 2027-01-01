@@ -298,11 +298,8 @@ state_result_t state_load(squale_t *m, config_t *c, const char *path, char msg[M
     if (t->modem) modem_hangup(t->modem);                    /* une communication ne se reprend pas */
     t->wifi = m->wifi; m->wifi = NULL;
     if (t->wifi) wifi_reset(t->wifi);
-    t->nano = m->nano; m->nano = NULL;
+    t->nano = m->nano; m->nano = NULL;                       /* coupleur Nano-Réseau conservé */
     if (t->nano) nano_reset(t->nano);
-    t->nano_poste = m->nano_poste; m->nano_poste = NULL;     /* le transport suit le coupleur */
-    t->nanofid = m->nanofid; m->nanofid = NULL;              /* coupleur fidèle conservé */
-    if (t->nanofid) nanofid_reset(t->nanofid);
     t->recording = m->recording;
     t->audio_dc = m->audio_dc;
     squale_free(m);
