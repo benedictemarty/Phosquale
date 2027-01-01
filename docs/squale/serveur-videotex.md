@@ -140,11 +140,42 @@ Reste pour l'« IHM de composition » proprement dite : les **éditeurs sur le
 Squale** (composition de pages et édition d'arborescence), façon Télématic — voir
 « Reste à faire ».
 
+### Étape 3c.1 — noyau de l'éditeur de pages (fait, 0.52.0)
+
+`editeur/editeur.asm` → `cartouches/editeur.rom` (1 Kio). Un **éditeur de pages
+Vidéotex** sur le Squale, premier palier (jeu G0), dans l'esprit de l'éditeur de
+pages de la Télématic.
+
+- **Modèle de page** : une grille **40 × 24** de codes G0 en RAM (`$6000`,
+  960 octets, hors image cartouche). La rangée 0 de l'écran reste au moniteur,
+  comme la ligne serveur de la Télématic.
+- **Affichage** : à l'entrée, effacement (`$0C`) puis dessin des 24 rangées par le
+  moniteur (SWI 01) ; le curseur est resynchronisé par `01 l c` après chaque
+  action.
+- **Saisie** (SWI 00) : **flèches** `$08`/`$09`/`$0A`/`$0B` (gauche/droite/bas/haut,
+  bornées à la page), **Retour chariot** (`$0D`) en début de rangée suivante,
+  caractères imprimables `$20`–`$7E` écrits dans la grille puis à l'écran, curseur
+  avancé. **CTRL-C** (`$03`) sérialise.
+- **Sérialisation `.VDT`** : dans un tampon RAM (`$6800`), `FF` (`$0C`) en tête puis,
+  pour chaque rangée, positionnement `US`(`$1F`)+`y+$40`+`x+$40` suivi des
+  40 caractères, terminé par `0` — flux relisible tel quel par le moniteur ou par
+  un client Minitel. Format recoupé sur l'annexe A0 du manuel et la désassemblée.
+
+- Test : `tests/test_editeur.c` (headless) — page vide, saisie « HI », flèche bas,
+  écriture hors origine, bornage à gauche, retour chariot, puis sérialisation ;
+  les touches sont injectées par la file clavier du moniteur (`nfile`/`file`).
+  Passe sous `make test_editeur` et `SANITIZE=1`.
+
+Reste pour l'éditeur de pages : attributs `ESC` (couleurs d'encre et de fond,
+vidéo inverse, clignotement, double taille), **mosaïques G1** (rendu sur l'EF9365),
+**accents G2**, couper/coller et mini-pages, et la **sauvegarde disque** du `.VDT`
+via SQDOS (E20.3c.2 et suivantes).
+
 ## Reste à faire
 
 | Étape | Contenu |
 |---|---|
-| E20.3c | Éditeur de **pages Vidéotex** sur le Squale (curseur, attributs, accents, sauvegarde `.vdt`) |
+| E20.3c | Éditeur de **pages Vidéotex** sur le Squale — noyau G0 (curseur, saisie, sérialisation `.vdt`) **fait (0.52.0)** ; reste attributs `ESC`, mosaïques G1, accents G2, sauvegarde disque |
 | E20.3d | Éditeur d'**arborescence** sur le Squale (types de page, nom, temporisation, protection, liens, sauvegarde `.srv`) |
 | E20.4 | Messagerie / boîtes aux lettres |
 | E20.5 | Serveur DEMO (décroche, sert des pages, répond aux touches) et notice |
