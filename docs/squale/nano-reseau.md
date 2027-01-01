@@ -95,5 +95,10 @@ Nanoréseau Thomson/Léanord (voir `NanoReseau/docs/protocole-nanoreseau-thomson
 chargements. Il est exposé sur le bus en **$F0B0** (indice `a & 7` : registres 0-3 = MC6854,
 registre 4 = numéro de station) par le coupleur `nanofid` (`src/io/nano/nanofid.c`), via
 l'option **`--nano-fidele N`** (exclusive de `--nano` / `--nano-hote`). Test
-`tests/test_nanofidele.c`. Reste à faire : transport de bus par TCP pour relier plusieurs
-émulateurs sur un même bus fidèle, et un pilote 6809 en cartouche.
+`tests/test_nanofidele.c`.
+
+Pour **relier plusieurs Phosquale** sur un même bus fidèle : lancer le serveur de bus
+`nanobus PORT` (dépôt NanoReseau), puis chaque émulateur avec
+**`--nano-fidele N --nano-fidele-hote 127.0.0.1:PORT`** (transport `busnet`, un simple
+répéteur). Test `tests/test_nanofidnet.c`. Reste à faire : un pilote 6809 en cartouche
+qui conduise le MC6854 depuis le Squale.

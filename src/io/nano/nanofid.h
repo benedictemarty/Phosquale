@@ -36,4 +36,9 @@ uint8_t nanofid_station(const nanofid_t *c);
  * Renvoie 1, ou 0 en cas d'échec. */
 int nanofid_tete(nanofid_t *c, const char *nom, const uint8_t *data, size_t n);
 
+/* Relie le coupleur à un bus fidèle distant (serveur nanobus sur HOTE:PORT) au lieu
+ * du bus interne : plusieurs émulateurs partagent alors un même bus. Renvoie 1, ou 0
+ * en cas d'échec de connexion. */
+int nanofid_relie(nanofid_t *c, const char *hote, uint16_t port);
+
 #endif

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 #include "nanofid.h"
 #include "bus.h"
+#include "busnet.h"
 #include "mc6854.h"
 #include "tete.h"
 #include <stdlib.h>
@@ -10,6 +11,7 @@ struct nanofid {
     mc6854_t *adlc;       /* contrôleur vu du bus du Squale */
     bus_t *bus;           /* médium RS-485 partagé (interne à cet émulateur) */
     tete_t *tete;         /* tête de réseau locale optionnelle */
+    busposte_t *poste;    /* lien vers un bus distant (nanobus) ; NULL : bus interne */
 };
 
 nanofid_t *nanofid_open(uint8_t station)
@@ -28,6 +30,7 @@ nanofid_t *nanofid_open(uint8_t station)
 void nanofid_close(nanofid_t *c)
 {
     if (!c) return;
+    busposte_ferme(c->poste);
     tete_libere(c->tete);     /* libère aussi le MC6854 de la tête */
     mc6854_libere(c->adlc);
     bus_libere(c->bus);
@@ -43,6 +46,7 @@ void nanofid_run(nanofid_t *c, uint32_t cycles)
 {
     (void)cycles;             /* le modèle de bus n'est pas au cycle près : on draine */
     if (!c) return;
+    if (c->poste) { busposte_tourne(c->poste); return; }   /* bus distant */
     for (int g = 0; g < 200000 && bus_actif(c->bus); g++) {
         bus_tourne(c->bus);
         if (c->tete) tete_tourne(c->tete);
@@ -84,4 +88,11 @@ int nanofid_tete(nanofid_t *c, const char *nom, const uint8_t *data, size_t n)
         if (!c->tete || !tete_attache(c->tete, c->bus)) return 0;
     }
     return tete_ajoute(c->tete, nom, data, n);
+}
+
+int nanofid_relie(nanofid_t *c, const char *hote, uint16_t port)
+{
+    if (!c || c->poste) return 0;
+    c->poste = busposte_ouvre(c->adlc, hote, port);   /* s'empare du rappel d'émission du MC6854 */
+    return c->poste != NULL;
 }
