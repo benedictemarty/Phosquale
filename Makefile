@@ -9,7 +9,7 @@ ifdef SANITIZE
 override CFLAGS += -fsanitize=address,undefined -fno-sanitize-recover=all
 LDFLAGS += -fsanitize=address,undefined
 endif
-CORE := src/systeme.c src/machine.c src/bootrom.c src/cpu/m6809.c src/video/ef9365.c src/audio/ay8910.c src/io/pia6821.c src/io/keyboard.c src/io/acia6850.c src/storage/tape.c src/storage/disk.c src/storage/state.c src/io/net.c src/io/telecharge.c src/io/modem.c src/io/wifi.c src/io/picowifi/pont.c src/io/picowifi/at_modem.c src/io/nano/nano.c src/io/printer.c src/io/png.c src/io/wd1770.c src/debug/disasm.c src/debug/debug.c src/config.c src/ui/menu.c build/moniteur.c build/charset.c
+CORE := src/systeme.c src/machine.c src/bootrom.c src/cpu/m6809.c src/video/ef9365.c src/audio/ay8910.c src/io/pia6821.c src/io/keyboard.c src/io/acia6850.c src/storage/tape.c src/storage/disk.c src/storage/state.c src/io/net.c src/io/telecharge.c src/io/modem.c src/io/wifi.c src/io/picowifi/pont.c src/io/picowifi/at_modem.c src/io/nano/nano.c src/io/nano/trame.c src/io/nano/hote.c src/io/printer.c src/io/png.c src/io/wd1770.c src/debug/disasm.c src/debug/debug.c src/config.c src/ui/menu.c build/moniteur.c build/charset.c
 APP := src/main.c
 ifeq ($(SDL2),1)
 APP += src/frontend_sdl.c src/pads_sdl.c

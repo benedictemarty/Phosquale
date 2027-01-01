@@ -64,6 +64,12 @@ void squale_plug_nano(squale_t *m, nano_t *card)
     m->nano = card;
 }
 
+void squale_plug_nano_poste(squale_t *m, poste_t *p)
+{
+    poste_ferme(m->nano_poste);
+    m->nano_poste = p;
+}
+
 static void kbd_c2(void *ud, int port, bool level)           /* U75, CB2 : remise à zéro des compteurs */
 {
     squale_t *m = ud;
@@ -208,6 +214,7 @@ void squale_free(squale_t *m)
     squale_plug_printer(m, NULL);
     squale_plug_modem(m, NULL);
     squale_plug_wifi(m, NULL);
+    squale_plug_nano_poste(m, NULL);
     squale_plug_nano(m, NULL);
     m->rec = (tape_rec_t){0};
 }
@@ -363,6 +370,7 @@ int squale_step(squale_t *m)
     tape(m, (uint32_t)n);
     if (m->wifi) wifi_run(m->wifi, (uint32_t)n);
     if (m->nano) nano_run(m->nano, (uint32_t)n);
+    if (m->nano_poste) poste_tourne(m->nano_poste);
     sound(m, (uint32_t)n);
     m->frame_pos += (uint32_t)n;
     return n;

@@ -300,6 +300,7 @@ state_result_t state_load(squale_t *m, config_t *c, const char *path, char msg[M
     if (t->wifi) wifi_reset(t->wifi);
     t->nano = m->nano; m->nano = NULL;
     if (t->nano) nano_reset(t->nano);
+    t->nano_poste = m->nano_poste; m->nano_poste = NULL;     /* le transport suit le coupleur */
     t->recording = m->recording;
     t->audio_dc = m->audio_dc;
     squale_free(m);

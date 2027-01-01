@@ -5,8 +5,10 @@
 #include "state.h"
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 enum { ETAT = 0xF0B0, DONNEE = 0xF0B1, SIGN = 0xF0B2, VERS = 0xF0B3 };
+static bool cartouche_ok;                                    /* la cartouche poste a bien démarré */
 static squale_t *m;
 static config_t c;
 static nano_t *card;
@@ -111,6 +113,42 @@ static void test_cartouche(void)
     CHECK_EQ(out[2], 2);                                     /* type DONNEES recopié */
     CHECK_EQ(out[3], 0); CHECK_EQ(out[4], 4);                /* longueur 4 */
     CHECK(!memcmp(out + 5, "PING", 4));
+    cartouche_ok = true;
+}
+
+/* Bout à bout (glue Phosquale, E21 étape 3b) : l'émulateur (poste écho, station 1) relié à un maître en
+ * mémoire, et un second poste d'essai (station 2). Le poste 2 envoie « PING » au poste 1, qui le renvoie.
+ * Le transport du poste 1 est pompé par squale_frame (squale_step -> poste_tourne). */
+static void test_bout(void)
+{
+    if (!cartouche_ok) { printf("poste : bout à bout non essayé (cartouche absente)\n"); return; }
+    maitre_t *ma = maitre_ouvre(0);
+    CHECK(ma != NULL);
+    if (!ma) return;
+    uint16_t port = maitre_port(ma);
+    poste_t *p1 = poste_ouvre(card, "127.0.0.1", port, 1);   /* l'émulateur, station 1 */
+    nano_t *n2 = nano_open();
+    poste_t *p2 = poste_ouvre(n2, "127.0.0.1", port, 2);     /* poste d'essai, station 2 */
+    CHECK(p1 && p2);
+    squale_plug_nano_poste(m, p1);
+    for (int i = 0; i < 20; i++) { maitre_tourne(ma); squale_frame(m); poste_tourne(p2); usleep(1000); }
+    uint8_t tr[TRAME_MAX];
+    size_t t = trame_ecrit(tr, sizeof tr, 1, 2, 2, (const uint8_t *)"PING", 4);   /* dst=1 type=DONNEES */
+    for (size_t i = 0; i < t; i++) nano_write(n2, NR_DONNEE, tr[i]);
+    uint8_t out[TRAME_MAX];
+    size_t got = 0, total;
+    for (int i = 0; i < 300 && got < TRAME_ENTETE; i++) {
+        maitre_tourne(ma); squale_frame(m); poste_tourne(p2);
+        while ((nano_read(n2, NR_ETAT) & N_RECU) && got < sizeof out) out[got++] = nano_read(n2, NR_DONNEE);
+        if (got < TRAME_ENTETE) usleep(1000);
+    }
+    CHECK_EQ(trame_complete(out, got, &total), 1);
+    CHECK_EQ(trame_dst(out), 2);                             /* revenu à l'expéditeur */
+    CHECK_EQ(trame_src(out), 1);                             /* du poste 1, réécrit par le maître */
+    CHECK_EQ(trame_long(out), 4);
+    CHECK(total >= TRAME_ENTETE && !memcmp(trame_charge(out), "PING", 4));
+    squale_plug_nano_poste(m, NULL);                         /* ferme p1 */
+    poste_ferme(p2); nano_close(n2); maitre_ferme(ma);
 }
 
 int main(void)
@@ -129,6 +167,7 @@ int main(void)
     test_reset();
     test_plein();
     test_cartouche();
+    test_bout();
     squale_free(m); free(m);
     return done("coupleur Nano-Réseau");
 }
