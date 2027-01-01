@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Coupleur Nano-Réseau vu du bus du Squale. Voir include/nano.h et docs/squale/nano-reseau.md.
- * Carte autonome : aucune dépendance à picowifi/. Deux files d'octets entre le poste et le maître :
+/* Coupleur Nano-Réseau vu du bus du Squale. Voir nano.h et README.md.
+ * Code autonome et portable : aucune dépendance hors C11. Deux files d'octets entre le poste et le maître :
  *   rx  maître -> poste, lue par le Squale dans NR_DONNEE ;
  *   tx  poste -> maître, écrite par le Squale dans NR_DONNEE.
  * Les indices montent sans fin ; la différence tête - queue donne le nombre d'octets en attente, tant
- * qu'il ne dépasse pas la capacité (même schéma que picowifi/carte.h). */
+ * qu'il ne dépasse pas la capacité. */
 #include "nano.h"
 #include <stdlib.h>
 
@@ -41,7 +41,7 @@ void nano_reset(nano_t *n)
     n->rx_h = n->rx_t = n->tx_h = n->tx_t = 0;
 }
 
-void nano_run(nano_t *n, uint32_t cycles) { (void)n; (void)cycles; }   /* transport : US suivante */
+void nano_run(nano_t *n, uint32_t cycles) { (void)n; (void)cycles; }   /* transport : version suivante */
 
 uint8_t nano_peek(const nano_t *n, int a)
 {

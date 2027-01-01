@@ -26,10 +26,20 @@ l'utilisateur (2027-01-01) : nouvelle carte coupleur dédiée sur le bus, plusie
 instances de l'émulateur en réseau réel, et les trois fonctions (chargement de logiciels,
 disque réseau partagé, messagerie).
 
+## Un projet autonome
+
+Depuis la 0.50.0, à la demande de l'utilisateur, le code du coupleur vit dans un **dépôt
+séparé**, `~/Projets/NanoReseau` (bibliothèque C11 portable, `nano.c` + `nano.h`), pour
+servir aussi les cibles FPGA du Squale (`nano20k_squale`, `ulx3s_squale`). Phosquale en
+garde une **copie synchronisée** dans `src/io/nano/` : corriger dans NanoReseau, puis
+recopier (même règle que `picowifi/`, voir `src/io/nano/LISEZMOI.md`). Le branchement
+propre à Phosquale (`squale_plug_nano`, décodage du bus, option `--nano`, instantané)
+reste dans `machine.c`, `main.c`, `config.c` et `storage/state.c`.
+
 ## La carte coupleur vue du bus (fait, 0.49.0)
 
 Le coupleur répond en **F0B0-F0BF** (bloc libre ; la carte Wi-Fi est en F0A0). Quatre
-registres, comme la carte Wi-Fi, indice `a & 3` (`include/nano.h`, `src/io/nano.c`) :
+registres, comme la carte Wi-Fi, indice `a & 3` (`src/io/nano/nano.h`, `src/io/nano/nano.c`) :
 
 | Adresse | Lecture | Écriture |
 |---|---|---|

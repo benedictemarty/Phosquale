@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Coupleur Nano-Réseau, en F0B0-F0BF : un réseau local de salle de classe, un maître et des postes.
+/* Coupleur Nano-Réseau pour le Squale d'Apollo 7, vu du bus en F0B0-F0BF : un réseau local de salle de
+ * classe, un maître et des postes.
  * Inventé pour le Squale (aucun matériel d'époque ne l'a eu), dans l'esprit du Nano-Réseau Léanord du
  * Plan Informatique pour Tous : le maître distribue les logiciels aux postes, sert un disque commun et
- * relaie les messages. Voir docs/squale/nano-reseau.md.
- * Cette carte est autonome : elle ne dépend pas de picowifi/. Ici, seule la carte vue du bus ; le
- * transport entre instances de l'émulateur vient dans une US suivante. */
-#ifndef PHOSQUALE_NANO_H
-#define PHOSQUALE_NANO_H
+ * relaie les messages. Voir README.md.
+ * Code autonome et portable (C11, aucune dépendance) : il sert l'émulateur Phosquale comme les cibles
+ * FPGA du Squale (nano20k_squale, ulx3s_squale). Ici, seule la carte vue du bus ; le transport entre
+ * postes vient dans une version suivante. */
+#ifndef NANO_H
+#define NANO_H
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -22,7 +24,7 @@ enum { N_CMD_RAZ = 1 };                                      /* commandes écrit
 nano_t *nano_open(void);
 void nano_close(nano_t *n);
 void nano_reset(nano_t *n);                /* remise à zéro du Squale : vide les deux files */
-void nano_run(nano_t *n, uint32_t cycles); /* pas de la machine ; servira au transport (US suivante) */
+void nano_run(nano_t *n, uint32_t cycles); /* pas de la machine ; servira au transport (version suivante) */
 uint8_t nano_peek(const nano_t *n, int a); /* a : 0 à 3 ; sans effet de bord */
 uint8_t nano_read(nano_t *n, int a);
 void nano_write(nano_t *n, int a, uint8_t v);
