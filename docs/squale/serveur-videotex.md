@@ -189,15 +189,41 @@ s'applique aux caractères saisis.
 - Test : `tests/test_editeur.c` — couleur par défaut, `ESC $42` (encre verte),
   report sur les caractères et rangées suivantes, attributs dans le flux `.VDT`.
 
-Reste pour l'éditeur de pages : **vidéo inverse, clignotement, double taille** (via
-`ESC` aussi), **mosaïques G1** (rendu sur l'EF9365), **accents G2**, couper/coller et
-mini-pages, et la **sauvegarde disque** du `.VDT` via SQDOS (E20.3c.3 et suivantes).
+### Étape 3c.3 — mode graphique G1 (fait, 0.54.0 ; flux complet, 0.55.0)
+
+Les pages Minitel alternent **texte (G0)** et **mosaïques (G1)**, un jeu de
+64 caractères graphiques où chaque case est une grille 2×3 de pavés. L'éditeur
+gère maintenant ce mode :
+
+- un **drapeau G1** est rangé dans le **bit 7** de l'octet de couleur de chaque case
+  (l'encre et le fond n'occupent que 3 bits chacun) ; la couleur courante `CURCOL`
+  porte aussi ce bit.
+- on bascule la saisie façon Télétel par **`SO`** (`$0E`, CTRL-N) pour passer en G1 et
+  **`SI`** (`$0F`, CTRL-O) pour revenir en G0. La bascule ne déplace pas le curseur.
+- **sérialisation `.VDT`** : l'état de jeu est remis à G0 au début de chaque rangée
+  (après le positionnement `US`), puis `SO`/`SI` sont insérés dès qu'une case change
+  de jeu, avant les attributs de couleur `ESC` et le code — flux conforme Télétel.
+
+À l'écran, une case G1 est pour l'instant rendue par un **pavé grisé** (`$7F`,
+placeholder) : le moniteur dessine des caractères, pas des mosaïques. Le **tracé
+bitmap fidèle** des 64 mosaïques 2×3 sur l'EF9365 (cases de 6×9 points, coin en
+`x = 6·colonne + 2`, `y = 9·ligne − 1`) est une étape à part. Le flux `.VDT` produit,
+lui, les **vrais codes mosaïque** : une page composée ici s'affiche correctement sur
+un vrai Minitel ou sur le client couleur SQMINITEL.
+
+- Test : `tests/test_editeur.c` — bascule `SO`/`SI`, report du drapeau sur la case,
+  `SO` devant une case graphique dans le flux `.VDT`.
+
+Reste pour l'éditeur de pages : **tracé bitmap des mosaïques G1** sur l'EF9365,
+**accents G2**, **vidéo inverse / clignotement / double taille** (via `ESC` aussi),
+couper/coller et mini-pages, et la **sauvegarde disque** du `.VDT` via SQDOS
+(E20.3c.4 et suivantes).
 
 ## Reste à faire
 
 | Étape | Contenu |
 |---|---|
-| E20.3c | Éditeur de **pages Vidéotex** sur le Squale — noyau G0 **fait (0.52.0)**, attributs de couleur `ESC` **faits (0.54.0)** ; reste vidéo inverse/clignotement/double taille, mosaïques G1, accents G2, sauvegarde disque |
+| E20.3c | Éditeur de **pages Vidéotex** sur le Squale — noyau G0 **fait (0.52.0)**, couleurs `ESC` **faites (0.54.0)**, mode graphique G1 `SO`/`SI` **fait (0.55.0, modèle + flux `.vdt` ; rendu bitmap à venir)** ; reste tracé des mosaïques, accents G2, vidéo inverse/clignotement/double taille, sauvegarde disque |
 | E20.3d | Éditeur d'**arborescence** sur le Squale (types de page, nom, temporisation, protection, liens, sauvegarde `.srv`) |
 | E20.4 | Messagerie / boîtes aux lettres |
 | E20.5 | Serveur DEMO (décroche, sert des pages, répond aux touches) et notice |

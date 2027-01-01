@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Éditeur de pages Vidéotex (E20.3c) : saisie G0, curseur, couleurs, sérialisation .VDT. */
+/* Éditeur de pages Vidéotex (E20.3c) : saisie G0/G1, curseur, couleurs, sérialisation .VDT. */
 #include "check.h"
 #include "state.h"
 #include <stdio.h>
@@ -9,7 +9,7 @@
 enum {
     GRID = 0x6000, COLGRID = 0x6400, VDTBUF = 0x6800,
     NFILE = 0xEF73, KFILE = 0xEF74,   /* nfile, file[0] du moniteur */
-    CX = 0xC357, CY = 0xC358, CURCOL = 0xC35A /* variables de editeur.asm */
+    CX = 0xC3B3, CY = 0xC3B4, CURCOL = 0xC3B6 /* variables de editeur.asm */
 };
 
 static squale_t *m;
@@ -77,7 +77,7 @@ int main(void)
     CHECK_EQ(m->ram[CX], 0);
     CHECK_EQ(m->ram[CY], 1);
 
-    /* sérialisation (CTRL-C) : flux .VDT avec attributs Télétel ESC */
+    /* première sérialisation (CTRL-C) : flux .VDT avec attributs Télétel ESC (rangée 0, tout en G0) */
     key(0x03);
     CHECK_EQ(m->ram[VDTBUF + 0], 0x0C);          /* FF : efface */
     CHECK_EQ(m->ram[VDTBUF + 1], 0x1F);          /* US */
@@ -91,9 +91,28 @@ int main(void)
     CHECK_EQ(m->ram[VDTBUF + 9], 'I');           /* même couleur : pas de ré-émission */
     CHECK_EQ(m->ram[VDTBUF + 10], 0x1B);         /* ESC : couleur changée */
     CHECK_EQ(m->ram[VDTBUF + 11], 0x42);         /* encre verte (2) : $40+2 */
-    CHECK_EQ(m->ram[VDTBUF + 12], 0x1B);
-    CHECK_EQ(m->ram[VDTBUF + 13], 0x50);         /* fond noir */
     CHECK_EQ(m->ram[VDTBUF + 14], 'G');
+
+    /* mode graphique G1 (SO) : drapeau bit 7 dans la couleur courante, reporté sur la case */
+    key(0x0E);                                   /* SO = CTRL-N */
+    CHECK_EQ(m->ram[CURCOL], 0xA0);              /* G1 + encre verte */
+    key('a');                                    /* caractère mosaïque en (1,0) */
+    CHECK_EQ(m->ram[GRID + 40 * 1 + 0], 'a');
+    CHECK_EQ(m->ram[COLGRID + 40 * 1 + 0], 0xA0);
+    key(0x0F);                                   /* SI = CTRL-O : retour en G0 */
+    CHECK_EQ(m->ram[CURCOL], 0x20);
+
+    /* seconde sérialisation : la case G1 est précédée de SO ($0E) dans le flux .VDT */
+    key(0x03);
+    int p = -1;
+    for (int i = 0; i < 2000; i++)
+        if (m->ram[VDTBUF + i] == 0x0E) { p = i; break; }
+    CHECK(p >= 0);                               /* SO présent */
+    CHECK_EQ(m->ram[VDTBUF + p + 1], 0x1B);      /* puis couleur ESC ... */
+    CHECK_EQ(m->ram[VDTBUF + p + 2], 0x42);      /* encre verte */
+    CHECK_EQ(m->ram[VDTBUF + p + 3], 0x1B);
+    CHECK_EQ(m->ram[VDTBUF + p + 4], 0x50);      /* fond noir */
+    CHECK_EQ(m->ram[VDTBUF + p + 5], 'a');       /* le code mosaïque */
 
     squale_free(m);
     free(m);

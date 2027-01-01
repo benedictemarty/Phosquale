@@ -1,11 +1,13 @@
 ; SPDX-License-Identifier: EUPL-1.2
 ; Auteur : bmarty
 ; Éditeur de pages Vidéotex sur le Squale (épopée E20, étape 3c).
-; Noyau G0 + attributs de couleur : une page 40x24 en RAM (codes + couleurs),
+; Noyau G0/G1 + attributs de couleur : une page 40x24 en RAM (codes + couleurs),
 ; curseur aux flèches, saisie de texte, couleur courante par ESC+attribut,
+; mode graphique G1 par SO/SI (drapeau dans le plan de couleurs),
 ; affichage par le moniteur (SWI 01), sérialisation en flux .VDT (codes Télétel).
 ; À la manière de l'éditeur de pages de la Télématic du Telestrat.
-; Les mosaïques G1 et les accents G2 viennent aux étapes suivantes.
+; Le rendu bitmap des mosaïques G1 (pour l'instant un pavé grisé à l'écran) et
+; les accents G2 viennent aux étapes suivantes ; le flux .VDT est, lui, complet.
 
 ; ---------- cartouche ----------
 CARTE   EQU $F048
@@ -84,7 +86,11 @@ boucle  JSR GETKEY
         BEQ ksave
         CMPA #ESC
         BEQ kesc
-        CMPA #$20               ; caractère imprimable G0 ?
+        CMPA #$0E               ; SO : passe en mode graphique G1
+        LBEQ kg1
+        CMPA #$0F               ; SI : repasse en G0
+        LBEQ kg0
+        CMPA #$20               ; caractère imprimable G0/G1 ?
         BLO boucle
         CMPA #$7F
         BHS boucle
@@ -147,6 +153,16 @@ epap    CMPA #$50               ; $50-$57 : couleur de fond
         STA CURCOL
 efin    LBRA boucle
 
+; --- SO / SI : bascule le mode graphique de la couleur courante (bit 7) ---
+kg1     LDA CURCOL
+        ORA #$80
+        STA CURCOL
+        LBRA boucle
+kg0     LDA CURCOL
+        ANDA #$7F
+        STA CURCOL
+        LBRA boucle
+
 ; --- remplit la grille d'espaces et le plan de couleurs du défaut ---
 INITG   LDX #GRID
         LDY #GRIDW*GRIDH
@@ -189,8 +205,12 @@ AFFICHE LDA #CUROFF
         BEQ .draw
         STB LASTC
         JSR EMITCOL            ; émet $04/$05 (préserve X)
-.draw   LDA ,X
-        JSR OUT
+.draw   LDA ,X                 ; code de la case
+        LDB GRIDCOL,X
+        BITB #$80              ; case graphique G1 ?
+        BEQ .drw
+        LDA #$7F               ; pavé grisé : rendu mosaïque provisoire
+.drw    JSR OUT
         LEAX 1,X
         CMPX ENDP
         BNE .cl
@@ -219,8 +239,14 @@ PUTCH   PSHS A
         LDB CURCOL
         STB GRIDCOL,X           ; couleur dans le plan de couleurs
         JSR EMITCOL             ; B = CURCOL : émet la couleur (préserve X)
-        PULS A
-        JSR OUT                 ; dessine (le moniteur avance son curseur)
+        LDA CURCOL
+        BITA #$80               ; case graphique G1 ?
+        BEQ .g0
+        LDA #$7F                ; pavé grisé : rendu mosaïque provisoire
+        BRA .drw
+.g0     LDA ,S                  ; le caractère saisi
+.drw    JSR OUT                 ; dessine (le moniteur avance son curseur)
+        PULS A                  ; équilibre la pile
         LDA CX
         CMPA #GRIDW-1
         BHS .r
@@ -237,14 +263,15 @@ EMITCOL PSHS X,B
         LSRA
         LSRA
         LSRA
-        LSRA                    ; encre 0-7
+        LSRA
+        ANDA #7                 ; encre 0-7 (ignore le drapeau G1)
         LDX #T2M
         LDA A,X
         JSR OUT
         LDA #BGCOL
         JSR OUT
         LDA ,S
-        ANDA #$0F               ; fond 0-7
+        ANDA #7                 ; fond 0-7
         LDX #T2M
         LDA A,X
         JSR OUT
@@ -274,13 +301,26 @@ SERIAL  LDX #VDTBUF
         STA ,X+
         LDA #$FF
         STA LASTC
+        CLR LASTMODE            ; chaque rangée commence en G0
         LDA ROW                 ; Y = GRID + ROW*GRIDW (codes)
         LDB #GRIDW
         MUL
         LDY #GRID
         LEAY D,Y
         LDB #GRIDW
-.cl     LDA GRIDCOL,Y           ; couleur de la case
+.cl     LDA GRIDCOL,Y           ; couleur + drapeau G1 de la case
+        PSHS A
+        ANDA #$80               ; bit de mode
+        CMPA LASTMODE
+        BEQ .modeok
+        STA LASTMODE
+        BEQ .si
+        LDA #$0E                ; SO : passage en G1
+        BRA .emode
+.si     LDA #$0F                ; SI : retour en G0
+.emode  STA ,X+
+.modeok LDA ,S                  ; couleur sans le drapeau
+        ANDA #$7F
         CMPA LASTC
         BEQ .txt
         STA LASTC
@@ -292,16 +332,18 @@ SERIAL  LDX #VDTBUF
         LSRA
         LSRA
         LSRA
+        ANDA #7
         ADDA #$40
         STA ,X+
         LDA #ESC                ; ESC, $50+fond
         STA ,X+
         LDA ,S
-        ANDA #$0F
+        ANDA #7
         ADDA #$50
         STA ,X+
         PULS A
-.txt    LDA ,Y+
+.txt    PULS A                  ; retire couleur+drapeau de la case
+        LDA ,Y+                 ; code
         STA ,X+
         DECB
         BNE .cl
@@ -335,6 +377,7 @@ CY      FCB 0
 ROW     FCB 0
 CURCOL  FCB DEFCOL
 LASTC   FCB 0
+LASTMODE FCB 0
 TMP     FCB 0
 ENDP    FDB 0
 
