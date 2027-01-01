@@ -90,6 +90,29 @@ static void test_plein(void)                                 /* la file d'émiss
     CHECK_EQ(nano_take(card, got, sizeof got), 1024);
 }
 
+static void frames(int n) { while (n--) squale_frame(m); }
+
+/* Pilote station 6809 (E21.3) : la cartouche « poste écho » renvoie à l'expéditeur la trame reçue.
+ * Le test joue le maître : il livre une trame au coupleur (nano_deliver), laisse tourner l'émulateur,
+ * puis reprend ce que le poste a émis (nano_take). Trame = [dst][src][type][long_h][long_b] + charge. */
+static void test_cartouche(void)
+{
+    if (!squale_load_rom(m, "rom/moniteur.bin")) { printf("poste : moniteur libre absent, cartouche non essayée\n"); return; }
+    if (!squale_load_cart(m, "cartouches/nanopost.rom")) { printf("poste : cartouche absente\n"); return; }
+    squale_reset(m);                                         /* réinitialise aussi le coupleur */
+    frames(120);                                             /* démarrage : le poste attend une trame */
+    const uint8_t trame[] = {1, 5, 2, 0, 4, 'P', 'I', 'N', 'G'};   /* dst=1 src=5 type=DONNEES long=4 */
+    CHECK_EQ(nano_deliver(card, trame, sizeof trame), sizeof trame);
+    frames(60);                                              /* le poste lit et renvoie */
+    uint8_t out[16];
+    CHECK_EQ(nano_take(card, out, sizeof out), sizeof trame);
+    CHECK_EQ(out[0], 5);                                     /* dst = expéditeur reçu */
+    CHECK_EQ(out[1], 0);                                     /* src = 0 (le maître le réécrira) */
+    CHECK_EQ(out[2], 2);                                     /* type DONNEES recopié */
+    CHECK_EQ(out[3], 0); CHECK_EQ(out[4], 4);                /* longueur 4 */
+    CHECK(!memcmp(out + 5, "PING", 4));
+}
+
 int main(void)
 {
     m = calloc(1, sizeof *m);
@@ -105,6 +128,7 @@ int main(void)
     test_raz();
     test_reset();
     test_plein();
+    test_cartouche();
     squale_free(m); free(m);
     return done("coupleur Nano-Réseau");
 }

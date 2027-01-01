@@ -77,8 +77,8 @@ de programme, accès au disque commun, message. Ce choix reste à figer en E21.2
 ## Feuille de route de l'épopée (voir le plan agile)
 
 1. **Coupleur vu du bus** — fait (0.49.0) : registres, option, configuration, instantané, test.
-2. **Transport hôte multi-instances** : maître concentrateur sur la boucle locale, trames adressées, numérotation des postes.
-3. **Pilote station côté 6809** : cartouche/ROM qui conduit le coupleur (sur le modèle de `dos/reseau.asm` et `serveur/serveur.asm`).
+2. **Transport hôte multi-instances** — fait dans NanoReseau (0.2.0) : maître concentrateur sur la boucle locale (`maitre`), trames adressées `[dst][src][type][long]` + charge (`trame`), poste reliant un coupleur au maître (`poste`). Pas encore branché dans Phosquale (une option type `--nano-maitre` / `--nano=hote:port` viendra avec la glue).
+3. **Pilote station côté 6809** — fait (0.51.x) : cartouche `nano/poste.asm` → `cartouches/nanopost.rom`, démonstration « poste écho » qui lit une trame du coupleur (en-tête + charge) et la renvoie à l'expéditeur, en respectant `N_RECU` / `N_LIBRE`. Sur le modèle de `dos/reseau.asm` et `serveur/serveur.asm`. Testée par le groupe « cartouche » de `test_nano` (le test joue le maître via `nano_deliver` / `nano_take`).
 4. **Chargement de logiciels** : le maître télécharge et lance un programme sur un poste sans disquette (cœur historique du Nano-Réseau).
 5. **Disque réseau partagé** : prolonge N:, un volume commun servi par le maître, lecture puis écriture.
 6. **Messagerie** : échange de messages et de fichiers poste-à-poste et avec le maître.
