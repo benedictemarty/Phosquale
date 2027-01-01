@@ -104,23 +104,34 @@ static void test_cartouche(void)
     CHECK(media_wifi(m, &c, true, msg));
     squale_reset(m);
     frames(150);                                             /* la cartouche met la carte en serveur (AT+CIPSERVER) */
-    /* le PC appelle : la cartouche décroche (S0) et sert la page d'accueil */
+    /* le PC appelle : la cartouche décroche (S0) et sert le sommaire (page 0) */
     int cli = appelle(3615);
-    CHECK_EQ(recu_cart(cli, b, 65), 65); b[65] = 0;
-    CHECK((uint8_t)b[0] == 0x0C && strstr(b, "SERVEUR SQUALE") && strstr(b, "ENVOI"));
-    /* touche de fonction Envoi (SEP 'A') : page 2 */
+    CHECK_EQ(recu_cart(cli, b, 57), 57); b[57] = 0;
+    CHECK((uint8_t)b[0] == 0x0C && strstr(b, "SERVEUR SQUALE") && strstr(b, "1 INFOS") && strstr(b, "2 JEUX"));
+    /* choix de menu par numéro : « 1 » (écho) puis Envoi (SEP 'A') -> page INFOS */
+    envoie_cart(cli, "1", 1); CHECK(recu_cart(cli, b, 1) == 1 && b[0] == '1');
     envoie_cart(cli, "\x13\x41", 2);
-    CHECK_EQ(recu_cart(cli, b, 39), 39); b[39] = 0;
-    CHECK((uint8_t)b[0] == 0x0C && strstr(b, "PAGE 2"));
-    /* touche Sommaire (SEP 'F') : retour à l'accueil */
+    CHECK_EQ(recu_cart(cli, b, 47), 47); b[47] = 0;
+    CHECK((uint8_t)b[0] == 0x0C && strstr(b, "INFOS (1/2)"));
+    /* Suite (SEP 'H') -> page INFOS 2/2 */
+    envoie_cart(cli, "\x13\x48", 2);
+    CHECK_EQ(recu_cart(cli, b, 29), 29); b[29] = 0;
+    CHECK((uint8_t)b[0] == 0x0C && strstr(b, "INFOS (2/2)") && strstr(b, "RETOUR"));
+    /* Retour (SEP 'B') -> page INFOS 1/2 */
+    envoie_cart(cli, "\x13\x42", 2);
+    CHECK_EQ(recu_cart(cli, b, 47), 47); b[47] = 0; CHECK(strstr(b, "INFOS (1/2)"));
+    /* Sommaire (SEP 'F') -> retour au sommaire */
     envoie_cart(cli, "\x13\x46", 2);
-    CHECK_EQ(recu_cart(cli, b, 65), 65); b[65] = 0; CHECK(strstr(b, "SERVEUR SQUALE"));
-    /* touche ordinaire : écho */
-    envoie_cart(cli, "Z", 1); CHECK(recu_cart(cli, b, 1) == 1 && b[0] == 'Z');
+    CHECK_EQ(recu_cart(cli, b, 57), 57); b[57] = 0; CHECK(strstr(b, "SERVEUR SQUALE"));
+    /* accès direct par mot-clef : « JEUX » (écho) puis Envoi -> page JEUX */
+    envoie_cart(cli, "JEUX", 4);
+    CHECK_EQ(recu_cart(cli, b, 4), 4); b[4] = 0; CHECK(!strcmp(b, "JEUX"));
+    envoie_cart(cli, "\x13\x41", 2);
+    CHECK_EQ(recu_cart(cli, b, 25), 25); b[25] = 0; CHECK(strstr(b, "JEUX"));
     close(cli); frames(60);
-    /* le serveur écoute encore : un second appelant retrouve l'accueil */
+    /* le serveur écoute encore : un second appelant retrouve le sommaire */
     cli = appelle(3615);
-    CHECK_EQ(recu_cart(cli, b, 65), 65); b[65] = 0; CHECK(strstr(b, "SERVEUR SQUALE"));
+    CHECK_EQ(recu_cart(cli, b, 57), 57); b[57] = 0; CHECK(strstr(b, "SERVEUR SQUALE"));
     close(cli); frames(60);
 }
 

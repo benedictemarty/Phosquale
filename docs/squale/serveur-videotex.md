@@ -90,11 +90,62 @@ un client couleur comme **SQMINITEL** (E16).
   touches Envoi/Sommaire, écho, raccrochage, **second appel**. Passe sous
   `make tests` et `SANITIZE=1`.
 
+### Étape 3 — moteur d'arborescence (fait, 0.51.0)
+
+`serveur/serveur.asm` devient **piloté par une arborescence**, à la manière de la
+Télématic : au lieu de deux pages câblées, une table de descripteurs relie les
+pages par les touches de fonction et les choix de menu.
+
+Modèle repris du **« Manuel des applications télématiques »** (annexe A1) et de
+l'analyse de la cartouche Telematic V2.0b (désassemblée `assinie/Telematic`, CPU
+6502 — non transposable, mais les concepts et les codes Télétel le sont). Les
+offsets exacts de la Télématic ne sont **pas** copiés (le format fichier du manuel
+et la structure RAM de la V2.0b diffèrent déjà) ; on garde en revanche
+**rigoureusement** les codes Télétel standard, seuls interopérables avec un vrai
+Minitel.
+
+Descripteur de page (table `PAGES`, taille fixe) :
+
+| Offset | Taille | Rôle |
+|---|---|---|
+| +0 | 2 | pointeur vers le flux Vidéotex (`FF … 0`) |
+| +2 | 1 | index page **SUITE** (`$FF` = aucune) |
+| +3 | 1 | index page **RETOUR** (`$FF` = aucune) |
+| +4 | 1 | nombre de choix du menu (0 = page simple) |
+| +5 | 5 | index cible des choix **1..5** (`$FF` = absent) |
+| +10 | 7 | **nom / mot-clef** (majuscules, complété d'espaces) |
+
+Navigation (touches de fonction Minitel, après `SEP` = `$13`) :
+
+- **Envoi** (`A`) : valide la saisie — un **chiffre** `1..9` choisit l'entrée de
+  menu correspondante ; sinon le tampon est cherché comme **mot-clef** parmi les
+  noms de pages (lien implicite) et saute directement à la page trouvée.
+- **Suite** (`H`) / **Retour** (`B`) : glissent le long de la branche (liens
+  explicites) ; **Sommaire** (`F`) : revient à la page 0.
+- **Correction** (`G`) : efface le dernier caractère saisi ; **Annulation** (`E`) :
+  vide le tampon. Les caractères imprimables sont ajoutés au tampon (forcés en
+  majuscule) et renvoyés en **écho**.
+
+Codes Télétel émis (confirmés par la désassemblée) : `FF` (`$0C`) efface l'écran,
+positionnement curseur `US`(`$1F`)+`y+$40`+`x+$40`, `REP`(`$12`)+`n+$40` répétition,
+`ESC`(`$1B`)+attribut. L'arborescence **DEMO** livrée : sommaire à deux choix
+(`1 INFOS`, `2 JEUX`), page INFOS en deux écrans reliés par Suite/Retour, accès
+direct par les mots-clefs `INFOS` et `JEUX`.
+
+- Test : groupe « cartouche » de `tests/test_wifi.c` — sommaire, choix de menu par
+  numéro, Suite/Retour, Sommaire, accès par mot-clef, second appel. Passe sous
+  `make tests` et `SANITIZE=1`.
+
+Reste pour l'« IHM de composition » proprement dite : les **éditeurs sur le
+Squale** (composition de pages et édition d'arborescence), façon Télématic — voir
+« Reste à faire ».
+
 ## Reste à faire
 
 | Étape | Contenu |
 |---|---|
-| E20.3 | Format de pages Vidéotex (source → flux Télétel `.vdt`) et arborescence de choix |
+| E20.3c | Éditeur de **pages Vidéotex** sur le Squale (curseur, attributs, accents, sauvegarde `.vdt`) |
+| E20.3d | Éditeur d'**arborescence** sur le Squale (types de page, nom, temporisation, protection, liens, sauvegarde `.srv`) |
 | E20.4 | Messagerie / boîtes aux lettres |
 | E20.5 | Serveur DEMO (décroche, sert des pages, répond aux touches) et notice |
 | E20.6 | Bout à bout avec un client couleur (SQMINITEL) ; démonstration |
