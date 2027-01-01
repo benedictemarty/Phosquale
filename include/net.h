@@ -13,5 +13,7 @@ int net_connect(const char *host, const char *port, bool *resolved);       /* at
 void net_close(int fd);
 int net_recv(int fd, void *d, size_t n);   /* ces deux-là n'attendent jamais : nombre d'octets, ou NET_... */
 int net_send(int fd, const void *d, size_t n);
+int net_listen(const char *port);          /* écoute sur la boucle locale (127.0.0.1) : descripteur, ou -1 ; rien n'est exposé au réseau */
+int net_accept(int fd);                    /* appel entrant, sans attendre : descripteur accepté, ou NET_WAIT / NET_ERROR */
 long net_fetch(const char *host, const char *port, const char *path, uint8_t *d, size_t cap);     /* GET ; taille reçue, -1 : échec, ou plus de cap octets */
 #endif

@@ -36,6 +36,56 @@ static const char *lit(const char *fin)
 static void compose(void) { tape(appel); CHECK(!strcmp(lit("CONNECT\r\n"), "\r\nCONNECT\r\n")); answer(); CHECK_EQ(r(ETAT) & SEULE, 0); }
 static int recu(void *b, size_t n) { size_t k = 0; for (int i = 0; i < 300 && k < n; i++) { ssize_t j = recv(peer, (char *)b + k, n - k, MSG_DONTWAIT); if (j > 0) k += (size_t)j; else { run(900); usleep(200); } } return (int)k; }
 
+/* ---- serveur : le PC appelle la carte (AT+CIPSERVER) ---- */
+static int port_libre(void)
+{
+    struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+    socklen_t n = sizeof a;
+    int s = socket(AF_INET, SOCK_STREAM, 0);
+    CHECK(s >= 0 && !bind(s, (struct sockaddr *)&a, n) && !getsockname(s, (struct sockaddr *)&a, &n));
+    int p = ntohs(a.sin_port);
+    close(s);
+    return p;
+}
+static int appelle(int port)
+{
+    struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK), .sin_port = htons((unsigned short)port)};
+    int s = socket(AF_INET, SOCK_STREAM, 0);
+    CHECK(s >= 0 && !connect(s, (struct sockaddr *)&a, sizeof a));
+    return s;
+}
+static int recu_de(int fd, void *b, size_t n)
+{
+    size_t k = 0;
+    for (int i = 0; i < 300 && k < n; i++) { ssize_t j = recv(fd, (char *)b + k, n - k, MSG_DONTWAIT); if (j > 0) k += (size_t)j; else { run(900); usleep(200); } }
+    return (int)k;
+}
+
+static void test_serveur(void)
+{
+    char b[64], cmd[40];
+    int port = port_libre();
+    snprintf(cmd, sizeof cmd, "AT+CIPSERVER=1,%d\r", port);
+    tape("ATS0=1\r"); CHECK(strstr(lit("OK\r\n"), "OK"));
+    tape(cmd); CHECK(strstr(lit("OK\r\n"), "OK"));
+    /* l'appelant se présente : la carte sonne puis décroche toute seule (S0=1) */
+    int cli = appelle(port);
+    const char *rep = lit("CONNECT\r\n");
+    CHECK(strstr(rep, "RING") && strstr(rep, "CONNECT")); CHECK_EQ(r(ETAT) & SEULE, 0);
+    /* l'appelant parle, le Squale reçoit ; le Squale répond, l'appelant reçoit */
+    CHECK(send(cli, "Bonjour", 7, MSG_NOSIGNAL) == 7); CHECK(strstr(lit("Bonjour"), "Bonjour"));
+    tape("Salut"); CHECK(recu_de(cli, b, 5) == 5 && !memcmp(b, "Salut", 5));
+    /* l'appelant raccroche : ses derniers octets d'abord, puis la ligne tombe */
+    CHECK(send(cli, "FIN", 3, MSG_NOSIGNAL) == 3); close(cli);
+    CHECK(strstr(lit("CARRIER\r\n"), "FIN\r\nNO CARRIER\r\n")); run(3000); CHECK_EQ(r(ETAT), LIBRE | SEULE);
+    /* le serveur écoute encore : un second appel passe */
+    cli = appelle(port); rep = lit("CONNECT\r\n"); CHECK(strstr(rep, "RING") && strstr(rep, "CONNECT"));
+    tape("Re"); CHECK(recu_de(cli, b, 2) == 2 && !memcmp(b, "Re", 2));
+    close(cli); CHECK(strstr(lit("CARRIER\r\n"), "NO CARRIER")); run(3000); CHECK_EQ(r(ETAT), LIBRE | SEULE);
+    /* arrêt du serveur, puis plus personne ne peut appeler */
+    tape("AT+CIPSERVER=0\r"); CHECK(strstr(lit("OK\r\n"), "OK"));
+}
+
 static void test_absente(void)
 {
     for (int a = 0xF0A0; a < 0xF0B0; a++) { CHECK_EQ(r((uint16_t)a), 0xFF); w((uint16_t)a, 0x43); CHECK_EQ(r((uint16_t)a), 0xFF); }
@@ -134,6 +184,7 @@ int main(void)
     test_registres();
     test_appel();
     test_attente();
+    test_serveur();
     squale_free(m); free(m); close(server); if (peer >= 0) close(peer);
     return done("carte Wi-Fi");
 }

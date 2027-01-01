@@ -24,6 +24,8 @@ struct wifi {
     atomic_uint ms;
     uint32_t wait;
     int fd;                                /* -1 : aucune */
+    int listen_fd;                         /* écoute serveur (AT+CIPSERVER) ; -1 : aucune */
+    int incoming;                          /* appel entrant accepté, en attente de réponse ; -1 : aucun */
     bool joined, reboot;
     char ssid[AT_SSID_MAX + 1];
     uint8_t out[OUT];                      /* pas encore pris par le réseau */
@@ -40,8 +42,30 @@ static void op_leave(void *ctx) { ((wifi_t *)ctx)->joined = false; }
 static bool op_connected(void *ctx) { return ((wifi_t *)ctx)->fd >= 0; }
 static const char *op_version(void *ctx) { (void)ctx; return "0.1.0 (Phosquale)"; }
 static void op_reset(void *ctx) { ((wifi_t *)ctx)->reboot = true; }          /* fait après ce tour */
-static int op_listen(void *ctx, uint16_t port) { (void)ctx; return port ? AT_NET_FAIL : AT_NET_OK; }       /* n'accepte jamais d'appel */
-static bool op_accept(void *ctx) { (void)ctx; return false; }
+
+static int op_listen(void *ctx, uint16_t port)             /* port 0 : arrêt ; sinon écoute, sur la boucle locale seulement */
+{
+    wifi_t *w = ctx;
+    if (w->listen_fd >= 0) { net_close(w->listen_fd); w->listen_fd = -1; }
+    if (w->incoming >= 0) { net_close(w->incoming); w->incoming = -1; }
+    if (!port) return AT_NET_OK;
+    if (!net_ready()) return AT_NET_FAIL;
+    char p[8];
+    snprintf(p, sizeof p, "%u", port);
+    w->listen_fd = net_listen(p);
+    return w->listen_fd >= 0 ? AT_NET_OK : AT_NET_FAIL;
+}
+
+static bool op_accept(void *ctx)           /* décroche l'appel en attente : il devient la connexion en cours */
+{
+    wifi_t *w = ctx;
+    if (w->incoming < 0) return false;
+    if (w->fd >= 0) net_close(w->fd);
+    w->fd = w->incoming;
+    w->incoming = -1;
+    w->out_n = 0;
+    return true;
+}
 
 static int op_join(void *ctx, const char *ssid, const char *pass)          /* tout réseau convient ; rien n'est gardé du mot de passe */
 {
@@ -117,6 +141,8 @@ static int op_connect(void *ctx, const char *host, uint16_t port, bool tls)
 static void discard(wifi_t *w)
 {
     if (w->fd >= 0) net_close(w->fd);
+    if (w->listen_fd >= 0) net_close(w->listen_fd);
+    if (w->incoming >= 0) net_close(w->incoming);
     pthread_mutex_destroy(&w->lock);
     pthread_cond_destroy(&w->turn);
     free(w);
@@ -174,6 +200,7 @@ static void tick(wifi_t *w)
     if (w->reboot) {                       /* AT+RST : garde les réglages, comme la mémoire du Pico */
         struct at_config cfg = w->modem.cfg;
         op_close(w);
+        if (w->incoming >= 0) { net_close(w->incoming); w->incoming = -1; }
         at_modem_init(&w->modem, &w->ops, &cfg);
         pont_zero(&w->card, &w->modem);
         w->joined = true;
@@ -181,6 +208,10 @@ static void tick(wifi_t *w)
     }
     flush(w);
     receive(w);
+    if (w->listen_fd >= 0 && w->fd < 0 && w->incoming < 0) {                  /* un appel entrant : le modem sonne */
+        int c = net_accept(w->listen_fd);
+        if (c >= 0) { w->incoming = c; at_modem_ring(&w->modem); }
+    }
     if (w->out_n > OUT / 2 && w->card.demandes == w->card.faites) return;    /* le serveur ne prend plus : la file du Squale se remplit, rien n'est perdu */
     if (may_call(w) && net_ready()) {
         w->phase = RUNS;
@@ -205,6 +236,8 @@ wifi_t *wifi_open(void)
     pthread_mutex_init(&w->lock, NULL);
     pthread_cond_init(&w->turn, NULL);
     w->fd = -1;
+    w->listen_fd = -1;
+    w->incoming = -1;
     w->joined = true;
     strcpy(w->ssid, "Phosquale");
     w->ops = (struct at_modem_ops){.ctx = w, .write = op_write, .millis = op_millis, .write_space = op_space, .wifi_join = op_join, .wifi_leave = op_leave,
@@ -228,7 +261,11 @@ void wifi_close(wifi_t *w)
 void wifi_reset(wifi_t *w)
 {
     if (busy(w)) carte_ecrit(&w->card, R_ETAT, 0x43);        /* fait à la fin de l'appel */
-    else pont_zero(&w->card, &w->modem);
+    else {
+        if (w->incoming >= 0) { net_close(w->incoming); w->incoming = -1; }
+        if (w->listen_fd >= 0) { net_close(w->listen_fd); w->listen_fd = -1; }
+        pont_zero(&w->card, &w->modem);
+    }
 }
 
 void wifi_run(wifi_t *w, uint32_t cycles)

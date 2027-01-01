@@ -45,6 +45,8 @@ int net_connect(const char *host, const char *port, bool *resolved) { (void)port
 void net_close(int fd) { js_ferme(fd); }
 int net_recv(int fd, void *d, size_t n) { return js_recoit(fd, d, (int)n); }
 int net_send(int fd, const void *d, size_t n) { return js_envoie(fd, d, (int)n); }
+int net_listen(const char *port) { (void)port; return -1; }       /* un navigateur ne peut pas écouter */
+int net_accept(int fd) { (void)fd; return NET_ERROR; }
 #else
 #ifdef _WIN32
 #include <winsock2.h>
@@ -104,5 +106,29 @@ int net_send(int fd, const void *d, size_t n)
 {
     int k = (int)send(fd, d, n, MSG_NOSIGNAL);
     return k >= 0 ? k : again() ? NET_WAIT : NET_ERROR;
+}
+
+int net_listen(const char *port)           /* liée à la boucle locale : l'émulateur ne s'ouvre pas au réseau */
+{
+    struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM, .ai_flags = AI_NUMERICHOST}, *list = NULL;
+    int fd = -1, on = 1;
+    if (getaddrinfo("127.0.0.1", port, &hints, &list)) return -1;
+    for (struct addrinfo *a = list; a && fd < 0; a = a->ai_next) {
+        fd = (int)socket(a->ai_family, a->ai_socktype | SOCK_CLOEXEC, a->ai_protocol);
+        if (fd < 0) continue;
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, (const char *)&on, sizeof on);
+        if (bind(fd, a->ai_addr, a->ai_addrlen) || listen(fd, 1) || !no_wait(fd)) { net_close(fd); fd = -1; }
+    }
+    freeaddrinfo(list);
+    return fd;
+}
+
+int net_accept(int fd)
+{
+    int now = 1, c = (int)accept(fd, NULL, NULL);
+    if (c < 0) return again() ? NET_WAIT : NET_ERROR;
+    no_wait(c);
+    setsockopt(c, IPPROTO_TCP, TCP_NODELAY, (const char *)&now, sizeof now);
+    return c;
 }
 #endif

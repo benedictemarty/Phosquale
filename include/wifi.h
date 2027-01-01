@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Carte Wi-Fi picowifi2ext, en F0A0-F0AF : un modem AT dont le Wi-Fi est le réseau de l'ordinateur. Rien ne part avant qu'un programme ne compose. */
+/* Carte Wi-Fi picowifi2ext, en F0A0-F0AF : un modem AT dont le Wi-Fi est le réseau de l'ordinateur. Rien ne part avant qu'un programme ne compose.
+ * Elle sait aussi répondre (AT+CIPSERVER) : l'écoute est liée à la boucle locale, rien n'est exposé au réseau. */
 #ifndef PHOSQUALE_WIFI_H
 #define PHOSQUALE_WIFI_H
 #include <stdint.h>
