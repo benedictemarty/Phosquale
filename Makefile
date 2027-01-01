@@ -19,10 +19,10 @@ SDLL := $(shell pkg-config --libs sdl2)
 endif
 COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
-TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_wifi test_nano test_nanonet test_editeur test_telecharge test_rom_libre
+TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_wifi test_nano test_nanonet test_nanocart test_editeur test_telecharge test_rom_libre
 
 .PHONY: serveur test-serveur dist-n web run-web test-web dist-atelier dist-dynastar dynastar test-dynastar exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
-all: phosquale cartouches/terminal.rom cartouches/invasion.rom cartouches/serveur.rom cartouches/editeur.rom supports
+all: phosquale cartouches/terminal.rom cartouches/invasion.rom cartouches/serveur.rom cartouches/editeur.rom cartouches/nanopost.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
 $(B)/phosquale: $(COREO) $(APPO)
@@ -59,7 +59,11 @@ cartouches/serveur.rom: serveur/serveur.asm build/dos/asmram
 cartouches/editeur.rom: editeur/editeur.asm build/dos/asmram
 	@mkdir -p cartouches build
 	build/dos/asmram $< $@ -r C100 C4FF -s build/editeur.sym -L build/editeur.lst
+cartouches/nanopost.rom: nano/poste.asm build/dos/asmram
+	@mkdir -p cartouches build
+	build/dos/asmram $< $@ -r C100 C4FF -s build/nanopost.sym -L build/nanopost.lst
 test_wifi: cartouches/serveur.rom rom/moniteur.bin
+test_nanocart: cartouches/nanopost.rom rom/moniteur.bin
 test_editeur: cartouches/editeur.rom rom/moniteur.bin
 $(TESTS): %: $(B)/%
 	$<

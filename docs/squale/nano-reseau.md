@@ -72,6 +72,8 @@ phosquale --nano 5 --nano-hote 127.0.0.1:6503
 5. **Tête de réseau** (serveur maître, catalogue de logiciels) — fait.
 6. **Intégration Phosquale** (coupleur en `$F0B0`, option `--nano N`) — fait.
 7. **Transport de bus par TCP** (répéteur `nanobus`, option `--nano-hote`) — fait.
-8. À venir : **pilote 6809** en cartouche conduisant le MC6854 depuis le Squale ; puis
-   chargement de logiciels, disque réseau partagé, messagerie ; **vraie carte** et **FPGA**
-   (`nano20k_squale`, `ulx3s_squale`), comme E20.
+8. **Pilote 6809 en cartouche** — fait : `nano/poste.asm` → `cartouches/nanopost.rom`
+   conduit le MC6854 par les registres `$F0B0` pour demander un logiciel à la tête,
+   recevoir la réponse et ranger la charge en RAM. Test `tests/test_nanocart.c`.
+9. À venir : chargement de logiciels généralisé, disque réseau partagé, messagerie ;
+   **vraie carte** et **FPGA** (`nano20k_squale`, `ulx3s_squale`), comme E20.
