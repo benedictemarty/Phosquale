@@ -86,6 +86,44 @@ static void test_serveur(void)
     tape("AT+CIPSERVER=0\r"); CHECK(strstr(lit("OK\r\n"), "OK"));
 }
 
+/* ---- serveur en cartouche (E20.2) : images entières exécutées ---- */
+static void frames(int n) { while (n--) squale_frame(m); }
+static int recu_cart(int fd, void *b, size_t n)
+{
+    size_t k = 0;
+    for (int i = 0; i < 600 && k < n; i++) { ssize_t j = recv(fd, (char *)b + k, n - k, MSG_DONTWAIT); if (j > 0) k += (size_t)j; else squale_frame(m); }
+    return (int)k;
+}
+static void envoie_cart(int fd, const char *s, size_t n) { CHECK(send(fd, s, n, MSG_NOSIGNAL) == (ssize_t)n); }
+
+static void test_cartouche(void)
+{
+    char b[128];
+    if (!squale_load_rom(m, "rom/moniteur.bin")) { printf("serveur : moniteur libre absent, cartouche non essayée\n"); return; }
+    if (!squale_load_cart(m, "cartouches/serveur.rom")) { printf("serveur : cartouche absente\n"); return; }
+    CHECK(media_wifi(m, &c, true, msg));
+    squale_reset(m);
+    frames(150);                                             /* la cartouche met la carte en serveur (AT+CIPSERVER) */
+    /* le PC appelle : la cartouche décroche (S0) et sert la page d'accueil */
+    int cli = appelle(3615);
+    CHECK_EQ(recu_cart(cli, b, 65), 65); b[65] = 0;
+    CHECK((uint8_t)b[0] == 0x0C && strstr(b, "SERVEUR SQUALE") && strstr(b, "ENVOI"));
+    /* touche de fonction Envoi (SEP 'A') : page 2 */
+    envoie_cart(cli, "\x13\x41", 2);
+    CHECK_EQ(recu_cart(cli, b, 39), 39); b[39] = 0;
+    CHECK((uint8_t)b[0] == 0x0C && strstr(b, "PAGE 2"));
+    /* touche Sommaire (SEP 'F') : retour à l'accueil */
+    envoie_cart(cli, "\x13\x46", 2);
+    CHECK_EQ(recu_cart(cli, b, 65), 65); b[65] = 0; CHECK(strstr(b, "SERVEUR SQUALE"));
+    /* touche ordinaire : écho */
+    envoie_cart(cli, "Z", 1); CHECK(recu_cart(cli, b, 1) == 1 && b[0] == 'Z');
+    close(cli); frames(60);
+    /* le serveur écoute encore : un second appelant retrouve l'accueil */
+    cli = appelle(3615);
+    CHECK_EQ(recu_cart(cli, b, 65), 65); b[65] = 0; CHECK(strstr(b, "SERVEUR SQUALE"));
+    close(cli); frames(60);
+}
+
 static void test_absente(void)
 {
     for (int a = 0xF0A0; a < 0xF0B0; a++) { CHECK_EQ(r((uint16_t)a), 0xFF); w((uint16_t)a, 0x43); CHECK_EQ(r((uint16_t)a), 0xFF); }
@@ -185,6 +223,7 @@ int main(void)
     test_appel();
     test_attente();
     test_serveur();
+    test_cartouche();
     squale_free(m); free(m); close(server); if (peer >= 0) close(peer);
     return done("carte Wi-Fi");
 }

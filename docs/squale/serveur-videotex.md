@@ -71,11 +71,29 @@ un client couleur comme **SQMINITEL** (E16).
   que l'écoute persiste), arrêt du serveur. Passe sous `make tests` et
   `make SANITIZE=1 tests`.
 
+### Étape 2 — moteur serveur 6809 en cartouche (fait, 0.48.0)
+
+`serveur/serveur.asm` → `cartouches/serveur.rom` (assemblée par `asmram`,
+`make cartouches/serveur.rom`). Cartouche autonome, bootée par le moniteur :
+
+- `INIT` met la carte en serveur : `ATE0`, `ATS0=1` (réponse automatique),
+  `AT+CIPSERVER=1,3615` (le 3615 du kiosque Minitel).
+- Boucle : attend un appel (lit jusqu'à `CONNECT`), **sert la session**, puis
+  revient en écoute pour l'appelant suivant.
+- Session : envoie la page d'accueil, puis suit les **touches de fonction** —
+  `Envoi` (SEP `A`) → page 2, `Sommaire` (SEP `F`) → accueil — et fait l'**écho**
+  des touches imprimables. Raccrochage détecté par le bit 2 de `NETAT`.
+- Primitives Wi-Fi côté 6809, sur le modèle de `dos/reseau.asm` : `ENVOIE` (attend
+  le bit 1), `RECOIS` (attend le bit 0), `CHAINE`, `$43` pour raccrocher.
+- Les pages sont minimales (texte + `FF`) ; le format riche vient en E20.3.
+- Test : groupe « cartouche » de `tests/test_wifi.c` — appel, page d'accueil,
+  touches Envoi/Sommaire, écho, raccrochage, **second appel**. Passe sous
+  `make tests` et `SANITIZE=1`.
+
 ## Reste à faire
 
 | Étape | Contenu |
 |---|---|
-| E20.2 | Moteur serveur 6809 en cartouche : décrochage, envoi des pages, lecture des touches de fonction |
 | E20.3 | Format de pages Vidéotex (source → flux Télétel `.vdt`) et arborescence de choix |
 | E20.4 | Messagerie / boîtes aux lettres |
 | E20.5 | Serveur DEMO (décroche, sert des pages, répond aux touches) et notice |
