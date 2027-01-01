@@ -84,3 +84,16 @@ de programme, accès au disque commun, message. Ce choix reste à figer en E21.2
 6. **Messagerie** : échange de messages et de fichiers poste-à-poste et avec le maître.
 7. **Serveur maître côté hôte** : catalogue, notice, outil.
 8. **Essais bout à bout** puis **vraie carte** et **FPGA** (`nano20k_squale`, `ulx3s_squale`), comme E20.
+
+## Mode fidèle (coupleur MC6854)
+
+À côté du coupleur inventé ci-dessus, un **coupleur fidèle** reproduit le **vrai** protocole
+Nanoréseau Thomson/Léanord (voir `NanoReseau/docs/protocole-nanoreseau-thomson.md` et
+`NanoReseau/docs/mode-fidele.md`) : contrôleur **MC6854 (ADLC)**, bus **RS-485** partagé en
+**CSMA**, trames **HDLC** (FCS CRC-16/X-25), protocole à en-tête 3 octets
+`dst | mot de contrôle | exp` et codes tâche réseau (CTR), tête de réseau servant des
+chargements. Il est exposé sur le bus en **$F0B0** (indice `a & 7` : registres 0-3 = MC6854,
+registre 4 = numéro de station) par le coupleur `nanofid` (`src/io/nano/nanofid.c`), via
+l'option **`--nano-fidele N`** (exclusive de `--nano` / `--nano-hote`). Test
+`tests/test_nanofidele.c`. Reste à faire : transport de bus par TCP pour relier plusieurs
+émulateurs sur un même bus fidèle, et un pilote 6809 en cartouche.

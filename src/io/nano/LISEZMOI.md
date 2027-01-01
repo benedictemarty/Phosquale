@@ -1,10 +1,19 @@
 # Coupleur Nano-Réseau
 
-Copie synchronisée de `nano.c` et `nano.h` du projet **NanoReseau** (`~/Projets/NanoReseau`),
-version 0.1.0, même auteur, EUPL-1.2.
-
+Copie synchronisée du projet **NanoReseau** (`~/Projets/NanoReseau`), même auteur, EUPL-1.2.
 Ne pas les modifier ici : corriger là-bas, puis recopier (même règle que `picowifi/`).
 
-Le coupleur répond sur le bus du Squale en F0B0-F0BF. Le branchement propre à Phosquale
-(`squale_plug_nano`, décodage du bus, option `--nano`, instantané) est dans `src/machine.c`,
-`src/main.c`, `src/config.c` et `src/storage/state.c`.
+Deux piles, toutes deux en F0B0-F0BF (exclusives l'une de l'autre) :
+
+- **Coupleur inventé** (`nano.c`/`nano.h`, transport `trame.c`/`hote.c`) : réseau propre au
+  Squale, trames `[dst][src][type][long]` sur TCP. Branchement : `squale_plug_nano`,
+  options `--nano` / `--nano-hote`.
+- **Coupleur fidèle** (`hdlc`, `mc6854`, `bus`, `nrp`, `tete`, enveloppés par `nanofid.c`/
+  `nanofid.h`) : reproduit le vrai Nanoréseau Thomson (MC6854, bus RS-485 en CSMA, HDLC,
+  en-tête 3 octets, codes tâche réseau). Registres sur `a & 7` (0-3 = MC6854, 4 = n° de
+  station). Branchement : `squale_plug_nanofid`, option `--nano-fidele N`. Voir
+  `NanoReseau/docs/protocole-nanoreseau-thomson.md` et `docs/mode-fidele.md`.
+
+`nanofid.c`/`nanofid.h` sont propres à Phosquale (l'enveloppe de bus) ; tous les autres
+fichiers viennent de NanoReseau. Le branchement (décodage du bus, instantané, options) est
+dans `src/machine.c`, `src/main.c`, `src/config.c`, `src/storage/state.c`.

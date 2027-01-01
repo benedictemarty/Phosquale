@@ -44,6 +44,7 @@ static void usage(void)
          "      --wifi              carte Wi-Fi picowifi2ext en F0A0 : un programme y compose par ATDT hote:port\n"
          "      --nano              coupleur Nano-Réseau en F0B0 : réseau local de salle de classe\n"
          "      --nano-hote H:PORT  relie le coupleur à un maître Nano-Réseau (boucle locale) ; --nano-numero N : numéro de poste 1 à 31 (défaut 1)\n"
+         "      --nano-fidele N     coupleur Nano-Réseau fidèle (MC6854) en F0B0, station N (1 à 31) ; exclusif de --nano\n"
          "      --pen X,Y           crayon optique posé sur l'écran, (0,0) en bas à gauche (sans fenêtre)\n"
          "  -h, --help / -V, --version\n"
          "Fenêtre : F1 menu, F2 et F4 instantané rapide (sauver, reprendre), F5 réinitialise, F6 lecture ou pause, F7 rembobine, F10 quitte, F11 plein écran, F12 copie d'écran ; manettes du PC, ou pavé numérique et 0 pour le tir ; crayon optique : souris, bouton gauche");
@@ -79,17 +80,17 @@ static bool find_charset(squale_t *m)      /* dans roms/ puis ici, d'abord du do
 
 int main(int argc, char **argv)
 {
-    enum { O_CHARSET = 256, O_BOOT, O_TYPE, O_TYPEAT, O_SHOT, O_WAV, O_SCALE, O_TURBO, O_REC, O_DISK, O_DISK2, O_PROTECT, O_NEW, O_CFG, O_NOCFG, O_STATE, O_SAVESTATE, O_PRINTER, O_PEN, O_MODEM, O_WIFI, O_NANO, O_NANOHOTE, O_NANONUM };
+    enum { O_CHARSET = 256, O_BOOT, O_TYPE, O_TYPEAT, O_SHOT, O_WAV, O_SCALE, O_TURBO, O_REC, O_DISK, O_DISK2, O_PROTECT, O_NEW, O_CFG, O_NOCFG, O_STATE, O_SAVESTATE, O_PRINTER, O_PEN, O_MODEM, O_WIFI, O_NANO, O_NANOHOTE, O_NANONUM, O_NANOFID };
     static const struct option opts[] = {
         {"rom", 1, 0, 'r'}, {"cart", 1, 0, 'c'}, {"tape", 1, 0, 't'}, {"turbo-tape", 0, 0, O_TURBO}, {"record", 1, 0, O_REC}, {"disk", 1, 0, O_DISK}, {"disk2", 1, 0, O_DISK2}, {"protect", 0, 0, O_PROTECT}, {"new-disk", 1, 0, O_NEW}, {"headless", 0, 0, 'n'}, {"debug", 0, 0, 'd'}, {"frames", 1, 0, 'f'}, {"help", 0, 0, 'h'},
         {"version", 0, 0, 'V'}, {"charset", 1, 0, O_CHARSET}, {"boot-rom", 0, 0, O_BOOT}, {"type-keys", 1, 0, O_TYPE},
-        {"wifi", 0, 0, O_WIFI}, {"type-at", 1, 0, O_TYPEAT}, {"screenshot", 1, 0, O_SHOT}, {"audio-wav", 1, 0, O_WAV}, {"scale", 1, 0, O_SCALE}, {"config", 1, 0, O_CFG}, {"no-config", 0, 0, O_NOCFG}, {"state", 1, 0, O_STATE}, {"save-state", 1, 0, O_SAVESTATE}, {"printer", 1, 0, O_PRINTER}, {"pen", 1, 0, O_PEN}, {"modem", 1, 0, O_MODEM}, {"nano", 0, 0, O_NANO}, {"nano-hote", 1, 0, O_NANOHOTE}, {"nano-numero", 1, 0, O_NANONUM}, {0, 0, 0, 0}};
+        {"wifi", 0, 0, O_WIFI}, {"type-at", 1, 0, O_TYPEAT}, {"screenshot", 1, 0, O_SHOT}, {"audio-wav", 1, 0, O_WAV}, {"scale", 1, 0, O_SCALE}, {"config", 1, 0, O_CFG}, {"no-config", 0, 0, O_NOCFG}, {"state", 1, 0, O_STATE}, {"save-state", 1, 0, O_SAVESTATE}, {"printer", 1, 0, O_PRINTER}, {"pen", 1, 0, O_PEN}, {"modem", 1, 0, O_MODEM}, {"nano", 0, 0, O_NANO}, {"nano-hote", 1, 0, O_NANOHOTE}, {"nano-numero", 1, 0, O_NANONUM}, {"nano-fidele", 1, 0, O_NANOFID}, {0, 0, 0, 0}};
     const char *rom = NULL, *charset = NULL, *cart = NULL, *shot = NULL, *wav = NULL, *tape = NULL, *rec = NULL, *disk[2] = {NULL, NULL}, *blank = NULL, *cfg = "phosquale.cfg", *state = NULL, *keep = NULL, *paper = NULL, *phone = NULL, *nanohote = NULL;
     char msg[MSG_CAP];
     config_t c;
     char *text = NULL;
     bool headless = false, boot = false, turbo = false, debug = false, protect = false, wifi = false, nano = false;
-    long frames = 500, type_at = 100, scale = 0, nanonum = 1;
+    long frames = 500, type_at = 100, scale = 0, nanonum = 1, nanofid = -1;
     int o, rc = 1, pen[2] = {-1, -1};
     system_start(argc, argv);
     while ((o = getopt_long(argc, argv, "r:c:t:dnf:hV", opts, NULL)) != -1) {
@@ -114,6 +115,7 @@ int main(int argc, char **argv)
         case O_NANO: nano = true; break;
         case O_NANOHOTE: nanohote = optarg; break;
         case O_NANONUM: ok = number(optarg, 1, 31, &nanonum); break;
+        case O_NANOFID: ok = number(optarg, 1, 31, &nanofid); break;
         case O_PRINTER: paper = optarg; break;
         case 'd': debug = true; break;
         case 'n': headless = true; break;
@@ -162,6 +164,13 @@ int main(int argc, char **argv)
         poste_t *p = poste_ouvre(m->nano, h, (uint16_t)pt, (uint8_t)nanonum);
         if (!p) { fprintf(stderr, "Nano-Réseau : connexion au maître %s impossible\n", nanohote); goto out; }
         squale_plug_nano_poste(m, p);
+    }
+    if (nanofid >= 0) {
+        if (m->nano || m->nano_poste) {
+            fprintf(stderr, "--nano-fidele est exclusif de --nano / --nano-hote\n"); goto out;
+        }
+        squale_plug_nanofid(m, nanofid_open((uint8_t)nanofid));
+        if (!m->nanofid) { fprintf(stderr, "Nano-Réseau fidèle : initialisation impossible\n"); goto out; }
     }
     if (rom && !media_set_rom(m, rom)) { fprintf(stderr, "ROM refusée (4 ou 8 Kio attendus) : %s\n", rom); goto out; }
     if (!rom && !boot) media_set_rom(m, NULL);
