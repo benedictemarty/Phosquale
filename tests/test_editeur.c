@@ -1,15 +1,15 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Éditeur de pages Vidéotex (E20.3c.1) : saisie G0, curseur, sérialisation .VDT. */
+/* Éditeur de pages Vidéotex (E20.3c) : saisie G0, curseur, couleurs, sérialisation .VDT. */
 #include "check.h"
 #include "state.h"
 #include <stdio.h>
 #include <stdlib.h>
 
-/* adresses : grille et tampon .VDT de la cartouche, file clavier et variables du moniteur */
+/* adresses : grille, plan de couleurs et tampon .VDT de la cartouche, file clavier et variables */
 enum {
-    GRID = 0x6000, VDTBUF = 0x6800,
-    NFILE = 0xEF73, KFILE = 0xEF74, /* nfile, file[0] */
-    CX = 0xC27D, CY = 0xC27E        /* variables de editeur.asm */
+    GRID = 0x6000, COLGRID = 0x6400, VDTBUF = 0x6800,
+    NFILE = 0xEF73, KFILE = 0xEF74,   /* nfile, file[0] du moniteur */
+    CX = 0xC357, CY = 0xC358, CURCOL = 0xC35A /* variables de editeur.asm */
 };
 
 static squale_t *m;
@@ -35,46 +35,65 @@ int main(void)
     if (!squale_load_rom(m, "rom/moniteur.bin")) { printf("editeur : moniteur libre absent, cartouche non essayée\n"); squale_free(m); free(m); return 0; }
     if (!squale_load_cart(m, "cartouches/editeur.rom")) { printf("editeur : cartouche absente\n"); squale_free(m); free(m); return 0; }
     squale_reset(m);
-    frames(250);                                 /* amorce + page vide + affichage des 24 rangées */
+    frames(300);                                 /* amorce + page vide + affichage des 24 rangées */
 
-    /* page vide : grille d'espaces, curseur en haut à gauche */
+    /* page vide : grille d'espaces, couleur par défaut (blanc sur noir), curseur en haut à gauche */
     CHECK_EQ(m->ram[GRID], 0x20);
     CHECK_EQ(m->ram[GRID + 40 * 24 - 1], 0x20);
+    CHECK_EQ(m->ram[COLGRID], 0x70);
+    CHECK_EQ(m->ram[CURCOL], 0x70);
     CHECK_EQ(m->ram[CX], 0);
     CHECK_EQ(m->ram[CY], 0);
 
-    /* saisie « HI » : écrit dans la grille et avance le curseur */
+    /* saisie « HI » en couleur par défaut */
     key('H');
     key('I');
     CHECK_EQ(m->ram[GRID + 0], 'H');
     CHECK_EQ(m->ram[GRID + 1], 'I');
+    CHECK_EQ(m->ram[COLGRID + 0], 0x70);
     CHECK_EQ(m->ram[CX], 2);
-    CHECK_EQ(m->ram[CY], 0);
 
-    /* flèche bas : descend d'une ligne, colonne gardée */
+    /* encre verte (Télétel 2) par ESC $42, puis « G » */
+    key(0x1B);
+    key(0x42);
+    CHECK_EQ(m->ram[CURCOL], 0x20);              /* encre 2, fond 0 */
+    key('G');
+    CHECK_EQ(m->ram[GRID + 2], 'G');
+    CHECK_EQ(m->ram[COLGRID + 2], 0x20);
+    CHECK_EQ(m->ram[CX], 3);
+
+    /* flèche bas : descend d'une ligne, colonne gardée ; la couleur courante reste verte */
     key(0x0A);
     CHECK_EQ(m->ram[CY], 1);
-    CHECK_EQ(m->ram[CX], 2);
+    CHECK_EQ(m->ram[CX], 3);
     key('X');
-    CHECK_EQ(m->ram[GRID + 40 * 1 + 2], 'X');
+    CHECK_EQ(m->ram[GRID + 40 * 1 + 3], 'X');
+    CHECK_EQ(m->ram[COLGRID + 40 * 1 + 3], 0x20);
 
-    /* flèche gauche puis gauche : borne à la colonne 0 */
-    key(0x08);
-    CHECK_EQ(m->ram[CX], 2);                      /* X avait avancé à 3 ; retour à 2 */
-
-    /* retour chariot : colonne 0, ligne suivante */
+    /* retour en haut puis retour chariot : colonne 0, ligne suivante */
+    key(0x0B);
+    CHECK_EQ(m->ram[CY], 0);
     key(0x0D);
     CHECK_EQ(m->ram[CX], 0);
-    CHECK_EQ(m->ram[CY], 2);
+    CHECK_EQ(m->ram[CY], 1);
 
-    /* sérialisation (CTRL-C) : flux .VDT dans VDTBUF */
+    /* sérialisation (CTRL-C) : flux .VDT avec attributs Télétel ESC */
     key(0x03);
     CHECK_EQ(m->ram[VDTBUF + 0], 0x0C);          /* FF : efface */
-    CHECK_EQ(m->ram[VDTBUF + 1], 0x1F);          /* US : positionnement */
-    CHECK_EQ(m->ram[VDTBUF + 2], 0x40);          /* rangée 0 -> $40 */
+    CHECK_EQ(m->ram[VDTBUF + 1], 0x1F);          /* US */
+    CHECK_EQ(m->ram[VDTBUF + 2], 0x40);          /* rangée 0 */
     CHECK_EQ(m->ram[VDTBUF + 3], 0x41);          /* colonne 1 */
-    CHECK_EQ(m->ram[VDTBUF + 4], 'H');
-    CHECK_EQ(m->ram[VDTBUF + 5], 'I');
+    CHECK_EQ(m->ram[VDTBUF + 4], 0x1B);          /* ESC */
+    CHECK_EQ(m->ram[VDTBUF + 5], 0x47);          /* encre blanc (7) : $40+7 */
+    CHECK_EQ(m->ram[VDTBUF + 6], 0x1B);          /* ESC */
+    CHECK_EQ(m->ram[VDTBUF + 7], 0x50);          /* fond noir (0) : $50+0 */
+    CHECK_EQ(m->ram[VDTBUF + 8], 'H');
+    CHECK_EQ(m->ram[VDTBUF + 9], 'I');           /* même couleur : pas de ré-émission */
+    CHECK_EQ(m->ram[VDTBUF + 10], 0x1B);         /* ESC : couleur changée */
+    CHECK_EQ(m->ram[VDTBUF + 11], 0x42);         /* encre verte (2) : $40+2 */
+    CHECK_EQ(m->ram[VDTBUF + 12], 0x1B);
+    CHECK_EQ(m->ram[VDTBUF + 13], 0x50);         /* fond noir */
+    CHECK_EQ(m->ram[VDTBUF + 14], 'G');
 
     squale_free(m);
     free(m);

@@ -166,16 +166,38 @@ pages de la Télématic.
   les touches sont injectées par la file clavier du moniteur (`nfile`/`file`).
   Passe sous `make test_editeur` et `SANITIZE=1`.
 
-Reste pour l'éditeur de pages : attributs `ESC` (couleurs d'encre et de fond,
-vidéo inverse, clignotement, double taille), **mosaïques G1** (rendu sur l'EF9365),
-**accents G2**, couper/coller et mini-pages, et la **sauvegarde disque** du `.VDT`
-via SQDOS (E20.3c.2 et suivantes).
+### Étape 3c.2 — attributs de couleur (fait, 0.54.0)
+
+La page garde maintenant un **plan de couleurs** en parallèle des codes G0 : un
+octet par case (`$6400`, 960 octets), **encre** en poids fort et **fond** en poids
+faible, en **indices Télétel 0–7** (noir, rouge, vert, jaune, bleu, magenta, cyan,
+blanc). Une **couleur courante** (`CURCOL`, défaut encre blanche sur fond noir)
+s'applique aux caractères saisis.
+
+- **Choix de la couleur** façon Télétel : **`ESC`** (`$1B`) puis l'attribut —
+  `$40`–`$47` pour l'encre, `$50`–`$57` pour le fond. La saisie suivante prend la
+  nouvelle couleur ; le curseur ne bouge pas.
+- **Affichage** : les numéros de couleur du moniteur diffèrent de ceux du Télétel
+  (moniteur : 0 blanc … 7 noir ; Télétel : 0 noir … 7 blanc), donc une petite table
+  `T2M` traduit l'indice Télétel en indice moniteur, puis on émet `$04` (encre) et
+  `$05` (fond) avant la case. L'émission n'a lieu qu'au **changement** de couleur le
+  long d'une rangée.
+- **Sérialisation `.VDT`** : émet les vrais codes **`ESC` Télétel** (`ESC`+`$40`+encre,
+  `ESC`+`$50`+fond), une fois par changement de couleur sur la rangée — relisibles
+  par un client Minitel, au contraire des codes `$04`/`$05` propres au moniteur.
+
+- Test : `tests/test_editeur.c` — couleur par défaut, `ESC $42` (encre verte),
+  report sur les caractères et rangées suivantes, attributs dans le flux `.VDT`.
+
+Reste pour l'éditeur de pages : **vidéo inverse, clignotement, double taille** (via
+`ESC` aussi), **mosaïques G1** (rendu sur l'EF9365), **accents G2**, couper/coller et
+mini-pages, et la **sauvegarde disque** du `.VDT` via SQDOS (E20.3c.3 et suivantes).
 
 ## Reste à faire
 
 | Étape | Contenu |
 |---|---|
-| E20.3c | Éditeur de **pages Vidéotex** sur le Squale — noyau G0 (curseur, saisie, sérialisation `.vdt`) **fait (0.52.0)** ; reste attributs `ESC`, mosaïques G1, accents G2, sauvegarde disque |
+| E20.3c | Éditeur de **pages Vidéotex** sur le Squale — noyau G0 **fait (0.52.0)**, attributs de couleur `ESC` **faits (0.54.0)** ; reste vidéo inverse/clignotement/double taille, mosaïques G1, accents G2, sauvegarde disque |
 | E20.3d | Éditeur d'**arborescence** sur le Squale (types de page, nom, temporisation, protection, liens, sauvegarde `.srv`) |
 | E20.4 | Messagerie / boîtes aux lettres |
 | E20.5 | Serveur DEMO (décroche, sert des pages, répond aux touches) et notice |
