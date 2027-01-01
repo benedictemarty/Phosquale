@@ -67,6 +67,12 @@ PC gamepads are used as Squale joysticks. "./phosquale --help" lists the
 options. "--wifi", or the line "Carte Wi-Fi" of the F1 menu, adds an emulated
 picowifi2ext Wi-Fi card at F0A0 (a project not built yet): nothing is sent
 until a Squale program dials.
+Network disk: in the F1 menu, "Disquette 2", then "Disquette de Prophet, par
+Internet" downloads a read-only disk of free programs (SQLBASIC, DynaStar,
+Pascal) and puts it in drive 1; a copy stays in the folder "disquettes". In
+SQLDOS, CAT 1 lists it. The SQLDOS command NET reads the same disk as drive N:
+through the emulated Wi-Fi card. Both connect to prophet.3617.fr, without
+encryption, only when you ask.
 "--charset libre" selects the free EF9365 characters, which are also used when
 charset_ef9365.rom is not there.
 

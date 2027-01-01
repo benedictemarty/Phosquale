@@ -111,6 +111,12 @@ const serveur = http.createServer((q, r) => {
   await tape(p, 'NET 127.0.0.1:' + serveur.address().port + '/supports/n.dsk\r', 200); await p.waitForTimeout(2500);
   await tape(p, 'COPY N:NOUVELLE.TXT,1.COPIE.TXT\r', 200);
   verifie(await attend('n1.imd', 'VENU DU SITE'), 'N: : fichier du site non copié');
+  /* NET sans adresse : le catalogue, demandé au site de la page */
+  const image = fs.readFileSync(brut); let vues = 0;
+  await p.route('**/files/n-squale/2', r => { const g = /^bytes=(\d+)-(\d+)$/.exec(r.request().headers().range || ''); vues++; r.fulfill({ status: g ? 206 : 400, body: g ? image.subarray(+g[1], +g[2] + 1) : '' }); });
+  await tape(p, 'NET OFF\r', 200); await p.waitForTimeout(500); await tape(p, 'NET\r', 200); await p.waitForTimeout(2500); await tape(p, 'COPY N:NOUVELLE.TXT,1.COPIE2.TXT\r', 200);
+  let copie = false; for (let i = 0; i < 80 && !copie; i++) { await p.waitForTimeout(100); await avance(p, 20); copie = extrait(await enregistre1('n2.imd'), 'COPIE2.TXT') === 'VENU DU SITE'; }
+  verifie(copie && vues > 3, 'N: : catalogue non lu, ' + vues + ' demandes');
   await tape(p, 'NET example.org/supports/n.dsk\r', 300); await p.waitForTimeout(500); await p.screenshot({ path: path.join(T, 'n.png') });
   await p.close(); fs.rmSync(brut);
   };

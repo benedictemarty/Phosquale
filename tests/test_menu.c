@@ -134,21 +134,21 @@ static void test_media(void)
 
 static void test_disks(void)
 {
-    take(I_DISK1, 1); CHECK(m->fdc_on && m->fdc.disk[0] && !m->fdc.disk[0]->protect);
-    take(I_DISK2, 1); CHECK(n.error && n.browsing && !m->fdc.disk[1]);           /* déjà dans l'autre lecteur */
-    n.file = 3; menu_key(&n, K_ENTER); CHECK(!n.error && m->fdc.disk[1] && !strcmp(c.disk[1], "disquettes/b.imd"));
+    take(I_DISK1, 2); CHECK(m->fdc_on && m->fdc.disk[0] && !m->fdc.disk[0]->protect);
+    take(I_DISK2, 2); CHECK(n.error && n.browsing && !m->fdc.disk[1]);           /* déjà dans l'autre lecteur */
+    n.file = 4; menu_key(&n, K_ENTER); CHECK(!n.error && m->fdc.disk[1] && !strcmp(c.disk[1], "disquettes/b.imd"));
     at(I_PROTECT); menu_key(&n, K_ENTER); CHECK(c.protect && m->fdc.disk[0]->protect);
     menu_key(&n, K_ENTER); CHECK(!c.protect && !m->fdc.disk[0]->protect && !m->fdc.disk[1]->protect);
     /* reprise du même fichier : les changements sont écrits, puis relus */
     m->fdc.disk[0]->t[0][0]->s[0].data[5] = 0x99; m->fdc.disk[0]->dirty = true;
-    take(I_DISK1, 1); CHECK(m->fdc.disk[0] && m->fdc.disk[0]->t[0][0]->s[0].data[5] == 0x99 && !m->fdc.disk[0]->dirty);
+    take(I_DISK1, 2); CHECK(m->fdc.disk[0] && m->fdc.disk[0]->t[0][0]->s[0].data[5] == 0x99 && !m->fdc.disk[0]->dirty);
     /* format impossible en .dsk : écrite à côté, jamais perdue */
     CHECK(!rename("disquettes/b.imd", "disquettes/b.dsk"));
     free(m->fdc.disk[1]->path); m->fdc.disk[1]->path = strdup("disquettes/b.dsk");
     m->fdc.disk[1]->t[0][0]->s[0].data[5] = 0x77; m->fdc.disk[1]->dirty = true;
     at(I_DISK2); menu_key(&n, K_DEL); CHECK(!n.error && !m->fdc.disk[1] && !access("disquettes/b.dsk.imd", R_OK) && strstr(n.msg, "b.dsk.imd"));
     /* écriture impossible : la disquette reste dans le lecteur */
-    take(I_DISK2, 2); CHECK(m->fdc.disk[1] != NULL);
+    take(I_DISK2, 3); CHECK(m->fdc.disk[1] != NULL);
     free(m->fdc.disk[1]->path); m->fdc.disk[1]->path = strdup("nulle/part.dsk"); m->fdc.disk[1]->dirty = true;
     at(I_DISK2); menu_key(&n, K_DEL); CHECK(n.error && m->fdc.disk[1]);
     m->fdc.disk[1]->dirty = false; menu_key(&n, K_DEL); CHECK(!m->fdc.disk[1]);

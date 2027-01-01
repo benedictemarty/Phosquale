@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 #include "config.h"
+#include "net.h"
 #include "systeme.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -222,6 +223,76 @@ bool media_disk(squale_t *m, config_t *c, int drive, const char *path, char msg[
     } else say(msg, true, drive ? "Disquette 2 retirée" : "Disquette 1 retirée", "");
     if (*note) strcpy(msg, note);
     return true;
+}
+
+char media_prophet[LINE_CAP] = "prophet.3617.fr:8998";
+
+/* L'image du réseau a autant de secteurs dans chaque piste. FLEX veut une piste 0 en simple densité, dix secteurs par face : lui rendre sa forme,
+ * si le reste est bien vide, et espacer les secteurs, comme sur une disquette formatée par SQLDOS. */
+static bool shape_disk(disk_t *d)
+{
+    static const uint8_t vide[256];
+    for (int h = 0; h < 2; h++) {
+        const track_t *t = d->t[0][h];
+        if (!t || t->count != 16) return true;                /* une autre géométrie : la laisser */
+        for (int i = 0; i < 16; i++) if (t->s[i].r > 20 && memcmp(t->s[i].data, vide, 256)) return true;
+    }
+    static sector_t s[32];
+    for (int i = 0; i < 32; i++) s[i] = d->t[0][i / 16]->s[i % 16];
+    for (int h = 0; h < 2; h++) {
+        track_t *t = disk_track(d, 0, h, false);
+        if (!t) return false;
+        t->count = 10;
+        for (int i = 0, k = 0; i < 10; i++, k = (k + 3) % 10) { t->s[k] = s[h * 10 + i]; t->s[k].h = (uint8_t)h; }
+    }
+    for (int c = 1; c < DISK_TRACKS; c++)
+        for (int h = 0; h < 2; h++) {
+            track_t *t = d->t[c][h];
+            if (!t || t->count != 16) continue;
+            memcpy(s, t->s, 16 * sizeof *s);
+            for (int i = 0, k = 0; i < 16; i++, k = (k + 5) % 16) t->s[k] = s[i];
+        }
+    return true;
+}
+
+static bool fetch_disk(void)
+{
+    enum { MAX = 1 << 20 };
+    static const char tmp[] = NET_DISK ".tmp";
+    char host[LINE_CAP];
+    snprintf(host, sizeof host, "%s", media_prophet);
+    char *port = strrchr(host, ':');
+    uint8_t *d = malloc(MAX);
+    if (!port || !d) { free(d); return false; }
+    *port++ = 0;
+    const long n = net_fetch(host, port, "/files/n-squale/2", d, MAX);
+    bool ok = false;
+    if (n > 0) {
+        system_folder("disquettes");
+        FILE *f = fopen(tmp, "wb");
+        ok = f && fwrite(d, 1, (size_t)n, f) == (size_t)n;
+        if (f && fclose(f)) ok = false;
+        disk_t *t = ok ? disk_open(tmp) : NULL;                 /* une vraie disquette ? sinon, l'ancienne copie reste */
+        ok = t && shape_disk(t) && disk_save(t, tmp);
+        disk_free(t);
+        if (ok) {
+            chmod(NET_DISK, 0644);                             /* Windows ne remplace pas un fichier protégé */
+            ok = system_replace(tmp, NET_DISK) && !chmod(NET_DISK, 0444);
+        }
+        if (!ok) remove(tmp);
+    }
+    free(d);
+    return ok;
+}
+
+bool media_net_disk(squale_t *m, config_t *c, int drive, char msg[MSG_CAP])
+{
+    const disk_t *other = m->fdc.disk[!drive];
+    if (other && other->path && system_same(other->path, NET_DISK)) return say(msg, false, "Cette disquette est déjà dans l'autre lecteur", "");
+    const bool neuve = fetch_disk();
+    if (!neuve && access(NET_DISK, R_OK)) return say(msg, false, "Prophet ne répond pas ; vérifier la connexion à Internet", "");
+    if (!media_disk(m, c, drive, NET_DISK, msg)) return false;
+    return say(msg, true, neuve ? "Disquette de Prophet en place, à lire seulement" : "Prophet ne répond pas : copie du dernier téléchargement en place", "");
 }
 
 bool media_drop(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP])

@@ -13,6 +13,8 @@ Press Return at the date question. At the "+++" prompt:
   DELETE NOTE.TXT          then the O key (oui), without Return
   FORMAT 1,NAME            erases drive 1
   COPY 0,1 then LINK 1.SQLDOS   make a bootable copy
+  NET, then CAT N:         read-only network disk; needs the picowifi2ext Wi-Fi
+                           card, emulated by Phosquale ("--wifi" or F1 menu)
 
 Works with the free monitor SQLMON and with the original SQMON V2R1. Files
 were exchanged both ways with FLEX 9 in the emulator.

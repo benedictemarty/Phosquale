@@ -23,6 +23,7 @@ static const char *base(const char *p)                       /* dernier nom du c
     while (k && p[k - 1] != '/') k--;
     return p + k;
 }
+#define NET_ITEM "prophet:"                                /* première ligne de la liste des disquettes ; aucun fichier ne peut y porter ce nom */
 static bool file_item(int i) { return i == I_ROM || i == I_CART || i == I_TAPE || i == I_DISK1 || i == I_DISK2; }
 
 static char *path_of(config_t *c, int item)
@@ -41,7 +42,7 @@ static bool insert(menu_t *n, const char *p)
 {
     int i = n->cursor;
     bool ok = i == I_ROM ? media_rom(n->m, n->c, p, n->msg) : i == I_CART ? media_cart(n->m, n->c, p, n->msg)
-            : i == I_TAPE ? media_tape(n->m, n->c, p, n->msg) : media_disk(n->m, n->c, i == I_DISK2, p, n->msg);
+            : i == I_TAPE ? media_tape(n->m, n->c, p, n->msg) : p && !strcmp(p, NET_ITEM) ? media_net_disk(n->m, n->c, i == I_DISK2, n->msg) : media_disk(n->m, n->c, i == I_DISK2, p, n->msg);
     n->error = !ok;
     if (ok && p && (i == I_ROM || i == I_CART)) n->open = false;
     return ok;
@@ -130,8 +131,9 @@ static void browse(menu_t *n)                                /* liste courte : l
     bool seen = false;
     n->folder = n->cut = false;
     n->wrong = n->nfiles = n->file = n->top = 0;
-    int fixed = n->cursor == I_ROM ? 2 : 0;                   /* les deux ROM intégrées, en tête */
-    if (fixed) { strcpy(n->files[0], ROM_OPEN); strcpy(n->files[1], ROM_BOOT); n->nfiles = fixed; }
+    int fixed = n->cursor == I_ROM ? 2 : n->cursor == I_DISK1 || n->cursor == I_DISK2;                   /* en tête : les deux ROM intégrées, ou la disquette du réseau */
+    if (fixed == 1) strcpy(n->files[n->nfiles++], NET_ITEM);
+    else if (fixed) { strcpy(n->files[0], ROM_OPEN); strcpy(n->files[1], ROM_BOOT); n->nfiles = fixed; }
     snprintf(own, sizeof own, "%s", now);
     char *slash = strrchr(own, '/');       /* et le dossier du fichier déjà en place */
     if (slash) slash[slash == own || slash[-1] == ':'] = 0; else strcpy(own, ".");
@@ -399,7 +401,8 @@ static void draw_browser(const menu_t *n, grid_t *g)
         bool sel = i == n->file;
         const char *p = i >= f ? n->files[i - f] : NULL, *b;
         uint8_t at = A(sel ? BLACK : !p ? YELLOW : is_folder(p) ? GREEN : WHITE, sel ? CYAN : NAVY);
-        if (p) b = strcmp(p, ROM_OPEN) || n->folder ? strcmp(p, ROM_BOOT) || n->folder ? base(p) : "ROM d'amorçage maison, cartouches seulement" : "SQLMON 2026.8, moniteur libre intégré";
+        if (p && !n->folder && !strcmp(p, NET_ITEM)) b = "Disquette de Prophet, par Internet";
+        else if (p) b = strcmp(p, ROM_OPEN) || n->folder ? strcmp(p, ROM_BOOT) || n->folder ? base(p) : "ROM d'amorçage maison, cartouches seulement" : "SQLMON 2026.8, moniteur libre intégré";
         else if (n->folder) b = parent(n->dir, up) ? *up ? "Dossier parent" : "Autres lecteurs" : "Retour à la liste";
         else if (i) b = "Parcourir les dossiers de l'ordinateur...";
         else b = n->cursor == I_ROM ? "Par défaut : l'original, à défaut le libre" : n->cursor == I_STATE ? "Enregistrer un nouvel instantané" : "Retirer";

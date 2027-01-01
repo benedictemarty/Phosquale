@@ -70,7 +70,9 @@ La ligne du menu ne marche qu'à l'invite `+++` ; ailleurs, elle le dit et ne ta
 - N: est le lecteur 3 : `CAT 3` convient aussi. Il est débranché au redémarrage.
 - Les programmes en plusieurs fichiers, comme Dynastar ou Pascal, cherchent les autres sur le lecteur des commandes : les copier d'abord.
 - « SERVEUR INJOIGNABLE » : réseau absent, ou mauvaise adresse. « PAS D'IMAGE DE DISQUETTE » : le serveur répond, mais pas avec une disquette.
-- **Son propre serveur** : `NET hôte[:port]/chemin/image.dsk`, sur une ligne à part ; hôte et port 37 caractères, chemin 43 au plus. Le serveur doit accepter les demandes partielles (`Range`). L'image se fait avec `build/dos/disque brut image.imd image.dsk`.
+- **Ses propres disquettes** : `make serveur` prête celles de `disquettes/` (ou `DOSSIER=...`) et montre les lignes à taper, par exemple `NET 127.0.0.1:8090/travail.imd`. Lecture seule, ce PC seulement ; `python3 tools/serveur.py DOSSIER --reseau` les ouvre aux autres machines du réseau, sans mot de passe.
+- **Sans NET** : F1, « Disquette 2 », « Disquette de Prophet, par Internet » télécharge la même disquette et la met dans le lecteur : `CAT 1`. La copie reste dans `disquettes/prophet.imd` et sert sans réseau ; elle est protégée.
+- **Un autre serveur** : `NET hôte[:port]/chemin/image.dsk`, sur une ligne à part ; hôte et port 37 caractères, chemin 43 au plus. Le serveur doit accepter les demandes partielles (`Range`). L'image se fait avec `build/dos/disque brut image.imd image.dsk`.
 - Dans un navigateur, seul le site de la page est joignable.
 
 ## Préparer une disquette neuve

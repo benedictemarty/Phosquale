@@ -6,7 +6,8 @@
 #include <emscripten.h>
 #include <string.h>
 EM_JS(int, js_ouvre, (const char *hote), {
-    if (UTF8ToString(hote).toLowerCase() !== location.hostname.toLowerCase()) return -1;
+    const h = UTF8ToString(hote).toLowerCase();              /* le catalogue, adresse par défaut de NET, est demandé au site de la page : il en est l'hôte, ou le relaie (tools/serveur.py) */
+    if (h !== location.hostname.toLowerCase() && h !== "prophet.3617.fr") return -1;
     const l = Module.lignes || (Module.lignes = []);
     let i = l.findIndex(x => !x);
     if (i < 0) i = l.length;

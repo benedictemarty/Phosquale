@@ -29,6 +29,11 @@ const char *media_rom_name(const squale_t *m, const config_t *c);          /* ce
 bool media_cart(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);    /* réinitialise la machine */
 bool media_tape(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);
 bool media_disk(squale_t *m, config_t *c, int drive, const char *path, char msg[MSG_CAP]);
+/* Disquette du catalogue Prophet : téléchargée dans NET_DISK, protégée, puis mise dans le lecteur comme une autre ; sans réseau, la copie précédente sert.
+ * Aucun programme du Squale n'y prend part. La fenêtre attend pendant ce temps. */
+#define NET_DISK "disquettes/prophet.imd"
+extern char media_prophet[LINE_CAP];       /* HOTE:PORT ; changé par les essais */
+bool media_net_disk(squale_t *m, config_t *c, int drive, char msg[MSG_CAP]);
 bool media_drop(squale_t *m, config_t *c, const char *path, char msg[MSG_CAP]);    /* d'après l'extension */
 void media_printer(squale_t *m, config_t *c, int type);      /* feuille neuve, dans PRINT_DIR */
 bool media_modem(squale_t *m, config_t *c, const char *address, char msg[MSG_CAP]);        /* "" : débranche */

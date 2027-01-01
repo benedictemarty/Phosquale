@@ -19,7 +19,7 @@
 | E15 | Poker, porté de Poker pour Neo6502 : 1. jeu complet en cartouche, cassette et disquette, 2. réglages après essai par l'utilisateur, 3. paquets et publication, 4. essai sur un vrai Squale | étape 1 faite (0.35.0) ; cartes redessinées après essai par l'utilisateur (0.35.1) ; suite dans le dépôt SqPoker (0.38.0) |
 | E16 | Carte Wi-Fi picowifi2ext : 1. émulation par `--wifi`, 2. essai avec SQMINITEL, 3. comparaison avec la vraie carte quand elle existera | étape 1 faite (0.36.0), publiée (0.38.0) ; ligne du menu F1 (0.39.0), publiée le 2026-12-30 (GitHub, Prophet) |
 | E17 | Caractères libres pour l'EF9365 : 1. les 96 dessins, le fichier de 480 octets, l'option, 2. retouches après essai par l'utilisateur | étape 1 faite (0.37.0) |
-| E19 | N:, disque du réseau sous SQLDOS : 1. lire une image à travers la carte Wi-Fi, sur PC et dans le navigateur, 2. publier l'image de Prophet, 3. vraie carte, 4. écrire, à décider | étape 1 faite (0.45.0) |
+| E19 | N:, disque du réseau sous SQLDOS : 1. lire une image à travers la carte Wi-Fi, sur PC et dans le navigateur, 2. publier l'image de Prophet, 3. la même disquette par le menu F1, sans SQLDOS, et serveur local, 4. vraie carte, 5. écrire, à décider | étapes 1 et 2 faites (0.45.0), 3 faite (0.46.0) |
 | E18 | Version pour navigateur (WebAssembly) | faite et essayée dans Chrome (0.44.0), allure de Phosphoric et de Phosphoneo (0.44.1), en ligne depuis le 2026-12-31 sur https://prophet.3617.fr/squale ; essayée aussi dans WebKitGTK (0.44.2) ; restent Firefox, Safari sur Mac et iPhone, et un vrai téléphone Android |
 
 Une histoire est terminée quand ses tests passent (`make tests`, puis avec `SANITIZE=1`), et que la documentation et le journal sont à jour.

@@ -2,7 +2,7 @@
 
 En ligne : https://prophet.3617.fr/squale
 
-`make web` construit `build/web`, un dossier de fichiers statiques. `make run-web` le sert sur http://127.0.0.1:8090/ ; ouvrir `index.html` directement ne marche pas, le navigateur refuse alors de charger le programme.
+`make web` construit `build/web`, un dossier de fichiers statiques. `make run-web` le sert sur http://127.0.0.1:8090/, avec les disquettes de `disquettes/` pour N: et un relais vers le catalogue Prophet ; ouvrir `index.html` directement ne marche pas, le navigateur refuse alors de charger le programme.
 
 | Fichier | Rôle |
 |---|---|
@@ -18,7 +18,7 @@ En ligne : https://prophet.3617.fr/squale
 - **Ctrl** : le navigateur garde Ctrl+N, Ctrl+T et Ctrl+W ; Alt sert de Ctrl, et le clavier à l'écran a une touche Ctrl.
 - **Disquettes** : en mémoire seulement. Le bouton Enregistrer télécharge un `.imd` ; la page prévient avant de perdre des changements.
 - **Imprimante** : toujours branchée, en texte.
-- **Réseau** : la carte Wi-Fi est toujours branchée, pour le disque N: de SQLDOS. Un navigateur ne fait pas de TCP : `src/io/net.c` y remplace la connexion par `fetch`, vers le site de la page seulement, et ne comprend que GET.
+- **Réseau** : la carte Wi-Fi est toujours branchée, pour le disque N: de SQLDOS. Un navigateur ne fait pas de TCP : `src/io/net.c` y remplace la connexion par `fetch`, vers le site de la page seulement, et ne comprend que GET. `NET` sans adresse demande `/files/n-squale/2` à ce site.
 - **Absents** : modem, instantanés, débogueur, impression Epson.
 - **Droits** : moniteur et caractères libres seulement, aucune ROM d'origine.
 - **Hébergement** : tous les scripts sont dans des fichiers ; la règle `script-src 'self' 'wasm-unsafe-eval'` suffit. Servir `.wasm` en `application/wasm`. Le son demande HTTPS, ou 127.0.0.1.
