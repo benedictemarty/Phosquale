@@ -24,6 +24,8 @@ juge()
     cp *.asm *.inc Makefile erreurs.txt lisezmoi.txt "$d/"
     cp "$B/asmram" "$B/disque" "$d/construction/"
     sed -i "$4" "$d/$3"
+    # un défaut peut allonger le code : lui laisser les places du pilote de N:
+    sed -i 's/-z fms D400 .* -z fms5 DDFD DDFF/-z fms D400 DDFF/' "$d/Makefile"
     if cmp -s "$3" "$d/$3"; then echo "MANQUÉ  $1 : le défaut n'est pas introduit"; return; fi
     touch "$d"/construction/asmram "$d"/construction/disque
     if ! make -s -C "$d" B=construction OUTILS="$T" >"$d/journal" 2>&1; then echo "MANQUÉ  $1 : ne se construit pas"; return; fi
@@ -64,6 +66,8 @@ epreuve abandon-page pages noyau.inc 's/^        CLR LIGNE       ;.*/        NOP
 wait
 epreuve fichier-cache commandes cat.asm 's/BITA #\$10/BITA #0/' &
 epreuve espaces fichiers fms.inc 's/CMPA #\$09/CMPA #$08/' &
+epreuve secteur-suivant fichiers fms.inc 's/^        JMP SUIVANT     ;.*/        RTS/' &
+epreuve mise-a-jour-chargee fichiers fms.inc '/^OUVRE/,/^ENCHAIN/s/JSR SUIVANT/NOP/' &
 epreuve piste-suivante fichiers fms.inc 's/^        INC ,S$/        NOP/' &
 epreuve registre-X fichiers fms.inc 's/^        PULS B,X,Y,U,PC/        PULS B\n        LEAS 2,S\n        PULS Y,U,PC/' &
 epreuve fcb-recouvert fichiers fms.inc 's/^        BEQ \.coupe/        BEQ .r/' &

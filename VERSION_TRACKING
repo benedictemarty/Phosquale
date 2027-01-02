@@ -62,3 +62,4 @@
 0.42.0  2026-12-31  Dynastar sur le Squale : module d'écran, make dynastar ; SQLMON 2026.9, effacements identiques à l'original
 0.43.0  2026-12-31  SQLDOS : PRINT.SYS, pilote d'imprimante ; disquette atelier (Dynastar, Pascal, DynaForm)
 0.44.0  2026-12-31  version pour navigateur (WebAssembly)
+0.60.1  2027-01-02  SQLDOS : tableaux virtuels de SBASIC et ouverture en mise à jour corrigés, comme FLEX

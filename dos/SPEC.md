@@ -123,7 +123,7 @@ D406 garde B, X, Y et U. Z = 1 si tout va bien ; sinon Z = 0 et le numéro d'err
 | 0 | octet suivant, lu dans A ou écrit depuis A selon l'ouverture ; la fonction reste 0. Compression des espaces si l'octet 59 n'est pas $FF. Fin : erreur 8 |
 | 1 | ouvre en lecture ; octet 59 à 0, fonction à 0 au retour. Un fichier direct est placé après sa carte |
 | 2 | ouvre en écriture un fichier neuf : erreur 3 s'il existe. Fonction et octet 59 à 0 au retour. Octet 23 mis non nul par l'appelant juste après : fichier direct [é2] |
-| 3 | ouvre en mise à jour : lecture séquentielle ou directe, écriture directe, pas d'agrandissement par cette voie ; voir « Prolonger » [é2] |
+| 3 | ouvre en mise à jour, le premier enregistrement déjà lu, place 4 [O] : lecture séquentielle ou directe, écriture directe, pas d'agrandissement par cette voie ; voir « Prolonger » [é2] |
 | 4 | ferme. En écriture : complète le dernier secteur par des zéros, l'écrit, met à jour le répertoire et le SIR ; fichier jamais écrit : son nom disparaît |
 | 5 | revient au début (lecture seule) ; fonction à 0 |
 | 6 | ouvre le répertoire du lecteur ; pas besoin de fermer |
@@ -133,7 +133,7 @@ D406 garde B, X, Y et U. Z = 1 si tout va bien ; sinon Z = 0 et le numéro d'err
 | 10 | écrit le secteur désigné par 30-31 [é2] |
 | 12 | efface le fichier nommé [é2] |
 | 13 | renomme en 53-63, nom et extension donnés [é2] |
-| 15 | passe au secteur suivant, en complétant par des zéros en écriture ; sans effet si rien n'a été lu ou écrit dans le secteur |
+| 15 | en lecture et en mise à jour : lit tout de suite le secteur suivant, à chaque appel, place 4 ; juste après l'ouverture ou la fonction 5, le premier enregistrement (d'un fichier direct, le premier après la carte) ; après le dernier : erreur 8 [O]. En écriture : termine le secteur en le complétant par des zéros ; sans effet si rien n'y a été écrit |
 | 16 | lit le SIR du lecteur dans le tampon |
 | 17 | lit dans A l'octet de rang 35 du tampon |
 | 18 | y écrit A (mise à jour seulement) [é2] |
@@ -331,6 +331,8 @@ Constaté en traçant leurs appels aux entrées documentées et les réponses de
 - **Prolonger** (XBASIC) : fichier ouvert (1 ou 3), dernier enregistrement dans le tampon, puis octet 2 mis à 2 par le programme : les fonctions 0 et 15 ajoutent à la suite, 4 ferme. Vaut pour un fichier séquentiel ou direct. Pas sur le dernier enregistrement : erreur 18 ; protégé : 11 ; ouvert ailleurs : 2 [C].
 - **Octet 2 à $83** (XBASIC) : mise à jour dont le tampon a été modifié par le programme lui-même ; il est récrit en quittant le secteur, et l'octet 2 redevient 3.
 - **Octet 23** : 2 après la fermeture d'un fichier direct neuf.
+- **Tableau virtuel** (SBASIC 2.37, `OPEN` puis `DIM#1`) : ouvre en lecture, met lui-même l'octet 2 à 3, puis passe de la carte aux données par la fonction 15, sans avoir rien lu.
+- **Numéro 32-33 d'un fichier direct lu à la suite** : FLEX y compte les deux secteurs de carte (3 au premier enregistrement), mais pas après la fonction 21. SQLDOS donne 1 dans les deux cas [C].
 - **Fonctions 15, 21 et 22** : l'octet 0 vaut 0 au retour, en erreur aussi. **Fonctions 1 à 3** : A contient le mode.
 - **Fonctions 16 puis 7** (TEST, VALIDATE) : la fonction 7 rend dans 4-27 les octets 16 à 39 du SIR.
 - **Retour au début sans fonction 5** (RELASMB) : premier secteur en 30-31, octets 32-33 à 0, octet 34 à 4 ; la lecture suivante relit ce secteur. Après la fonction 9, la suite se lit d'après le numéro du secteur chargé, et non d'après 32-33. À la fin du fichier, 32-33 avance quand même d'un.

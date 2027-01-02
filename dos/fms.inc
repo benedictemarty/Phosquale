@@ -390,24 +390,28 @@ CHERCHE CLR FEFF+1,U
 
 OUVRE   JSR DANSCH
         LDB #2
-        BCC .err
+        BCC TROUVE.err
         CLR FMODE,U
         BSR TROUVE
-        BCS .r
+        BCS TROUVE.r
         LDA FFCT,U
         CMPA #3
         BNE .deb
         LDB #11
         LDA FPROT,U
-        BMI .err
+        BMI TROUVE.err
         JSR AILLEURS
-        BCS .r
-.deb    JSR DEBUT
-        BCS .r
-        LDA FFCT,U      ; la fonction donne le mode : 1 lecture, 3 mise à jour
-        BRA ENCHAIN
-.err    ORCC #1
-.r      RTS
+        BCS TROUVE.r
+.deb    BSR DEBUT
+        BCS TROUVE.r
+        LDA FFCT,U
+        DECA
+        BEQ .mode
+        LDD FTAMP,U     ; mise à jour : premier enregistrement lu dès l'ouverture, sauf si le fichier est vide
+        BEQ .mode
+        JSR SUIVANT
+        BCS TROUVE.r
+.mode   LDA FFCT,U      ; la fonction donne le mode : 1 lecture, 3 mise à jour
 
 ; Entre dans la chaîne avec le mode A
 ENCHAIN STA FMODE,U
@@ -552,11 +556,8 @@ SAUTE   CLR FFCT,U      ; des programmes appellent ensuite la fonction 0 sans la
 .r      RTS
 .lu     JSR LECTURE
         BCS .r
-        LDB FPLACE,U
-        CMPB #5
-        LBLO NETTOIE.bin
-        CLR FPLACE,U
-        JMP NETTOIE
+        JSR NETTOIE
+        JMP SUIVANT     ; lu tout de suite, place 4, même si rien n'a été pris dans le secteur : SBASIC passe ainsi de la carte aux données
 
 RANG    LDB FRANG,U
         LEAX FTAMP,U

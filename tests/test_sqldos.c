@@ -761,8 +761,8 @@ static void fichiers(void)
     verifie(!ouvre(FCB1, 0, "PETIT.BIN"), "ouverture"); met8(FCB1 + 59, 0xFF);
     n = octets(FCB1, d, 3000, &e); verifie(n == 1260 && e == 8 && !memcmp(d, binaire, 1260), "binaire : %d octets, erreur %d", n, e);
     fms(FCB1, 5, 0); verifie(lit8(FCB1 + 59) == 0xFF, "retour au début : binaire oublié");
-    verifie(!fms(FCB1, 15, 0), "secteur suivant sans effet"); octets(FCB1, d, 3, &e); verifie(!memcmp(d, binaire, 3) && lit8(FCB1 + 34) == 7 && lit16(FCB1 + 32) == 1, "place dans le secteur");
-    verifie(!fms(FCB1, 15, 0) && !fms(FCB1, 15, 0), "secteur suivant"); octets(FCB1, d, 252, &e); verifie(!memcmp(d, binaire + 252, 252) && !lit8(FCB1 + 34), "après le secteur suivant");
+    verifie(!fms(FCB1, 15, 0) && lit8(FCB1 + 34) == 4 && lit16(FCB1 + 32) == 1 && lit8(FCB1 + 68) == binaire[0], "secteur suivant, du début : le premier"); octets(FCB1, d, 3, &e); verifie(!memcmp(d, binaire, 3) && lit8(FCB1 + 34) == 7 && lit16(FCB1 + 32) == 1, "place dans le secteur");
+    verifie(!fms(FCB1, 15, 0) && lit8(FCB1 + 34) == 4 && lit16(FCB1 + 32) == 2, "secteur suivant"); octets(FCB1, d, 252, &e); verifie(!memcmp(d, binaire + 252, 252) && !lit8(FCB1 + 34), "après le secteur suivant");
     octets(FCB1, d, 300, &e); verifie(lit16(FCB1 + 32) == 4, "enregistrement %d", lit16(FCB1 + 32));
     verifie(!fms(FCB1, 22, 0) && lit16(FCB1 + 32) == 3, "recul"); octets(FCB1, d, 10, &e); verifie(!memcmp(d, binaire + 504, 10), "après le recul");
     fms(FCB1, 22, 0); fms(FCB1, 22, 0); verifie(lit16(FCB1 + 32) == 1 && fms(FCB1, 22, 0) == 24, "recul avant le début");
@@ -783,6 +783,21 @@ static void fichiers(void)
     met16(FCB1 + 32, 101); verifie(fms(FCB1, 21, 0) == 24, "au-delà de la fin"); met16(FCB1 + 32, 5000); verifie(fms(FCB1, 21, 0) == 24, "très au-delà");
     met16(FCB1 + 32, 0); verifie(!fms(FCB1, 21, 0) && lit16(FCB1 + 30) == lit16(FCB1 + 17) && !lit16(FCB1 + 66), "enregistrement 0 : la carte");
     met16(FCB1 + 32, 40); fms(FCB1, 21, 0); verifie(!fms(FCB1, 22, 0) && lit16(FCB1 + 66) == 39, "recul direct");
+    /* fonction 15, mesurée sur les FLEX du Squale et du Goupil : lit un secteur à chaque appel, place 4, puis erreur 8 */
+    fms(FCB1, 4, 0);
+    for (int dir = 0; dir < 2; dir++) {
+        const char *f = dir ? "DIRECT.DAT" : "PETIT.BIN"; int total = dir ? 100 : 5, k;
+        verifie(!ouvre(FCB1, 0, f), "%s", f); met8(FCB1 + 59, 0xFF);
+        for (k = 1; k <= total && !fms(FCB1, 15, 0) && lit8(FCB1 + 34) == 4 && lit16(FCB1 + 66) == k && !memcmp(m->ram + FCB1 + 68, binaire + (k - 1) * 252, 252); k++) { }
+        verifie(k == total + 1 && fms(FCB1, 15, 0) == 8, "%s, fonction 15 : arrêt à %d", f, k); fms(FCB1, 4, 0);
+        /* mise à jour : le premier enregistrement est là dès l'ouverture */
+        f = dir ? f : "LONG.TXT"; nomme(FCB1, 0, f); verifie(!fms(FCB1, 3, 0) && lit8(FCB1 + 2) == 3 && lit8(FCB1 + 34) == 4 && lit16(FCB1 + 32) == 1 && lit16(FCB1 + 66) == 1, "%s, mise à jour : enregistrement %d", f, lit16(FCB1 + 66));
+        met8(FCB1 + 59, 0xFF); verifie(!fms(FCB1, 15, 0) && lit16(FCB1 + 66) == 2, "%s, mise à jour puis 15", f); fms(FCB1, 4, 0);
+    }
+    nomme(FCB1, 0, "VIDE.TXT"); verifie(!fms(FCB1, 3, 0) && fms(FCB1, 0, 0) == 8, "fichier vide en mise à jour"); fms(FCB1, 4, 0);
+    /* SBASIC, tableau virtuel : ouvre en lecture, met lui-même le mode à 3, puis fonction 15 pour passer de la carte aux données */
+    ouvre(FCB1, 0, "DIRECT.DAT"); met8(FCB1 + 2, 3); verifie(!fms(FCB1, 15, 0) && lit16(FCB1 + 66) == 1 && !memcmp(m->ram + FCB1 + 68, binaire, 252), "SBASIC : premier enregistrement"); fms(FCB1, 4, 0);
+    ouvre(FCB1, 0, "PETIT.BIN"); met8(FCB1 + 59, 0xFF);
     /* plusieurs fichiers ouverts, fermés dans le désordre */
     ouvre(FCB2, 0, "LONG.TXT"); ouvre(FCB3, 0, "PETIT.BIN"); fms(FCB2, 4, 0); verifie(fms(FCB2, 4, 0) == 13 && lit16(0xD409) == FCB1 + 28 && lit16(FCB1 + 28) == FCB3 + 28 && !lit16(FCB3 + 28), "chaîne des FCB, premier ouvert en tête");
     vaut(0xD403, 0, 0, 0, ""); verifie(z1() && !lit16(0xD409) && !lit8(FCB1 + 2) && !lit8(FCB3 + 2), "tout fermer");
@@ -1009,7 +1024,7 @@ static void directs(void)                                     /* fichiers direct
     /* mise à jour */
     nomme(FCB1, 0, "PETIT.BIN"); verifie(fms(FCB1, 3, 0) == 11, "mise à jour d'un fichier protégé : %d", lit8(FCB1 + 1)); verifie(ouvre(FCB1, 0, "XA.DAT") == 0, "XA"); nomme(FCB2, 0, "XA.DAT"); verifie(fms(FCB2, 3, 0) == 2, "mise à jour d'un fichier ouvert"); fms(FCB1, 4, 0);
     nomme(FCB1, 0, "XA.DAT"); verifie(!fms(FCB1, 3, 0) && lit8(FCB1 + 2) == 3 && !lit8(FCB1), "mise à jour : %d", lit8(FCB1 + 1)); met8(FCB1 + 59, 0xFF);
-    met8(FCB1 + 35, 100); verifie(fms(FCB1, 18, 'z') == 24, "écrire avant d'avoir un enregistrement");
+    met8(FCB1 + 35, 100); verifie(!fms(FCB1, 18, 'z'), "écrire dès l'ouverture : %d", lit8(FCB1 + 1)); d[96] = 'z'; verifie(!fms(FCB1, 5, 0) && fms(FCB1, 18, 'y') == 24, "écrire avant d'avoir un enregistrement");
     static const int rangs[] = {5, 30, 1, 17};
     for (int i = 0; i < 4; i++) { met16(FCB1 + 32, rangs[i]); verifie(!fms(FCB1, 21, 0), "aller en %d", rangs[i]); met8(FCB1 + 35, 4 + i); verifie(!fms(FCB1, 18, 0xC0 + i), "écrire en %d", rangs[i]); met8(FCB1 + 35, 255); verifie(!fms(FCB1, 18, 0xD0 + i), "écrire en %d", rangs[i]); d[(rangs[i] - 1) * 252 + i] = (uint8_t)(0xC0 + i); d[(rangs[i] - 1) * 252 + 251] = (uint8_t)(0xD0 + i); }
     met8(FCB1 + 35, 3); verifie(fms(FCB1, 18, 0) == 19, "écrire dans la chaîne"); met16(FCB1 + 32, 31); verifie(fms(FCB1, 21, 0) == 24, "pas d'agrandissement"); met8(FCB1 + 35, 9); verifie(fms(FCB1, 18, 0) == 24, "écrire après un échec");

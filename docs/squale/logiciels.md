@@ -34,6 +34,9 @@ Aucune cassette d'époque n'est connue (p=105565). Neuf disquettes FLEX apparten
 - `COLOR` ne suit pas le tableau du manuel, ici comme dans MAME : 0 blanc, 1 jaune, 2 magenta, 3 rouge, 4 cyan, 5 vert, 6 bleu, 7 noir ; 8 à 15, les mêmes en demi-intensité.
 - `CSAVE "NOM"` et `CLOAD "NOM"` pour la cassette ; `SAVE` vise la disquette ou la cartouche.
 - Version avec Squash : répondre `B` pour programmer, puis taper `NEW`, sinon le programme du menu reste en mémoire et se mélange aux lignes tapées.
+- `INCH$(-1)` : sans `BROFF`, l'essai de la touche d'arrêt entre deux lignes avale des touches.
+- `SQBASIC.CMD`, extrait de la cartouche, se lance aussi sous SQLDOS (`SQBASIC 0.PROG.BAS`) ; tableaux virtuels justes depuis la 0.60.1. Sans nom de fichier, il boucle sur `ERREUR 50` : non expliqué.
+- CASSBRIK, [disquette du Goupil 3](https://retronik.silicium.org/DOCUMENTS/?m&dir=Info/SMT-GOUPIL/Goupil3/ImagesDisquettes) : son `SBASIC.CMD` occupe E000-EBF5, donc la RAM du moniteur du Squale (E600-EFFF), et plante. Le source marche avec SBASIC 2.37 sous SQLDOS, en ajoutant `105 BROFF` et en remplaçant le code 29 par 9 (flèche droite) à la ligne 1150.
 - `DRAW` avec une chaîne sans chiffre de couleur remplit l'écran de traits, dans MAME aussi.
 
 ## Démos

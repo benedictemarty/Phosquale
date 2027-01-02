@@ -7,7 +7,8 @@ CFLAGS ?= -O2 -Wall -Wextra
 NOMS := CAT LIST COPY FORMAT DELETE RENAME BUILD APPEND SAVE PROT LINK JUMP DATE ASN VERIFY TTYSET VERSION RECUP NET
 CMDS := $(NOMS:%=$(B)/%.CMD)
 COMMUNS := equ.inc reseau.inc date.inc commun.inc nomme.inc remplace.inc filtres.inc voulu.inc
-ZONES := -z froid C200 C6FF -z variables CC50 CCBF -z noyau CD00 D3FF -z fms D400 DDFF -z disques DE00 DFFF -z effacer E280 E5FF -z tables CC00 CC4F -z imprimante CCC0 CCFF -Z
+# fms à fms5 : les trous entre ces zones sont au pilote de N:, voir NET.SYS plus bas ; -Z refuse qu'on y déborde
+ZONES := -z froid C200 C6FF -z variables CC50 CCBF -z noyau CD00 D3FF -z fms D400 D416 -z fms2 D435 D720 -z fms3 D754 DD87 -z fms4 DDA2 DDE5 -z fms5 DDFD DDFF -z disques DE00 DFFF -z effacer E280 E5FF -z tables CC00 CC4F -z imprimante CCC0 CCFF -Z
 MINUS = $(shell echo $* | tr A-Z a-z)
 DATE ?= $(shell date +%d/%m/%y)
 

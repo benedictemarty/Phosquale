@@ -7,7 +7,7 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 
 ## Construire et essayer
 
-`make` construit `systeme.imd` ; `make essai` lance les essais ; `make contre` introduit 116 défauts, un par un, et vérifie que chacun est vu (plusieurs minutes). Le titre n'est écrit que dans `titre.inc`.
+`make` construit `systeme.imd` ; `make essai` lance les essais ; `make contre` introduit 127 défauts, un par un, et vérifie que chacun est vu (plusieurs minutes). Le titre n'est écrit que dans `titre.inc`.
 
 | Fichier | Contenu |
 |---|---|
@@ -28,7 +28,7 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 | Démarrage à froid | C200-C6FF | 420 | 860 |
 | Variables privées et tables | CC50-CCBF | 70 | 42, l'adresse de N: |
 | DOS | CD00-D3FF | 1748 | 44 |
-| Gestion des fichiers | D400-DDFF | 2428 | 132 |
+| Gestion des fichiers | D400-DDFF, sauf les trous laissés à N: | 2428 | 2 |
 | Accès aux disques, fin d'un fichier neuf, entrées du répertoire | DE00-DFFF | 487 | 25 |
 | Effacer, renommer, prolonger | E280-E5FF | 838 | 58 |
 | Amorce | C100-C1FF | 197 | 59 |
@@ -36,6 +36,7 @@ Auteur : bmarty. Licence : EUPL 1.2. Écrit à partir de SPEC.md, MONITEUR.md et
 - **E000-E5FF est employé.** L'écriture ne tenait pas dans D400-DFFF : il manquait environ 300 octets. E000-E27F porte les marques des secteurs pris (deux fois 320 octets : 2560 secteurs, plus que 80 pistes, 2 faces et 16 secteurs), E280-E5FF le code qui efface, renomme et prolonge, et depuis l'étape 3 des parties de la lecture et de l'ouverture. Un programme qui écrit dans cette zone casse donc aussi la lecture, jusqu'au prochain démarrage. Aucun des logiciels essayés ne l'a fait.
 - **Corrigé dans la 0.45.0** : jusque-là, ce code débordait de six octets en E600-E605, zone du moniteur ; le tableau n'en disait rien. L'option `-Z` de `asmram` refuse maintenant tout octet hors des zones.
 - **NET.SYS occupe presque tout ce qui reste** : C700-C718, C71C-C74B (demande), C74D-C83F, CBF7-CBFF, CC42-CC4D, CC96-CCBF (hôte), CCF8, D3BA-D3E4, D417-D434, D721-D753, DD88-DDA1, DDE6-DDFC, DFE7-DFFF, E5C6-E5FF. C719, C71B et C74C restent libres : des programmes y touchent. Si une de ces places change, augmenter le numéro en CCFF et dans `net.asm`.
+- Depuis la 0.60.1, les trous de D400-DDFF pris par NET.SYS sont hors des zones de SQLDOS.SYS : l'assemblage échoue si la gestion des fichiers y déborde. Elle n'a plus que 2 octets ; la suite devra loger ailleurs.
 - C980-CABF : FCB du système. CAC0-CBBF : secteur de passage. CBC0-CBF6 : état de la place libre, noms à renommer. CBF7-CBFF : libre.
 - Le démarrage à froid loge dans la zone des commandes, qui le recouvre ensuite. Il change alors CD00 en départ à chaud : un programme qui saute en CD00 plus tard retrouve l'invite, sans titre ni date.
 - Commandes, C100-C6FF, 1536 octets, réservations comprises : FORMAT en prend 1523 (13 libres) et COPY 1439 (97 libres) ; CAT en a 714 de libres, les autres plus de 800. Dans COPY, le tampon du second FCB recouvre la lecture de la ligne, qui ne sert qu'une fois. L'assemblage échoue si une commande dépasse C6FF.
@@ -80,7 +81,7 @@ Dans les trois modes qui imitent le moniteur d'origine, la face formatée est au
 5. **Protection contre la lecture** (octet 15, bit 5) : aucune erreur n'est prévue pour elle. Elle n'est pas appliquée.
 6. **Erreur 19**, rang trop grand : l'octet 35 ne peut pas dépasser le tampon ; à la lecture, elle n'est jamais rendue (à l'écriture, voir 28).
 7. **DE03 et DE06** : DE03 essaie l'autre densité si le secteur est introuvable, comme DE00. Il ne peut pas lire le SIR pour reconnaître un lecteur vide, X portant les données : B = $10 dans les deux cas. DE06 contrôle la somme du secteur, pas son contenu.
-8. **Fonction 9** : place gardée (4 jusqu'à l'étape 3). **Fonction 22** : valable aussi pour un fichier séquentiel, relu depuis le début ; avant le premier enregistrement, erreur 24. **Fonction 21** sur un fichier séquentiel : erreur 18. **Fonction 4** sur un FCB qui n'est pas ouvert : erreur 13.
+8. **Fonction 9** : place gardée (4 jusqu'à l'étape 3). **Fonction 22** : valable aussi pour un fichier séquentiel, relu depuis le début ; avant le premier enregistrement, erreur 24. **Fonction 21** sur un fichier séquentiel : erreur 18. **Fonction 4** sur un FCB qui n'est pas ouvert : erreur 13. **Fonction 15** (0.60.1) : lit le secteur suivant à chaque appel, comme FLEX ; jusque-là, elle finissait seulement le secteur courant. Écart connu : après la fonction 21 vers l'enregistrement 0, elle rend l'erreur 25 au lieu de lire le second secteur de la carte.
 9. **FCB, octets 36-46** : le nom, après une recherche ; pendant la lecture du répertoire, le repère contre les boucles.
 10. **Décalage CC1B** : ajouté aux adresses de chargement, pas à l'adresse de lancement. Remis à zéro avant chaque commande.
 11. **Dates** : le démarrage demande JJ/MM/AA, la commande DATE prend mois,jour,année, comme écrit. DATE répond avec le mois en lettres pour lever le doute.
