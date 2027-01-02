@@ -13,3 +13,4 @@ ROADMAP.md
 /etats/
 *.sqs
 /impressions/
+/paquet/prophet.conf

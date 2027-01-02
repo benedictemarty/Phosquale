@@ -21,7 +21,7 @@ COREO := $(CORE:%.c=$(B)/%.o)
 APPO := $(APP:%.c=$(B)/%.o)
 TESTS := test_m6809 test_ef9365 test_tape test_disk test_machine test_monitor test_debug test_menu test_state test_printer test_pen test_modem test_wifi test_nano test_nanonet test_nanocart test_editeur test_telecharge test_rom_libre
 
-.PHONY: serveur test-serveur dist-n web run-web test-web dist-atelier dist-dynastar dynastar test-dynastar exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
+.PHONY: serveur test-serveur test-prophet dist-n web run-web test-web dist-atelier dist-dynastar dynastar test-dynastar exemple exemples nouveau exemple-cassette cassette essai-cassette lire-cassette test_cassette test_exemples test_pads all run demo jeu invasion invasion-cassette invasion-disquette invader invader-cassette invader-disquette supports test_invasion dos sqldos sqdos travail test_sqldos test-sqldos-long test-sqldos-origine contre-dos dist dist-squale dist-windows windows test-windows tests test-cli test-rom test-libre comparaison clean FORCE $(TESTS)
 all: phosquale cartouches/terminal.rom cartouches/invasion.rom cartouches/serveur.rom cartouches/editeur.rom cartouches/nanopost.rom supports
 phosquale: $(B)/phosquale FORCE
 	@cmp -s $< $@ || install -m 755 $< $@
@@ -247,7 +247,7 @@ test-sbasic: $(B)/phosquale
 	sh tests/test_sbasic.sh $<
 test-libre: $(B)/phosquale
 	sh tests/test_libre.sh $<
-tests: $(TESTS) $(PADS) test_exemples test_cassette test_invasion test_sqldos test-sqldos-origine test-cli test-rom test-flex test-sbasic test-libre test-dynastar test-serveur
+tests: $(TESTS) $(PADS) test_exemples test_cassette test_invasion test_sqldos test-sqldos-origine test-cli test-rom test-flex test-sbasic test-libre test-dynastar test-serveur test-prophet
 # paquet Linux x86-64 dans build/paquet/phosquale : programme pour glibc 2.34 au moins, jeu, SQLDOS, notices en anglais, image du catalogue
 VERSION := $(shell sed -n 's/.*PHOSQUALE_VERSION "\(.*\)"/\1/p' include/squale.h)
 D := build/paquet
@@ -336,6 +336,9 @@ DOSSIER ?= disquettes
 serveur:
 	@mkdir -p $(DOSSIER)
 	python3 tools/serveur.py $(DOSSIER)
+# mise en ligne des paquets sur Prophet, paquet/prophet.sh, essayée sur un faux serveur : rien ne part
+test-prophet:
+	bash tests/test_prophet.sh
 test-serveur: dos
 	python3 tests/test_serveur.py tools/serveur.py build/dos/disque build/dos/systeme.imd
 test-web: web phosquale
