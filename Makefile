@@ -253,7 +253,7 @@ VERSION := $(shell sed -n 's/.*PHOSQUALE_VERSION "\(.*\)"/\1/p' include/squale.h
 D := build/paquet
 dist: phosquale dos cartouches/invasion.rom
 	rm -rf $D && mkdir -p $D/phosquale
-	$(CC) -O2 -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Iinclude $(SDLF) -include paquet/anciens.h -s -o $D/phosquale/phosquale $(CORE) $(APP) $(SDLL) -lm -lpthread
+	$(CC) -O2 -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Iinclude -Isrc/io/nano $(SDLF) -include paquet/anciens.h -s -o $D/phosquale/phosquale $(CORE) $(APP) $(SDLL) -lm -lpthread
 	cp cartouches/invasion.rom $D/phosquale/ && cp build/dos/systeme.imd $D/phosquale/sqldos.imd && cp LICENSE $D/phosquale/LICENSE.txt
 	for f in INSTALL.txt NOTICE.txt desc.yaml; do sed 's/@VERSION@/$(VERSION)/g;s/@DATE@/'$$(date +%F)'/' paquet/$$f > $D/phosquale/$$f; done
 	sh tests/test_paquet.sh $D/phosquale
@@ -261,13 +261,14 @@ dist: phosquale dos cartouches/invasion.rom
 # exécutable pour Windows, d'un seul fichier : make windows WINSDL=dossier x86_64-w64-mingw32 de SDL2-devel
 WINCC ?= x86_64-w64-mingw32-gcc
 WINDRES ?= x86_64-w64-mingw32-windres
+WINCORE = $(filter-out src/io/nano/busnet.c,$(CORE)) paquet/windows/busnet.c
 windows: build/moniteur.c build/charset.c
 	@mkdir -p build/windows
 	$(WINDRES) -Ipaquet paquet/windows.rc build/windows/manifeste.o
-	$(WINCC) -O2 -std=gnu11 -D__USE_MINGW_ANSI_STDIO=1 -Wall -Wextra -Iinclude -I$(WINSDL)/include/SDL2 -DHAVE_SDL2 -s -static -o build/windows/phosquale.exe $(CORE) $(APP) build/windows/manifeste.o $(WINSDL)/lib/libSDL2.a -lws2_32 -lpthread -lm -ldinput8 -ldxguid -ldxerr8 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lshell32 -lsetupapi -lversion -luuid
+	$(WINCC) -O2 -std=gnu11 -D__USE_MINGW_ANSI_STDIO=1 -Wall -Wextra -Iinclude -Isrc/io/nano -I$(WINSDL)/include/SDL2 -DHAVE_SDL2 -s -static -o build/windows/phosquale.exe $(WINCORE) $(APP) build/windows/manifeste.o $(WINSDL)/lib/libSDL2.a -lws2_32 -lpthread -lm -ldinput8 -ldxguid -ldxerr8 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lshell32 -lsetupapi -lversion -luuid
 # compare l'exécutable Windows, sous Wine, à la version Linux
 test-windows: phosquale windows cartouches/invasion.rom supports
-	$(WINCC) -O2 -std=gnu11 -D__USE_MINGW_ANSI_STDIO=1 -Wall -Wextra -Iinclude -static -o build/windows/test_menu.exe tests/test_menu.c $(CORE) build/windows/manifeste.o -lws2_32 -lpthread -lm
+	$(WINCC) -O2 -std=gnu11 -D__USE_MINGW_ANSI_STDIO=1 -Wall -Wextra -Iinclude -Isrc/io/nano -static -o build/windows/test_menu.exe tests/test_menu.c $(WINCORE) build/windows/manifeste.o -lws2_32 -lpthread -lm
 	sh tests/test_windows.sh ./phosquale build/windows/phosquale.exe build/windows/test_menu.exe
 # paquet Windows, build/paquet/phosquale-VERSION-windows-x64.zip, essayé sous Wine ; après make dist, qui vide build/paquet
 W := $D/phosquale-$(VERSION)-windows-x64
@@ -316,7 +317,7 @@ EMCC ?= $(or $(shell command -v emcc),$(HOME)/emsdk/upstream/emscripten/emcc)
 WEB := build/web
 $(WEB)/coeur.js: web/web.c $(CORE) $(wildcard include/*.h src/*/*.h src/*/*/*.h)
 	@mkdir -p $(WEB)
-	$(EMCC) -O2 -std=c11 -D_GNU_SOURCE -Iinclude -Wall -Wextra -o $@ web/web.c $(CORE) -lm -sMODULARIZE -sEXPORT_NAME=Phosquale -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH \
+	$(EMCC) -O2 -std=c11 -D_GNU_SOURCE -Iinclude -Isrc/io/nano -Wall -Wextra -o $@ web/web.c $(CORE) -lm -sMODULARIZE -sEXPORT_NAME=Phosquale -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH \
 	  -sDYNAMIC_EXECUTION=0 -sFORCE_FILESYSTEM -sEXPORTED_RUNTIME_METHODS=ccall,FS,HEAPU8,HEAP16
 web: $(WEB)/coeur.js cartouches/invasion.rom dos
 	rm -rf $(WEB)/supports && mkdir -p $(WEB)/supports
